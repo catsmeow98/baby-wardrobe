@@ -22,11 +22,13 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <Link href="/dashboard" className="font-display text-xl font-bold">Baby Wardrobe</Link>
         <div className="flex items-center gap-3 text-sm">
           {ctx.active && (
-            <ChildChip active={{ id: ctx.active.id, name: ctx.active.name }}
-              size={!ctx.active.birth_date && ctx.active.due_date
-                ? `due ${new Date(`${ctx.active.due_date}T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', timeZone: 'UTC' })}`
-                : ctx.currentSize !== null ? (ctx.sizeByOrder.get(ctx.currentSize)?.label ?? null) : null}
-              others={ctx.children.filter((c) => c.id !== ctx.active!.id).map((c) => ({ id: c.id, name: c.name }))} />
+            <ChildChip everyone={ctx.everyone} activeId={ctx.active.id}
+              kids={ctx.children.map((c, n) => ({
+                id: c.id, name: c.name, tone: n,
+                size: !c.birth_date && c.due_date
+                  ? `due ${new Date(`${c.due_date}T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', timeZone: 'UTC' })}`
+                  : (() => { const o = ctx.sizesOf.get(c.id)?.from; return o === null || o === undefined ? null : (ctx.sizeByOrder.get(o)?.label ?? null); })(),
+              }))} />
           )}
           <span className="hidden text-muted lg:inline">{user.email}</span>
           <form action={signOut} className="hidden md:block">

@@ -26,17 +26,18 @@ export async function createChild(formData: FormData) {
 
   const supabase = await createClient();
   // owner_id defaults to auth.uid() in the database, and row-level security rejects anything else.
-  const { error } = await supabase.from('children').insert({
+  const { data: made, error } = await supabase.from('children').insert({
     name: parsed.data.name,
     birth_date: parsed.data.birthDate ?? null,
     current_size_id: parsed.data.currentSizeId ?? null,
     growth_reference: parsed.data.growthReference ?? null,
     wears: parsed.data.wears,
     due_date: parsed.data.birthDate ? null : (parsed.data.dueDate ?? null),
-  });
+  }).select('id').single();
   if (error) return fail('We could not save that. Check the size and try again.');
   refresh();
-  return dest ? redirect(dest) : back();
+  // Next: set up their goals (the survey, or a sibling's goals), unless the form was sent from elsewhere.
+  return dest ? redirect(dest) : redirect(`/settings?s=children&added=${(made as { id: string }).id}`);
 }
 
 export async function updateChild(formData: FormData) {
@@ -93,4 +94,26 @@ export async function deleteChild(formData: FormData) {
   if (error) return back('We could not remove that child. Try again.');
   refresh();
   return back();
+}
+
+/** Copies every goal one child has (all sizes) to another, where the other has none for that item type and size. */
+export async function copySiblingGoals(formData: FormData) {
+  const from = z.string().uuid().safeParse(formData.get('from'));
+  const to = z.string().uuid().safeParse(formData.get('to'));
+  if (!from.success || !to.success || from.data === to.data) return back('Choose whose goals to copy.');
+  const supabase = await createClient();
+  const [{ data: src }, { data: have }] = await Promise.all([
+    supabase.from('wardrobe_goals').select('category_id, size_id, target_quantity').eq('child_id', from.data),
+    supabase.from('wardrobe_goals').select('category_id, size_id').eq('child_id', to.data),
+  ]);
+  const taken = new Set(((have ?? []) as { category_id: string; size_id: string }[]).map((g) => `${g.category_id}|${g.size_id}`));
+  const rows = ((src ?? []) as { category_id: string; size_id: string; target_quantity: number }[])
+    .filter((g) => !taken.has(`${g.category_id}|${g.size_id}`))
+    .map((g) => ({ child_id: to.data, category_id: g.category_id, size_id: g.size_id, target_quantity: g.target_quantity }));
+  if (rows.length) {
+    const { error } = await supabase.from('wardrobe_goals').insert(rows);
+    if (error) return back('We could not copy those goals. Try again.');
+  }
+  refresh();
+  return redirect(`/settings?s=children&ok=${encodeURIComponent(rows.length ? `Copied ${rows.length} goal${rows.length === 1 ? '' : 's'}.` : 'Nothing to copy: those goals were already there.')}`);
 }

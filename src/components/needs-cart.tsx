@@ -19,6 +19,8 @@ export interface NeedsListRow {
   tracked?: boolean;
   /** Shop, with several children in this size: what each still needs, by initial. */
   split?: { initial: string; name: string; n: number; tone: number }[];
+  /** Goals mode with Everyone: whose goal this row is. */
+  who?: { id: string; initial: string; name: string; tone: number };
 }
 export interface CellInfo { goal: number; owned: number; incoming: number }
 export interface TypeInfo { name: string; icon: string; group: string }
@@ -226,10 +228,11 @@ export function NeedsCart({ childId, legacyIds = [], list, types, sizeLabels, al
               const got = inCart(g.categoryId, g.sizeId);
               const rest = leftToFind(g.need, got);
               return (
-                <li key={cartKey(g.categoryId, g.sizeId)} className={`flex min-h-16 items-center gap-3 border-t border-line py-2 first:border-t-0 ${goals && (g.tracked === false || g.goal === 0) ? 'opacity-70 focus-within:opacity-100' : ''}`}>
+                <li key={cartKey(g.categoryId, g.sizeId) + (g.who?.id ?? '')} className={`flex min-h-16 items-center gap-3 border-t border-line py-2 first:border-t-0 ${goals && (g.tracked === false || g.goal === 0) ? 'opacity-70 focus-within:opacity-100' : ''}`}>
                   <button type="button" disabled={goals} className="flex min-w-0 flex-1 items-center gap-3 text-left disabled:cursor-default"
                     onClick={() => setOpen({ categoryId: g.categoryId, sizeId: g.sizeId, need: g.need, info: { goal: g.goal, owned: g.owned, incoming: g.incoming } })}>
                     {group === 'size' && <ItemIcon itemKey={icon(g.categoryId)} size={26} className="shrink-0 text-accent" />}
+                    {g.who && <Initial letter={g.who.initial} name={g.who.name} tone={g.who.tone} size="md" />}
                     <span className="flex min-w-0 flex-col">
                       <b className="truncate text-sm">{group === 'size' ? name(g.categoryId) : g.sizeLabel}{group === 'item' && g.months && <span className="font-normal text-muted"> · {g.months}</span>}</b>
                       {goals ? (
@@ -240,7 +243,7 @@ export function NeedsCart({ childId, legacyIds = [], list, types, sizeLabels, al
                       ) : (
                         <span className="text-xs text-muted">
                           {g.owned} of {g.goal}{g.incoming ? ` · ${g.incoming} coming` : ''} · {rest === 0 ? <span className="text-good">covered</span> : `need ${rest}`}
-                          {g.split && g.split.length > 1 && g.split.map((x) => (
+                          {g.split && g.split.map((x) => (
                             <span key={x.initial + x.name} title={`${x.name} needs ${x.n}`} className="ml-1.5 inline-flex items-center gap-0.5">
                               <Initial letter={x.initial} name={x.name} tone={x.tone} />{x.n}
                             </span>
@@ -250,7 +253,7 @@ export function NeedsCart({ childId, legacyIds = [], list, types, sizeLabels, al
                     </span>
                   </button>
                   {goals
-                    ? <GoalStepper key={`${g.categoryId}:${g.sizeId}`} categoryId={g.categoryId} sizeId={g.sizeId} target={g.tracked === false ? null : g.goal} label={`${name(g.categoryId)} ${g.sizeLabel}`} />
+                    ? <GoalStepper key={`${g.categoryId}:${g.sizeId}:${g.who?.id ?? ''}`} childId={g.who?.id} categoryId={g.categoryId} sizeId={g.sizeId} target={g.tracked === false ? null : g.goal} label={`${g.who ? `${g.who.name}’s ` : ''}${name(g.categoryId)} ${g.sizeLabel}`} />
                     : <CartStepper label={`${name(g.categoryId)} ${g.sizeLabel}`} n={got} onChange={(n) => set(g.categoryId, g.sizeId, n)} />}
                 </li>
               );

@@ -14,7 +14,7 @@ import { matchesCategory } from '@/lib/categories';
 import { signedUrls } from '@/lib/photos';
 import { FilterSheet, SelectToggle, SortSelect } from '@/components/closet-filters';
 import { currentUrl } from '@/lib/back';
-import { canWear, cardTitle, filterItems, fitStateFor, parseTagRange, whoCanWear, type FitState } from '@/lib/domain';
+import { canWear, cardTitle, filterItems, fitStateFor, householdFit, parseTagRange, whoCanWear, type FitState } from '@/lib/domain';
 import { Initial } from '@/components/initial';
 import { initialOf } from '@/lib/household-data';
 import { tagFitText } from '@/lib/fit-text';
@@ -57,8 +57,12 @@ export default async function ClosetPage({ searchParams }: { searchParams: Promi
   const items = toInventory(rows, ctx, tagGroupOf).map((i, n) => ({ ...i, brand: brandById.get(rows[n].brand_id ?? '') ?? null }));
 
   // The closet is shared. Everyone (several children), or one child: what they can wear, with fit measured against them.
+  // With several children: All items, Fits someone, or one child (only what fits them now). The header's pick is the
+  // default: Everyone opens All items, a child opens their view.
   const many = ctx.children.length > 1;
-  const whoKid = many && sp.who ? ctx.kids.find((k) => k.id === sp.who) : undefined;
+  const whoParam = sp.who ?? (many && !ctx.everyone ? ctx.active.id : 'all');
+  const whoKid = many ? ctx.kids.find((k) => k.id === whoParam) : undefined;
+  const view: 'all' | 'fits' | 'kid' = !many ? 'kid' : whoKid ? 'kid' : whoParam === 'fits' ? 'fits' : 'all';
   const fitKid = whoKid ?? ctx.kids.find((k) => k.id === ctx.active!.id);
   const fitFrom = fitKid?.from ?? null;
   const fitTo = fitKid?.to ?? null;
@@ -97,8 +101,9 @@ export default async function ClosetPage({ searchParams }: { searchParams: Promi
     .filter((i) => !genders.length || genders.includes(genderOf.get(i.id) ?? 'none'))
     .filter((i) => !tagPicks.length || (tagInfo.idsByItem.get(i.id) ?? []).some((t) => tagPicks.includes(t)))
     .filter((i) => !pics.length || pics.includes(coverPath.has(i.id) ? 'yes' : 'no'))
-    // One child: pieces they can wear (by gender) that they have not outgrown.
-    .filter((i) => !whoKid || (canWear(whoKid.wears, i.gender) && (whoKid.from === null || i.fitTo === null || i.fitTo >= whoKid.from)));
+    // One child (of several): what fits them now. Fits someone: what fits any child now.
+    .filter((i) => !whoKid || (canWear(whoKid.wears, i.gender) && fitStateFor(i, whoKid.from, whoKid.to) === 'fits'))
+    .filter((i) => view !== 'fits' || whoCanWear(i, ctx.kids).now.length > 0);
   const sort = sp.sort ?? 'new';
   const typeName = (id: string) => ctx.catById.get(id)?.name ?? '';
   const ordered = sort === 'new' ? filtered : [...filtered].sort((a, b) =>
@@ -125,7 +130,8 @@ export default async function ClosetPage({ searchParams }: { searchParams: Promi
 
   // Links that change one filter and keep the rest: the quick chips and the × on each filter that is on.
   const base: Record<string, string[]> = {
-    who: whoKid ? [whoKid.id] : [],
+    // Only when it differs from the header's pick, so links stay short.
+    who: !many ? [] : (sp.who ? [whoParam] : []),
     q: sp.q ? [sp.q] : [], fit: fits, cat: cats, group: groupIds, size: tagSizes, gender: genders, color: colors, tag: tagPicks, pic: pics,
     status: isDefaultStatus ? [] : statuses.length ? statuses : ['all'], sort: sort !== 'new' ? [sort] : [],
   };
@@ -193,7 +199,8 @@ export default async function ClosetPage({ searchParams }: { searchParams: Promi
 
       {many && (
         <nav aria-label="Whose clothes" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
-          <Link href={link({ who: [] })} aria-current={!whoKid ? 'true' : undefined} className={chipCls(!whoKid)}>Everyone</Link>
+          <Link href={link({ who: ['all'] })} aria-current={view === 'all' ? 'true' : undefined} className={chipCls(view === 'all')}>All items</Link>
+          <Link href={link({ who: ['fits'] })} aria-current={view === 'fits' ? 'true' : undefined} className={chipCls(view === 'fits')}>Fits someone</Link>
           {ctx.kids.map((k) => (
             <Link key={k.id} href={link({ who: [k.id] })} aria-current={whoKid?.id === k.id ? 'true' : undefined} className={chipCls(whoKid?.id === k.id)}>
               <Initial letter={initialOf(k.name)} name={k.name} tone={kidTone.get(k.id) ?? 0} size="md" />{k.name}
@@ -203,7 +210,7 @@ export default async function ClosetPage({ searchParams }: { searchParams: Promi
       )}
       <form id="closet-filters" className="flex flex-col gap-3" method="get" role="search">
         <input type="hidden" name="f" value="1" />
-        {whoKid && <input type="hidden" name="who" value={whoKid.id} />}
+        {sp.who && many && <input type="hidden" name="who" value={whoParam} />}
         <div className="flex gap-2">
           <input className={`${inputCls} h-11 min-w-0 flex-1 !rounded-full px-4`} type="search" name="q" defaultValue={sp.q ?? ''} placeholder="Search name, brand, notes" aria-label="Search" />
           <FilterSheet count={activeFilters - (sort !== 'new' ? 1 : 0)} clearHref={sp.q ? `/closet?q=${encodeURIComponent(sp.q)}` : '/closet'}>
@@ -256,8 +263,8 @@ export default async function ClosetPage({ searchParams }: { searchParams: Promi
           tagsByItem={Object.fromEntries(ordered.map((i) => [i.id, tagInfo.byItem.get(i.id) ?? []]))}
           cards={ordered.map((i) => {
             const state = fitStateFor(i, fitFrom, fitTo);
-            // Whose it is now: the children it fits today (shown when there is more than one child).
-            const wearersNow = many ? whoCanWear(i, ctx.kids).now : [];
+            // All items / Fits someone: who it fits now, or whether it sits between children (see householdFit).
+            const hf = many && view !== 'kid' ? householdFit(i, ctx.kids) : null;
             const raw = rowOf.get(i.id)!;
             const tag = raw.label_id ? labelById.get(raw.label_id)?.label : (raw.custom_tag ?? undefined);
             const fb = fbLabel(feedbackById.get(i.id));
@@ -280,15 +287,18 @@ export default async function ClosetPage({ searchParams }: { searchParams: Promi
                   </span>
                   <span className="flex items-start justify-between gap-1.5">
                     <span className="font-bold leading-tight [overflow-wrap:anywhere]">{cardTitle(i.name, i.brand, ctx.catById.get(i.categoryId)?.name ?? 'Item')}</span>
-                    {wearersNow.length > 0 && (
-                      <span className="flex shrink-0 gap-0.5 pt-0.5" aria-label={`Fits ${wearersNow.map((k) => k.name).join(' and ')} now`}>
-                        {wearersNow.map((k) => <Initial key={k.id} letter={initialOf(k.name)} name={k.name} tone={kidTone.get(k.id) ?? 0} size="md" />)}
-                      </span>
-                    )}
+
                   </span>
                   <span className="text-xs text-muted">{tagFitText(tag, tagRangeOf(raw), { from: i.fitFrom, to: i.fitTo }, (o) => ctx.sizeByOrder.get(o)?.label)}</span>
                   <span className="mt-auto flex flex-wrap gap-1 pt-1">
-                    <Pill tone={state}>{FIT_LABELS[state]}</Pill>
+                    {hf ? (
+                      <Pill tone={hf.kind === 'fits' ? 'fits' : hf.kind === 'between' || hf.kind === 'ahead' ? 'notyet' : hf.kind === 'outgrown' ? 'outgrown' : 'unknown'}>
+                        <span className="inline-flex items-center gap-1">
+                          {{ fits: 'Fits', between: 'Between kids · next', ahead: 'Next for', outgrown: 'Outgrown by all', style: 'Nobody’s style', unknown: 'Size unknown' }[hf.kind]}
+                          {hf.kids.slice(0, hf.kind === 'fits' ? 4 : 1).map((k) => <Initial key={k.id} letter={initialOf(k.name)} name={k.name} tone={kidTone.get(k.id) ?? 0} />)}
+                        </span>
+                      </Pill>
+                    ) : view === 'kid' && many ? null : <Pill tone={state}>{FIT_LABELS[state]}</Pill>}
                     {i.status !== 'active' && <Pill>{STATUSES.find(([v]) => v === i.status)?.[1]}</Pill>}
                     {fb && <Pill>{fb}</Pill>}
                   </span>

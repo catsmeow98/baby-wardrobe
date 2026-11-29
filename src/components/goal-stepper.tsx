@@ -8,7 +8,7 @@ import { setGoal } from '@/app/(app)/goals/actions';
  * The −/+ goal for one item type in one size. Each tap shows at once and saves a moment after the last tap, so a run of taps
  * makes one save. With no goal yet, + starts it at 1.
  */
-export function GoalStepper({ categoryId, sizeId, target, label }: { categoryId: string; sizeId: string; target: number | null; label: string }) {
+export function GoalStepper({ categoryId, sizeId, target, label, childId }: { categoryId: string; sizeId: string; target: number | null; label: string; /** Whose goal; default the picked child. */ childId?: string }) {
   const [value, setValue] = useState<number | null>(target);
   const [error, setError] = useState<string>();
   const [, start] = useTransition();
@@ -21,7 +21,7 @@ export function GoalStepper({ categoryId, sizeId, target, label }: { categoryId:
     setError(undefined);
     clearTimeout(timer.current);
     timer.current = setTimeout(() => start(async () => {
-      const e = await setGoal(categoryId, sizeId, next);
+      const e = await setGoal(categoryId, sizeId, next, childId);
       if (e) setError(e);
       router.refresh();
     }), 450);

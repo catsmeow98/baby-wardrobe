@@ -47,7 +47,10 @@ export async function getContext() {
   const categories = allCategories.filter((c) => !c.hidden && !groupById.get(c.group_id)?.hidden);
   const groups = allGroups.filter((g) => !g.hidden);
   const picked = (await cookies()).get(CHILD_COOKIE)?.value;
-  const active = children.find((c) => c.id === picked) ?? children[0] ?? null;
+  // Everyone (the household) when picked and there is more than one child. Pages that need one child still get one in
+  // `active` (the first), and check `everyone` to show every child instead.
+  const everyone = picked === 'all' && children.length > 1;
+  const active = (everyone ? undefined : children.find((c) => c.id === picked)) ?? children[0] ?? null;
 
   const orderOf = new Map(sizes.map((s) => [s.id, s.sort_order]));
   const sizeById = new Map(sizes.map((s) => [s.id, s]));
@@ -76,7 +79,7 @@ export async function getContext() {
     setupDismissedAt: s?.setup_dismissed_at ?? null,
   };
 
-  return { supabase, user, settings, children, active, sizes, categories, allCategories, groups, allGroups, orderOf, sizeById, sizeByOrder, catById, currentSize, currentSizeTo, sizesOf, wearers, kids };
+  return { supabase, user, settings, children, active, sizes, categories, allCategories, groups, allGroups, orderOf, sizeById, sizeByOrder, catById, currentSize, currentSizeTo, sizesOf, wearers, kids, everyone };
 }
 export interface Settings {
   /** Remove the background from photos as they are added. */

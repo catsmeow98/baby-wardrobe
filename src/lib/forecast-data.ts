@@ -36,8 +36,8 @@ export async function loadBrands(ctx: Ctx): Promise<BrandView[]> {
   });
 }
 
-export function forecastFor(ctx: Ctx, measurements: Measurement[], horizon: number): Forecast | null {
-  const c = ctx.active;
+export function forecastFor(ctx: Ctx, measurements: Measurement[], horizon: number, child: Ctx['active'] = ctx.active): Forecast | null {
+  const c = child;
   if (!c || !c.birth_date || !c.growth_reference) return null;
   return forecast(c.growth_reference as Sex, c.birth_date, measurements, todayIso(), horizon);
 }

@@ -11,6 +11,9 @@ import { forecastFor, loadBrands, loadMeasurements, todayIso } from '@/lib/forec
 import { ForecastChart } from '@/components/forecast-chart';
 import type { Sex } from '@/lib/domain';
 import { addMeasurement, deleteMeasurement } from './actions';
+import { setActiveChild } from '../actions';
+import { Initial } from '@/components/initial';
+import { initialOf } from '@/lib/household-data';
 
 export const metadata: Metadata = { title: 'Forecast' };
 
@@ -18,11 +21,45 @@ const month = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString('
 const day = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-US', { dateStyle: 'medium', timeZone: 'UTC' });
 const HORIZONS = [6, 12, 24];
 const cardCls = 'rounded-xl border border-line bg-surface';
+const nameOfOrder = (ctx: Awaited<ReturnType<typeof getContext>>, order: number) => { const z = ctx.sizeByOrder.get(order); return z ? sizeName(z) : ''; };
 
 export default async function ForecastPage({ searchParams }: { searchParams: Promise<{ brand?: string; h?: string; error?: string; ok?: string }> }) {
   const sp = await searchParams;
   const ctx = await getContext();
   if (!ctx.active) return <NoChild />;
+  // Everyone: each child's sizes now and next; pick one for their chart and measurements.
+  if (ctx.everyone) {
+    const cards = await Promise.all(ctx.children.map(async (c, n) => {
+      const f = forecastFor(ctx, await loadMeasurements(ctx, c.id), 12, c);
+      const t = f ? transition(f, 0) : null;
+      const from = ctx.sizesOf.get(c.id)?.from ?? null;
+      return { c, n, f, t, from };
+    }));
+    return (
+      <>
+        <h1 className="font-display text-2xl font-bold">Size forecast</h1>
+        <div className="grid gap-3 sm:grid-cols-2">
+          {cards.map(({ c, n, f, t, from }) => {
+            const nowName = t ? nameOfOrder(ctx, t.now) : from !== null ? nameOfOrder(ctx, from) : null;
+            return (
+              <section key={c.id} className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-4">
+                <span className="flex items-center gap-2 font-bold"><Initial letter={initialOf(c.name)} name={c.name} tone={n} size="md" />{c.name}</span>
+                <div className="flex justify-between gap-3">
+                  <span className="flex flex-col"><span className="text-xs uppercase tracking-wide text-muted">{!c.birth_date && c.due_date ? `Due ${day(c.due_date)}` : 'Now'}</span><b className="font-display text-2xl">{nowName ?? '–'}</b>{f && <span className="text-xs text-muted">{f.percentile}th percentile</span>}</span>
+                  {t && <span className="flex flex-col text-right"><span className="text-xs uppercase tracking-wide text-muted">Next</span>{t.next ? <><b>{nameOfOrder(ctx, t.next.size)}</b><span className="text-xs text-muted">around {month(t.next.date)}</span></> : <><b>{nameOfOrder(ctx, t.now)}</b><span className="text-xs text-muted">through {month(t.end)}</span></>}</span>}
+                </div>
+                {!f && <p className="text-xs text-muted">{c.birth_date ? 'Add a measurement to see a forecast.' : c.due_date ? 'Typical size months from the due date are on their page.' : 'Needs a birth date and growth reference.'}</p>}
+                <form action={setActiveChild}>
+                  <input type="hidden" name="id" value={c.id} />
+                  <button className={`${btnGhostCls} w-full justify-center`} type="submit">Chart and measurements</button>
+                </form>
+              </section>
+            );
+          })}
+        </div>
+      </>
+    );
+  }
   const child = ctx.active;
   const horizon = HORIZONS.includes(Number(sp.h)) ? Number(sp.h) : 12;
 

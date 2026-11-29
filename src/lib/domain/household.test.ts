@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { canWear, handDowns, householdProgress, whoCanWear } from './household';
+import { canWear, handDowns, householdFit, householdProgress, whoCanWear } from './household';
 import { goalProgress } from './goals';
 import type { InventoryItem, ShoppingItem } from './types';
 
@@ -56,4 +56,14 @@ test('hand-downs: outgrown by the older child, ahead for the younger one', () =>
   assert.deepEqual([...store.entries()].map(([k, v]) => [k, v.map((i) => i.id)]), [['D', ['six-nine']]]);
   assert.deepEqual([...unpack.entries()].map(([k, v]) => [k, v.map((i) => i.id)]), [['D', ['box']]]);
   assert.deepEqual(whoCanWear(items[2], kids).now.map((k) => k.id), ['J']);
+});
+
+test('household fit: fits, between kids, ahead, outgrown, style', () => {
+  const kids = [{ id: 'J', name: 'Juniper', from: 5, to: 5, wears: 'girl' as const }, { id: 'D', name: 'Dean', from: 2, to: 2, wears: 'boy' as const }];
+  assert.equal(householdFit(item('a', null, 1, 'pants', 5, 5), kids).kind, 'fits');
+  const between = householdFit(item('b', null, 1, 'pants', 3, 3), kids);
+  assert.deepEqual([between.kind, between.kids.map((k) => k.id)], ['between', ['D']]);
+  assert.equal(householdFit(item('c', 'girl', 1, 'pants', 3, 3), kids).kind, 'outgrown', 'Dean will not wear it, Juniper is past it');
+  assert.equal(householdFit(item('d', null, 1, 'pants', 7, 7), kids).kind, 'ahead');
+  assert.equal(householdFit(item('e', 'girl', 1, 'pants', 1, 1), [kids[1]]).kind, 'style');
 });

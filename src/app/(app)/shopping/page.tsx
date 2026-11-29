@@ -53,10 +53,11 @@ export default async function ShoppingPage({ searchParams }: { searchParams: Pro
   const pooled = new Map<string, { categoryId: string; size: number; target: number; owned: number; incoming: number; remaining: number; split: { initial: string; name: string; n: number; tone: number }[] }>();
   for (const p of live) {
     const k = `${p.categoryId}|${p.size}`;
-    const x = pooled.get(k) ?? { categoryId: p.categoryId, size: p.size, target: 0, owned: 0, incoming: 0, remaining: 0, split: [] };
+    const x = pooled.get(k) ?? { categoryId: p.categoryId, size: p.size, target: 0, owned: 0, incoming: 0, remaining: 0, split: [] as { initial: string; name: string; n: number; tone: number }[] };
     x.target += p.target; x.owned += p.owned; x.incoming += p.incoming; x.remaining += p.remaining;
     const name = ctx.children.find((c) => c.id === p.childId)?.name ?? '';
-    if (p.target > 0) x.split.push({ initial: initialOf(name), name, n: p.remaining, tone: kidIndex.get(p.childId) ?? 0 });
+    // Whose need it is, by initial, when there is more than one child.
+    if (ctx.children.length > 1 && p.remaining > 0) x.split.push({ initial: initialOf(name), name, n: p.remaining, tone: kidIndex.get(p.childId) ?? 0 });
     pooled.set(k, x);
   }
   const gaps = [...pooled.values()].filter((p) => p.remaining > 0).sort((a, b) => a.size - b.size || b.remaining - a.remaining);
@@ -65,7 +66,7 @@ export default async function ShoppingPage({ searchParams }: { searchParams: Pro
   // Plain text for pasting into a note or message: what is still to buy, from the gaps and from list entries not yet ordered.
   const loose = shopRowsT.filter((s) => s.status === 'needed' && !s.order_id);
   const wanted = [
-    ...gaps.map((g) => ({ n: g.remaining, type: ctx.catById.get(g.categoryId)?.name ?? 'Item', size: ctx.sizeByOrder.get(g.size), who: g.split.length > 1 ? g.split.filter((x) => x.n > 0).map((x) => `${x.name} ${x.n}`).join(', ') : '' })),
+    ...gaps.map((g) => ({ n: g.remaining, type: ctx.catById.get(g.categoryId)?.name ?? 'Item', size: ctx.sizeByOrder.get(g.size), who: g.split.length ? g.split.map((x) => `${x.name} ${x.n}`).join(', ') : '' })),
     ...loose.map((s) => ({ n: s.quantity_needed, type: ctx.catById.get(s.category_id)?.name ?? 'Item', size: ctx.sizeById.get(s.size_id), who: '' })),
   ];
   const listText = wanted.map((w) => `${w.n}× ${w.type}, size ${w.size ? sizeName(w.size) : '?'}${w.who ? ` (${w.who})` : ''}`).join('\n');
@@ -76,25 +77,29 @@ export default async function ShoppingPage({ searchParams }: { searchParams: Pro
   const tabs: [Tab, string][] = [['need', `Need${needCount ? ` · ${needCount}` : ''}`], ['orders', `Orders${orders.length ? ` · ${orders.length}` : ''}`], ['history', 'History']];
   const allSizes = ctx.sizes.map((z) => ({ sizeId: z.id, label: sizeName(z) }));
   const types = ctx.categories.map((c) => ({ id: c.id, name: c.name, icon: iconForType(c) }));
-  const from = ctx.currentSize ?? 0;
-  const wears = ctx.kids.find((k) => k.id === child.id)?.wears ?? 'any';
-  const rowFor = (categoryId: string, order: number, target: number | null) => {
-    const z = ctx.sizeByOrder.get(order)!;
-    // A goal's share of the shared closet; for an item type with no goal, everything this child could wear.
-    const share = h.progress.find((p) => p.childId === child.id && p.categoryId === categoryId && p.size === order);
-    const owned = share ? share.owned : inventory.filter((i) => i.categoryId === categoryId && countsTowardSize(i, order) && canWear(wears, i.gender)).reduce((t, i) => t + i.quantity, 0);
-    const incoming = share ? share.incoming : incomingFor(h.shopping.map((x) => ({ ...x, childId: child.id })), child.id, categoryId, order);
-    return { categoryId, sizeId: z.id, sizeOrder: order, sizeLabel: sizeName(z), months: months[order], goal: target ?? 0, owned, incoming, need: Math.max(0, (target ?? 0) - owned - incoming), tracked: target !== null };
-  };
-  // Goals mode: every goal from the current size up; with Show all, every item type in those sizes (or the current and
-  // next size when there are no goals yet).
-  const goalSizes = [...new Set(goals.filter((g) => g.size >= from).map((g) => g.size))].sort((a, b) => a - b);
-  const allSizesShown = goalSizes.length ? goalSizes : [from, from + 1].filter((o) => ctx.sizeByOrder.has(o));
-  const goalList = mode !== 'goals' ? [] : showAll
-    ? allSizesShown.flatMap((o) => ctx.categories.map((c) => rowFor(c.id, o, goals.find((g) => g.categoryId === c.id && g.size === o)?.target ?? null)))
-    : goals.filter((g) => g.size >= from && visibleIds.has(g.categoryId))
-      .sort((a, b) => a.size - b.size || (ctx.catById.get(a.categoryId)?.sort_order ?? 0) - (ctx.catById.get(b.categoryId)?.sort_order ?? 0))
-      .map((g) => rowFor(g.categoryId, g.size, g.target));
+  // Goals mode: the picked child's goals, or with Everyone, every child's (each row marked with their initial), from each
+  // child's own size up. With Show all, every item type in those sizes (or the current and next size when there are none).
+  const goalKids = ctx.everyone ? ctx.children : [child];
+  const many = ctx.children.length > 1;
+  const goalList = mode !== 'goals' ? [] : goalKids.flatMap((kid) => {
+    const from = ctx.sizesOf.get(kid.id)?.from ?? 0;
+    const wears = ctx.kids.find((k) => k.id === kid.id)?.wears ?? 'any';
+    const theirs = h.goals.filter((g) => g.childId === kid.id);
+    const who = ctx.everyone ? { id: kid.id, initial: initialOf(kid.name), name: kid.name, tone: kidIndex.get(kid.id) ?? 0 } : undefined;
+    const rowFor = (categoryId: string, order: number, target: number | null) => {
+      const z = ctx.sizeByOrder.get(order)!;
+      // A goal's share of the shared closet; for an item type with no goal, everything this child could wear.
+      const share = h.progress.find((p) => p.childId === kid.id && p.categoryId === categoryId && p.size === order);
+      const owned = share ? share.owned : inventory.filter((i) => i.categoryId === categoryId && countsTowardSize(i, order) && canWear(wears, i.gender)).reduce((t, i) => t + i.quantity, 0);
+      const incoming = share ? share.incoming : incomingFor(h.shopping.map((x) => ({ ...x, childId: kid.id })), kid.id, categoryId, order);
+      return { categoryId, sizeId: z.id, sizeOrder: order, sizeLabel: sizeName(z), months: months[order], goal: target ?? 0, owned, incoming, need: Math.max(0, (target ?? 0) - owned - incoming), tracked: target !== null, who };
+    };
+    const sizes = [...new Set(theirs.filter((g) => g.size >= from).map((g) => g.size))].sort((a, b) => a - b);
+    const shownSizes = sizes.length ? sizes : [from, from + 1].filter((o) => ctx.sizeByOrder.has(o));
+    return showAll
+      ? shownSizes.flatMap((o) => ctx.categories.map((c) => rowFor(c.id, o, theirs.find((g) => g.categoryId === c.id && g.size === o)?.target ?? null)))
+      : theirs.filter((g) => g.size >= from && visibleIds.has(g.categoryId)).map((g) => rowFor(g.categoryId, g.size, g.target));
+  }).sort((a, b) => a.sizeOrder - b.sizeOrder || (ctx.catById.get(a.categoryId)?.sort_order ?? 0) - (ctx.catById.get(b.categoryId)?.sort_order ?? 0) || (a.who?.tone ?? 0) - (b.who?.tone ?? 0));
   const copyFrom = ctx.sizes.filter((z) => goals.some((g) => g.size === z.sort_order && g.target > 0));
   const menuItem = 'rounded-lg px-3 py-2.5 hover:bg-accent-soft';
 
@@ -109,7 +114,7 @@ export default async function ShoppingPage({ searchParams }: { searchParams: Pro
               <>
                 <Link className={menuItem} href="/survey">{goals.length ? 'Retake goal survey' : 'Take goal survey'}</Link>
                 <Link className={menuItem} href={showAll ? '/shopping?mode=goals' : '/shopping?mode=goals&all=1'}>{showAll ? 'Show only item types with goals' : 'Show all item types'}</Link>
-                {copyFrom.length > 0 && (
+                {copyFrom.length > 0 && !ctx.everyone && (
                   <form action={copyGoals} className="flex flex-col gap-2 border-t border-line px-3 pb-1 pt-3">
                     <input type="hidden" name="back" value="/goals" />
                     <span className="font-semibold">Copy goals</span>
@@ -151,7 +156,7 @@ export default async function ShoppingPage({ searchParams }: { searchParams: Pro
             <Link href="/shopping" aria-current={mode === 'shop' ? 'true' : undefined} className={`flex h-8 items-center justify-center rounded-lg ${mode === 'shop' ? 'bg-accent text-accent-ink' : 'text-muted'}`}>🛒 Shop</Link>
             <Link href="/shopping?mode=goals" aria-current={mode === 'goals' ? 'true' : undefined} className={`flex h-8 items-center justify-center rounded-lg ${mode === 'goals' ? 'bg-hi text-hi-ink' : 'text-muted'}`}>◎ Goals</Link>
           </div>
-          {mode === 'goals' && <span className="text-right text-xs text-muted">{ctx.children.length > 1 ? <><b className="text-ink">{child.name}&apos;s</b> goals · switch child at the top<br /></> : null}Saves as you tap</span>}
+          {mode === 'goals' && <span className="text-right text-xs text-muted">{many ? <><b className="text-ink">{ctx.everyone ? 'Everyone’s' : `${child.name}’s`}</b> goals · pick at the top<br /></> : null}Saves as you tap</span>}
         </div>
       )}
       {tab === 'need' && (

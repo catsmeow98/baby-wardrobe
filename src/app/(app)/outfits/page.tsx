@@ -7,6 +7,8 @@ import { OutfitCollage } from '@/components/outfit-collage';
 import { btnCls } from '@/components/ui';
 import type { ItemRow } from '@/lib/db';
 import { pickItems } from '@/lib/outfit-data';
+import { Initial } from '@/components/initial';
+import { initialOf } from '@/lib/household-data';
 
 export const metadata: Metadata = { title: 'Outfits' };
 
@@ -15,8 +17,11 @@ export default async function OutfitsPage({ searchParams }: { searchParams: Prom
   const ctx = await getContext();
   if (!ctx.active) return <NoChild />;
 
-  const { data: outfitData } = await ctx.supabase.from('outfits').select('id, name, notes').eq('child_id', ctx.active.id).order('created_at', { ascending: false });
-  const outfits = (outfitData ?? []) as { id: string; name: string; notes: string | null }[];
+  // The picked child's outfits, or with Everyone, every child's (marked with their initial).
+  const q = ctx.supabase.from('outfits').select('id, name, notes, child_id');
+  const { data: outfitData } = await (ctx.everyone ? q.in('child_id', ctx.children.map((c) => c.id)) : q.eq('child_id', ctx.active.id)).order('created_at', { ascending: false });
+  const outfits = (outfitData ?? []) as { id: string; name: string; notes: string | null; child_id: string }[];
+  const kidOf = (id: string) => { const n = ctx.children.findIndex((c) => c.id === id); return n < 0 ? null : { name: ctx.children[n].name, tone: n }; };
   const { data: linkData } = outfits.length
     ? await ctx.supabase.from('outfit_items').select('outfit_id, item_id, sort_order').in('outfit_id', outfits.map((o) => o.id)).order('sort_order')
     : { data: [] };
@@ -59,7 +64,10 @@ export default async function OutfitsPage({ searchParams }: { searchParams: Prom
               <li key={o.id}>
                 <Link href={`/outfits/${o.id}`} className="flex h-full flex-col gap-1.5 rounded-xl border border-line bg-surface p-2.5 hover:border-accent">
                   <OutfitCollage items={items} />
-                  <span className="font-bold leading-tight [overflow-wrap:anywhere]">{o.name}</span>
+                  <span className="flex items-start justify-between gap-1.5">
+                    <span className="font-bold leading-tight [overflow-wrap:anywhere]">{o.name}</span>
+                    {ctx.everyone && kidOf(o.child_id) && <Initial letter={initialOf(kidOf(o.child_id)!.name)} name={kidOf(o.child_id)!.name} tone={kidOf(o.child_id)!.tone} size="md" />}
+                  </span>
                   <span className="text-xs text-muted">
                     {items.length} piece{items.length === 1 ? '' : 's'}
                     {warned > 0 && <b className="text-warn"> · {warned} {warned === 1 ? 'needs' : 'need'} a swap</b>}

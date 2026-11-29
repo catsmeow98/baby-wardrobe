@@ -65,21 +65,25 @@ export function householdProgress(
 export interface Kid { id: string; name: string; from: number | null; to: number | null; wears: Wears }
 
 /**
- * Who can wear a piece: children it fits now, and children who will grow into it (it is above their size). Gender rules
- * apply; a child with no size set is left out.
+ * Who can wear a piece: children it fits now, children who will grow into it (it is above their size), and children who
+ * have outgrown it. Gender rules apply; a child with no size set is left out.
  */
-export function whoCanWear(i: InventoryItem, kids: readonly Kid[]): { now: Kid[]; later: Kid[] } {
+export function whoCanWear(i: InventoryItem, kids: readonly Kid[]): { now: Kid[]; later: Kid[]; past: Kid[] } {
   const now: Kid[] = [];
   const later: Kid[] = [];
-  if (i.fitFrom === null || i.fitTo === null) return { now, later };
+  const past: Kid[] = [];
+  if (i.fitFrom === null || i.fitTo === null) return { now, later, past };
   for (const k of kids) {
     if (k.from === null || !canWear(k.wears, i.gender)) continue;
     const top = Math.max(k.from, k.to ?? k.from);
-    if (i.fitTo < k.from) continue;
+    if (i.fitTo < k.from) {
+      past.push(k);
+      continue;
+    }
     if (i.fitFrom > top) later.push(k);
     else now.push(k);
   }
-  return { now, later };
+  return { now, later, past };
 }
 
 /**
@@ -101,4 +105,27 @@ export function handDowns(items: readonly InventoryItem[], kids: readonly Kid[])
     }
   }
   return { store, unpack };
+}
+
+/**
+ * How a piece stands for the household, for the closet's All items view: it fits someone now; it is between children (one
+ * has outgrown it, a younger one will grow into it); it is ahead for someone; everyone who could wear it has outgrown it;
+ * nobody here wears its style; or its size is unknown.
+ */
+export type HouseholdFit =
+  | { kind: 'fits'; kids: Kid[] }
+  | { kind: 'between' | 'ahead'; kids: Kid[] }
+  | { kind: 'outgrown' | 'style' | 'unknown'; kids: [] };
+
+export function householdFit(i: InventoryItem, kids: readonly Kid[]): HouseholdFit {
+  if (i.fitFrom === null || i.fitTo === null) return { kind: 'unknown', kids: [] };
+  const w = whoCanWear(i, kids);
+  if (w.now.length) return { kind: 'fits', kids: w.now };
+  if (w.later.length) {
+    // The child who gets there first: the largest size still below it.
+    const next = [...w.later].sort((a, b) => (b.from ?? 0) - (a.from ?? 0));
+    return { kind: w.past.length ? 'between' : 'ahead', kids: next };
+  }
+  if (w.past.length) return { kind: 'outgrown', kids: [] };
+  return { kind: kids.some((k) => k.from !== null) ? 'style' : 'unknown', kids: [] };
 }

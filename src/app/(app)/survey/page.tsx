@@ -23,6 +23,22 @@ export default async function SurveyPage({ searchParams }: { searchParams: Promi
   const sp = await searchParams;
   const ctx = await getContext();
   const child = ctx.active; // may be null: new accounts can preview suggestions before adding a child
+  // Goals belong to one child: with Everyone picked, ask whose first.
+  if (ctx.everyone) {
+    return (
+      <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-4">
+        <h1 className="font-display text-2xl font-bold">Whose goals?</h1>
+        <p className="text-sm text-muted">The survey sets one child&apos;s goals. Pick who it&apos;s for; you can run it again for the others.</p>
+        <div className="flex flex-col gap-2">
+          {ctx.children.map((c) => (
+            <Link key={c.id} href={`/survey/start?child=${c.id}`} className="flex min-h-12 items-center justify-between rounded-xl border border-line px-4 font-bold hover:border-accent">
+              {c.name}<span className="text-accent" aria-hidden="true">›</span>
+            </Link>
+          ))}
+        </div>
+      </section>
+    );
+  }
   const back = safeBackAny(first(sp.back), ['/goals', '/welcome'], '/goals');
   const backLabel = back.startsWith('/welcome') ? 'Back to setup' : 'Back to goals';
 

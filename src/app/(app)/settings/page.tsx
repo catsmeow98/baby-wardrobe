@@ -6,7 +6,7 @@ import { FormMessage } from '@/components/form-message';
 import { safeNext } from '@/lib/auth/redirect';
 import { btnCls, btnGhostCls, inputCls, labelCls } from '@/components/ui';
 import { WEARS, sizeName } from '@/lib/db';
-import { createChild, deleteChild, updateChild } from '../children/actions';
+import { copySiblingGoals, createChild, deleteChild, updateChild } from '../children/actions';
 import { searchPlaces, type Place } from '@/lib/weather';
 import { activeItems, doneWith } from '@/lib/outgrown';
 import { clearLocation, cleanupPhotos, deleteAccount, deleteTag, markOutgrown, renameTag, saveLocation, savePhotoSettings } from './actions';
@@ -28,8 +28,8 @@ const INDEX: readonly (readonly [string, string, string])[] = [
   ['/settings?s=delete', 'Delete account', 'Remove everything for good'],
 ];
 
-export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ s?: string; error?: string; ok?: string; next?: string; outgrown?: string; place?: string }> }) {
-  const { s: rawSection, error, ok, next, outgrown, place } = await searchParams;
+export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ s?: string; error?: string; ok?: string; next?: string; outgrown?: string; place?: string; added?: string }> }) {
+  const { s: rawSection, error, ok, next, outgrown, place, added } = await searchParams;
   const SECTIONS = ['children', 'photos', 'location', 'tags', 'data', 'delete'] as const;
   const section = (SECTIONS as readonly string[]).includes(rawSection ?? '') ? rawSection! : null;
   const show = (k: string) => section === k;
@@ -88,6 +88,30 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         </div>
         <Link className={btnGhostCls} href="/welcome">Retake setup survey</Link>
       </section>}
+
+      {(() => {
+        // Just added a child: set up their goals now.
+        const kid = added ? ctx.children.find((c) => c.id === added) : undefined;
+        if (!kid) return null;
+        const sibs = ctx.children.filter((c) => c.id !== kid.id);
+        return (
+          <section className="flex flex-col gap-3 rounded-xl border border-hi bg-hi/25 p-4">
+            <h2 className="font-display text-lg font-bold">{kid.name} is added. Set up their goals?</h2>
+            <p className="text-sm text-muted">Goals say how many of each item {kid.name} should have in each size. They drive the shopping list.</p>
+            <div className="flex flex-wrap gap-2">
+              <Link className={btnCls} href={`/survey/start?child=${kid.id}`}>Take the goal survey</Link>
+              {sibs.map((c) => (
+                <form key={c.id} action={copySiblingGoals}>
+                  <input type="hidden" name="from" value={c.id} />
+                  <input type="hidden" name="to" value={kid.id} />
+                  <button className={btnGhostCls} type="submit">Copy {c.name}&apos;s goals</button>
+                </form>
+              ))}
+              <Link className="flex items-center px-2 text-sm text-accent underline" href="/settings?s=children">Later</Link>
+            </div>
+          </section>
+        );
+      })()}
 
       {(!section || show('children')) && grown && grownSize && tooSmall > 0 && (
         <section role="status" className="flex flex-col gap-3 rounded-xl border border-accent bg-accent-soft p-4">
