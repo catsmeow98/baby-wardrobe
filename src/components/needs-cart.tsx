@@ -277,8 +277,23 @@ export function NeedsCart({ childId, legacyIds = [], kids = [], forDefault = {},
               {group === 'item' && <ItemIcon itemKey={icon(sec.key)} size={24} className="shrink-0 text-accent" />}{sec.title}
               {group === 'size' && whoMonths(Number(sec.key), 'text-xs text-muted')}
             </h2>
-            <span className="text-xs text-muted">{goals ? `${sec.rows.reduce((t, g) => t + Math.min(g.owned, goalTotal(g)), 0)} of ${sec.rows.reduce((t, g) => t + goalTotal(g), 0)} owned` : `need ${sec.rows.reduce((t, g) => t + leftToFind(g.need, inCart(g.categoryId, g.sizeId)), 0)}`}</span>
+            {!goals && <span className="text-xs text-muted">need {sec.rows.reduce((t, g) => t + leftToFind(g.need, inCart(g.categoryId, g.sizeId)), 0)}</span>}
           </div>
+          {goals && (() => {
+            // How much of this section's goals the closet covers.
+            const want = sec.rows.reduce((t, g) => t + goalTotal(g), 0);
+            const have = sec.rows.reduce((t, g) => t + Math.min(g.owned, goalTotal(g)), 0);
+            if (!want) return null;
+            const pct = Math.round((100 * have) / want);
+            return (
+              <div className="mt-2 flex items-center gap-2">
+                <div role="progressbar" aria-valuemin={0} aria-valuemax={want} aria-valuenow={have} aria-label={`${sec.title}: ${have} of ${want} owned`} className="h-2 flex-1 overflow-hidden rounded-full bg-line">
+                  <span className={`block h-full rounded-full ${pct >= 100 ? 'bg-good' : 'bg-accent'}`} style={{ width: `${Math.min(100, pct)}%` }} />
+                </div>
+                <span className="shrink-0 text-xs tabular-nums text-muted">{have}/{want}</span>
+              </div>
+            );
+          })()}
           <ul className="mt-1">
             {rowsShown.length === 0 && folded.length > 0 && !unfolded.has(sec.key) && (
               <li className="py-2 text-sm text-muted">{goals ? 'No goals in this section yet.' : 'Everything here is covered.'}</li>
@@ -405,7 +420,10 @@ export function NeedsCart({ childId, legacyIds = [], kids = [], forDefault = {},
                   </li>
                 ))}
               </ul>
-              <div className="flex justify-end pt-1"><button type="button" className={btnCls} onClick={() => setOpen(null)}>Done</button></div>
+              <div className="flex items-center justify-between gap-3 pt-1">
+                <Link className="text-sm text-accent underline" href="/survey?pick=1">Retake goal survey</Link>
+                <button type="button" className={btnCls} onClick={() => setOpen(null)}>Done</button>
+              </div>
             </>
           ) : open.goalRow ? (
             <>
