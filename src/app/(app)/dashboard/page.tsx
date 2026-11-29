@@ -148,7 +148,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
             {comp && comp.goalTotal > 0 ? (
               <div className="flex flex-col gap-1.5">
                 <div className="flex justify-between text-sm"><span>{comp.ownedTowardGoal} of {comp.goalTotal} goal pieces in {sizeName(curSize)}</span><b>{comp.percent ?? 0}%</b></div>
-                <div className="h-2 rounded-full bg-white/25"><div className="h-2 rounded-full bg-white" style={{ width: `${Math.min(100, comp.percent ?? 0)}%` }} /></div>
+                <div className="h-2 rounded-full bg-accent-ink/25"><div className="h-2 rounded-full bg-accent-ink" style={{ width: `${Math.min(100, comp.percent ?? 0)}%` }} /></div>
               </div>
             ) : (
               <Link className="text-sm underline" href="/goals">Set goals for {sizeName(curSize)}</Link>

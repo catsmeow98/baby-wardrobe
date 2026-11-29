@@ -1,16 +1,24 @@
 import type { Metadata, Viewport } from 'next';
-import { DM_Sans, Bricolage_Grotesque } from 'next/font/google';
+import { Fraunces, Nunito } from 'next/font/google';
 import './globals.css';
 
-const body = DM_Sans({ subsets: ['latin'], variable: '--font-body' });
-const display = Bricolage_Grotesque({ subsets: ['latin'], variable: '--font-display' });
+const body = Nunito({ subsets: ['latin'], variable: '--font-body' });
+const display = Fraunces({ subsets: ['latin'], variable: '--font-display' });
 
 export const metadata: Metadata = {
   title: { default: 'Baby Wardrobe', template: '%s · Baby Wardrobe' },
   description: 'Track what your baby owns, plan what they will need, and shop for the gaps.',
 };
 
-export const viewport: Viewport = { width: 'device-width', initialScale: 1, viewportFit: 'cover' };
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  viewportFit: 'cover',
+  themeColor: [
+    { media: '(prefers-color-scheme: light)', color: '#faf6ef' },
+    { media: '(prefers-color-scheme: dark)', color: '#1c1a17' },
+  ],
+};
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

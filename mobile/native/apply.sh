@@ -25,4 +25,10 @@ grep -q "android.permission.CAMERA" "$MANIFEST" || \
   perl -0pi -e 's/(<application)/<uses-permission android:name="android.permission.CAMERA" \/>\n    <uses-feature android:name="android.hardware.camera" android:required="false" \/>\n    $1/' "$MANIFEST"
 grep -q "android.permission.CAMERA" "$MANIFEST" || { echo "::error::could not add the camera permission to $MANIFEST"; exit 1; }
 
+# The app icon (hanger and onesie): our launcher icons replace the generated Capacitor ones, adaptive icon included.
+RES=android/app/src/main/res
+find "$RES" -name 'ic_launcher*' -path '*mipmap*' -delete
+cp -R native/res/. "$RES/"
+ls "$RES"/mipmap-anydpi-v26
+
 echo "Native code added:"; ls "$SRC"; grep -n "mlkit" "$GRADLE" "$MANIFEST"

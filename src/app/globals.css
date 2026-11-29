@@ -15,44 +15,50 @@
   --color-good-soft: var(--good-soft);
   --color-warn: var(--warn);
   --color-warn-soft: var(--warn-soft);
+  --color-hi: var(--hi);
+  --color-hi-ink: var(--hi-ink);
   --font-sans: var(--font-body), system-ui, sans-serif;
-  --font-display: var(--font-display), 'Trebuchet MS', system-ui, sans-serif;
+  --font-display: var(--font-display), Georgia, serif;
 }
 
 :root {
-  --bg: #f3f6f7;
+  --bg: #faf6ef;
   --surface: #ffffff;
-  --ink: #18262e;
-  --muted: #586a74;
-  --line: #dbe3e7;
-  --accent: #1d6e78;
+  --ink: #2e2a26;
+  --muted: #6b6258;
+  --line: #e8e0d4;
+  --accent: #4f7152;
   --accent-ink: #ffffff;
-  --accent-soft: #d9eeef;
-  --bad: #b03f2e;
-  --bad-soft: #f7e0db;
-  --good: #2b7a4b;
-  --good-soft: #ddf0e4;
-  --warn: #9a6414;
-  --warn-soft: #faedd2;
+  --accent-soft: #e3ebe0;
+  --hi: #f2c3a6;
+  --hi-ink: #7a3f1d;
+  --bad: #a8432f;
+  --bad-soft: #f6e0d8;
+  --good: #3d7a4a;
+  --good-soft: #e0eedc;
+  --warn: #8f5a1c;
+  --warn-soft: #f8e6d3;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
     color-scheme: dark;
-    --bg: #0f181d;
-    --surface: #17222a;
-    --ink: #e7eef1;
-    --muted: #97a9b3;
-    --line: #293a44;
-    --accent: #62c0c9;
-    --accent-ink: #06252a;
-    --accent-soft: #1b3a3f;
-    --bad: #f09685;
-    --bad-soft: #3e211b;
-    --good: #7fd39d;
-    --good-soft: #1a3325;
-    --warn: #e5b65f;
-    --warn-soft: #3a2f17;
+    --bg: #1c1a17;
+    --surface: #26231f;
+    --ink: #f1ebe2;
+    --muted: #b3a898;
+    --line: #3a352f;
+    --accent: #9cc09f;
+    --accent-ink: #16261a;
+    --accent-soft: #2c3a2d;
+    --hi: #6b3f27;
+    --hi-ink: #f7d5bf;
+    --bad: #f0a08c;
+    --bad-soft: #3e231c;
+    --good: #8fd0a0;
+    --good-soft: #1f3324;
+    --warn: #e9b77a;
+    --warn-soft: #3a2c1c;
   }
 }
 
