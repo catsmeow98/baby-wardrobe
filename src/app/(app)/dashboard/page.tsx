@@ -95,26 +95,27 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
       months: kid.id === child.id ? months : await loadSizeMonths(ctx, kid),
     };
   }));
-  const cur = ctx.currentSize;
-  // Biggest gaps and progress by size: the picked child's, or everyone's added up (each child from their own size).
-  const fromOf = (id: string) => ctx.sizesOf.get(id)?.from ?? 0;
+  // Gaps in what each child wears now (their current size range), then in their next size, added up across children
+  // (each line shows each child's share by initial).
   const source: GoalProgress[] = ctx.everyone ? h.progress : progress;
-  const live = source.filter((p) => p.size >= fromOf(p.childId));
-  const pooled = new Map<string, { categoryId: string; size: number; target: number; owned: number; incoming: number; remaining: number; split: { id: string; n: number }[] }>();
-  for (const p of live) {
-    const k = `${p.categoryId}|${p.size}`;
-    const x = pooled.get(k) ?? { categoryId: p.categoryId, size: p.size, target: 0, owned: 0, incoming: 0, remaining: 0, split: [] as { id: string; n: number }[] };
-    x.target += p.target; x.owned += p.owned; x.incoming += p.incoming; x.remaining += p.remaining;
-    if (p.remaining > 0) x.split.push({ id: p.childId, n: p.remaining });
-    pooled.set(k, x);
-  }
-  const gaps = [...pooled.values()].filter((p) => p.remaining > 0).sort((a, b) => a.size - b.size || b.remaining - a.remaining).slice(0, 5);
-  const goalSizes = [...new Set<number>([...pooled.values()].filter((p) => p.target > 0).map((p) => p.size))].sort((a, b) => a - b);
-  const sizePct = (order: number) => {
-    const xs = live.filter((p) => p.size === order && p.target > 0);
-    const total = xs.reduce((t, p) => t + p.target, 0);
-    return total ? Math.round((xs.reduce((t, p) => t + Math.min(p.owned, p.target), 0) / total) * 100) : 0;
+  type Gap = { categoryId: string; size: number; target: number; owned: number; incoming: number; remaining: number; split: { id: string; n: number }[] };
+  const bucket = (pick: (p: GoalProgress) => boolean) => {
+    const pooled = new Map<string, Gap>();
+    for (const p of source.filter(pick)) {
+      const k = `${p.categoryId}|${p.size}`;
+      const x: Gap = pooled.get(k) ?? { categoryId: p.categoryId, size: p.size, target: 0, owned: 0, incoming: 0, remaining: 0, split: [] };
+      x.target += p.target; x.owned += p.owned; x.incoming += p.incoming; x.remaining += p.remaining;
+      if (p.remaining > 0) x.split.push({ id: p.childId, n: p.remaining });
+      pooled.set(k, x);
+    }
+    const all = [...pooled.values()].filter((g) => g.remaining > 0).sort((x, y) => y.remaining - x.remaining || x.size - y.size);
+    const target = [...pooled.values()].reduce((t, g) => t + g.target, 0);
+    return { all, target };
   };
+  const range = (id: string) => ctx.sizesOf.get(id) ?? { from: null, to: null };
+  const nowGaps = bucket((p) => { const r = range(p.childId); return r.from !== null && p.size >= r.from && p.size <= (r.to ?? r.from); });
+  const nextGaps = bucket((p) => { const r = range(p.childId); return r.from !== null && p.size === (r.to ?? r.from) + 1; });
+  const anyGoals = source.some((p) => p.target > 0);
   // Children with no goals yet: a To do each.
   const noGoals = (ctx.everyone ? ctx.children : [child]).filter((c) => !h.goals.some((g) => g.childId === c.id && g.target > 0));
   const kidName = (id: string) => ctx.children.find((c) => c.id === id)?.name ?? '';
@@ -207,9 +208,9 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
                     <div className="h-2 rounded-full bg-accent-ink/25"><div className="h-2 rounded-full bg-accent-ink" style={{ width: `${Math.min(100, comp.percent ?? 0)}%` }} /></div>
                   </div>
                 ) : (
-                  <Link className="text-sm underline" href="/shopping?mode=goals">Set goals for {sizeName(curSize)}</Link>
+                  <Link className="text-sm underline" href={`/shopping?mode=goals${ctx.children.length > 1 ? `&kid=${kid.id}` : ''}`}>Set goals for {sizeName(curSize)}</Link>
                 )}
-                {!f && kid.birth_date && <Link className="text-xs underline opacity-90" href="/forecast">Add a measurement to see when the next size comes</Link>}
+                {!f && kid.birth_date && <Link className="text-xs underline opacity-90" href={`/forecast?kid=${kid.id}`}>Add a measurement to see when the next size comes</Link>}
               </>
             ) : (
               <p>No current size yet. <Link className="underline" href="/settings?s=children">Set {kid.name}&apos;s size</Link> to see fit and goals.</p>
@@ -218,58 +219,41 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
         ))}
       </div>
 
-      <section className={`${cardCls} px-4 pb-1 pt-3`}>
-        <div className="flex items-baseline justify-between">
-          <h2 className={headCls}>Biggest gaps</h2>
-          <Link className="text-sm text-accent underline" href="/shopping?mode=goals">All goals</Link>
-        </div>
-        {gaps.length === 0 ? (
-          <p className="py-4 text-center text-sm text-muted">{live.length ? 'Every goal is covered.' : 'No goals yet. Set some on Goals, or take the goal survey there.'}</p>
-        ) : (
-          <ul className="mt-1">
-            {gaps.map((g) => {
-              const z = ctx.sizeByOrder.get(g.size);
-              return (
-                <li key={`${g.categoryId}-${g.size}`} className="flex min-h-14 items-center gap-3 border-t border-line py-2 first:border-t-0">
-                  <TypeIcon type={ctx.catById.get(g.categoryId)} size={24} className="shrink-0 text-accent" />
-                  <span className="flex min-w-0 flex-1 flex-col">
-                    <span className="truncate text-sm">{typeName(g.categoryId)} <span className="text-muted">{z ? sizeName(z) : ''}</span></span>
-                    <span className="text-xs text-muted">
-                      {g.owned}{g.incoming ? ` + ${g.incoming} coming` : ''} of {g.target} · need {g.remaining}
-                      {ctx.children.length > 1 && g.split.map((x) => (
-                        <span key={x.id} className="ml-1.5 inline-flex items-center gap-0.5"><Initial letter={initialOf(kidName(x.id))} name={kidName(x.id)} tone={ctx.toneOf.get(x.id) ?? 0} />{x.n}</span>
-                      ))}
+      {([['Current size gaps', nowGaps, 'Everything for the size they wear now is covered.'], ['Next size gaps', nextGaps, 'The next size is covered.']] as const).map(([title, g, done]) => (
+        <section key={title} className={`${cardCls} px-4 pb-1 pt-3`}>
+          <div className="flex items-baseline justify-between">
+            <h2 className={headCls}>{title}</h2>
+            {g.all.length > 0 && <span className="text-xs text-muted">{g.all.reduce((t, x) => t + x.remaining, 0)} to buy</span>}
+          </div>
+          {g.all.length === 0 ? (
+            <p className="py-4 text-center text-sm text-muted">{!anyGoals ? 'No goals yet. Set some under Shopping → Goals, or take the goal survey there.' : g.target ? done : 'No goals for this size yet.'}</p>
+          ) : (
+            <ul className="mt-1">
+              {g.all.slice(0, 6).map((x) => {
+                const z = ctx.sizeByOrder.get(x.size);
+                return (
+                  <li key={`${x.categoryId}-${x.size}`} className="flex min-h-14 items-center gap-3 border-t border-line py-2 first:border-t-0">
+                    <TypeIcon type={ctx.catById.get(x.categoryId)} size={24} className="shrink-0 text-accent" />
+                    <span className="flex min-w-0 flex-1 flex-col">
+                      <span className="truncate text-sm">{typeName(x.categoryId)} <span className="text-muted">{z ? sizeName(z) : ''}</span></span>
+                      <span className="text-xs text-muted">
+                        {x.owned}{x.incoming ? ` + ${x.incoming} coming` : ''} of {x.target} · need {x.remaining}
+                        {ctx.children.length > 1 && x.split.map((k) => (
+                          <span key={k.id} className="ml-1.5 inline-flex items-center gap-0.5"><Initial letter={initialOf(kidName(k.id))} name={kidName(k.id)} tone={ctx.toneOf.get(k.id) ?? 0} />{k.n}</span>
+                        ))}
+                      </span>
                     </span>
-                  </span>
-                  {z && <AddToCart childId={ctx.user.id} categoryId={g.categoryId} sizeId={z.id} qty={g.remaining} />}
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </section>
-
-      {goalSizes.length > 0 && (
-        <section className={`${cardCls} flex flex-col gap-2.5 p-4`}>
-          <h2 className={headCls}>Progress by size</h2>
-          <ul className="grid grid-cols-[6rem_1fr_2.5rem] items-center gap-x-3 gap-y-2.5 text-sm">
-            {goalSizes.map((order) => {
-              const z = ctx.sizeByOrder.get(order);
-              const pct = sizePct(order);
-              return (
-                <li key={order} className="contents">
-                  <Link href={`/shopping?mode=goals&size=${order}`} className="flex flex-col leading-tight">
-                    <b>{z ? sizeName(z) : ''}</b>
-                    {!ctx.everyone && months[order] && <span className="text-xs text-muted">{months[order]}</span>}
-                  </Link>
-                  <span className="h-2 rounded-full bg-line"><span className="block h-2 rounded-full bg-accent" style={{ width: `${Math.min(100, pct)}%` }} /></span>
-                  <span className="text-right tabular-nums">{pct}%</span>
-                </li>
-              );
-            })}
-          </ul>
+                    {z && <AddToCart childId={ctx.user.id} categoryId={x.categoryId} sizeId={z.id} qty={x.remaining} />}
+                  </li>
+                );
+              })}
+              {g.all.length > 6 && (
+                <li className="border-t border-line py-3 text-center"><Link className="text-sm text-accent underline" href="/shopping">{g.all.length - 6} more in Shopping</Link></li>
+              )}
+            </ul>
+          )}
         </section>
-      )}
+      ))}
     </>
   );
 }

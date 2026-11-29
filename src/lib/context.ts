@@ -47,10 +47,10 @@ export async function getContext() {
   const categories = allCategories.filter((c) => !c.hidden && !groupById.get(c.group_id)?.hidden);
   const groups = allGroups.filter((g) => !g.hidden);
   const picked = (await cookies()).get(CHILD_COOKIE)?.value;
-  // Everyone (the household) when picked and there is more than one child. Pages that need one child still get one in
-  // `active` (the first), and check `everyone` to show every child instead.
-  const everyone = picked === 'all' && children.length > 1;
-  const active = (everyone ? undefined : children.find((c) => c.id === picked)) ?? children[0] ?? null;
+  // The app always shows everyone; pages filter by child with their own pills. With more than one child, `everyone` is on.
+  // `active` is the child a one-child flow is for (the goal survey, a new outfit): the last one picked, else the first.
+  const everyone = children.length > 1;
+  const active = children.find((c) => c.id === picked) ?? children[0] ?? null;
 
   const orderOf = new Map(sizes.map((s) => [s.id, s.sort_order]));
   const sizeById = new Map(sizes.map((s) => [s.id, s]));

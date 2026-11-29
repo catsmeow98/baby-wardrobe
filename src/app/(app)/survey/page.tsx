@@ -23,8 +23,9 @@ export default async function SurveyPage({ searchParams }: { searchParams: Promi
   const sp = await searchParams;
   const ctx = await getContext();
   const child = ctx.active; // may be null: new accounts can preview suggestions before adding a child
-  // Goals belong to one child: with Everyone picked, ask whose first.
-  if (ctx.everyone) {
+  // Goals belong to one child. With several, the survey is for the child last picked (Home's "Set Dean's goals",
+  // Shopping's child pill); ?pick=1 asks whose first.
+  if (ctx.everyone && sp.pick) {
     return (
       <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-4">
         <h1 className="font-display text-2xl font-bold">Whose goals?</h1>
@@ -54,8 +55,14 @@ export default async function SurveyPage({ searchParams }: { searchParams: Promi
   const answers = parseAnswers(get, getAll, defaultBirthMonth(child?.birth_date), defaultSizes(ctx.currentSize));
   const { results, usedForecast, windows, missing, options, gearOptions } = await surveyAll(ctx, answers);
 
+  // Several children: say whose goals these are, with a way to switch.
+  const whose = ctx.everyone && child ? (
+    <p className="text-sm text-muted">Goals for <b className="text-ink">{child.name}</b> · <Link className="text-accent underline" href="/survey?pick=1">Someone else</Link></p>
+  ) : null;
   if (first(sp.view) !== 'results') {
     return (
+      <>
+      {whose}
       <SurveyWizard
         initial={answers}
         startStep={first(sp.step)}
@@ -69,6 +76,7 @@ export default async function SurveyPage({ searchParams }: { searchParams: Promi
         childName={child?.name}
         back={back}
       />
+      </>
     );
   }
 
@@ -79,6 +87,7 @@ export default async function SurveyPage({ searchParams }: { searchParams: Promi
     <FocusShell wide>
       <div>
         <p className="mb-1 text-sm"><Link className="text-accent underline" href={back}>← {backLabel}</Link></p>
+        {whose}
         <h1 className="font-display text-2xl font-bold">Your suggested goals</h1>
         <p className="text-muted">
           {child ? `For ${child.name}. ` : ''}These are starting suggestions. You can change any number afterward on the Goals page.

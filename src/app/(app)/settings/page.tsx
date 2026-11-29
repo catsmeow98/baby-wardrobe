@@ -9,6 +9,7 @@ import { WEARS, sizeName } from '@/lib/db';
 import { copySiblingGoals, createChild, deleteChild, updateChild } from '../children/actions';
 import { searchPlaces, type Place } from '@/lib/weather';
 import { activeItems, doneWith } from '@/lib/outgrown';
+import { signOut } from '../../(auth)/actions';
 import { CHILD_COLORS, Initial, Swatch } from '@/components/initial';
 import { clearLocation, cleanupPhotos, deleteAccount, deleteTag, markOutgrown, renameTag, saveLocation, savePhotoSettings } from './actions';
 import { loadTags } from '@/lib/tags';
@@ -67,7 +68,6 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
       {section && <Link href="/settings" className="text-sm text-accent underline">← Settings</Link>}
       <div>
         <h1 className="font-display text-2xl font-bold">{section ? TITLES[section] : 'Settings'}</h1>
-        {!section && <p className="text-muted">Signed in as {ctx.user.email}.</p>}
       </div>
       <FormMessage error={error} message={ok} />
 
@@ -89,6 +89,13 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         </div>
         <Link className={btnGhostCls} href="/welcome">Retake setup survey</Link>
       </section>}
+
+      {!section && (
+        <form action={signOut} className="flex items-center justify-between gap-3 rounded-xl border border-line bg-surface p-4">
+          <span className="text-sm text-muted">Signed in as {ctx.user.email}</span>
+          <button className={btnGhostCls} type="submit">Sign out</button>
+        </form>
+      )}
 
       {(() => {
         // Just added a child: set up their goals now.

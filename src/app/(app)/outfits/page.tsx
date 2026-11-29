@@ -12,14 +12,15 @@ import { initialOf } from '@/lib/household-data';
 
 export const metadata: Metadata = { title: 'Outfits' };
 
-export default async function OutfitsPage({ searchParams }: { searchParams: Promise<{ error?: string; ok?: string; show?: string }> }) {
+export default async function OutfitsPage({ searchParams }: { searchParams: Promise<{ error?: string; ok?: string; show?: string; kid?: string }> }) {
   const sp = await searchParams;
   const ctx = await getContext();
   if (!ctx.active) return <NoChild />;
 
-  // The picked child's outfits, or with Everyone, every child's (marked with their initial).
+  // Every child's outfits (marked with their initial), or one child's by pill.
+  const kidF = ctx.children.length > 1 ? ctx.children.find((c) => c.id === sp.kid) : undefined;
   const q = ctx.supabase.from('outfits').select('id, name, notes, child_id');
-  const { data: outfitData } = await (ctx.everyone ? q.in('child_id', ctx.children.map((c) => c.id)) : q.eq('child_id', ctx.active.id)).order('created_at', { ascending: false });
+  const { data: outfitData } = await (kidF ? q.eq('child_id', kidF.id) : q.in('child_id', ctx.children.map((c) => c.id))).order('created_at', { ascending: false });
   const outfits = (outfitData ?? []) as { id: string; name: string; notes: string | null; child_id: string }[];
   const kidOf = (id: string) => { const n = ctx.children.findIndex((c) => c.id === id); return n < 0 ? null : { name: ctx.children[n].name, tone: ctx.toneOf.get(id) }; };
   const { data: linkData } = outfits.length
@@ -35,19 +36,38 @@ export default async function OutfitsPage({ searchParams }: { searchParams: Prom
     const items = links.filter((l) => l.outfit_id === o.id).map((l) => picks.get(l.item_id)).filter((p): p is NonNullable<typeof p> => Boolean(p));
     return { o, items, warned: items.filter((i) => i.warn).length };
   });
+  const showHref = (v: string, kid: string | null) => {
+    const p = new URLSearchParams();
+    if (v) p.set('show', v);
+    if (kid) p.set('kid', kid);
+    const qs = p.toString();
+    return qs ? `/outfits?${qs}` : '/outfits';
+  };
   const shown = all.filter((x) => !show || (show === 'swap' ? x.warned > 0 : x.warned === 0));
 
   return (
     <>
       <div className="flex items-center justify-between gap-3">
         <h1 className="font-display text-2xl font-bold">Outfits</h1>
-        <Link className={btnCls} href="/outfits/new">+ New</Link>
+        <Link className={btnCls} href={kidF ? `/outfits/new?child=${kidF.id}` : '/outfits/new'}>+ New</Link>
       </div>
       <FormMessage error={sp.error} message={sp.ok} />
+      {ctx.children.length > 1 && (
+        <nav aria-label="Whose outfits" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
+          <Link href={showHref(show, null)} aria-current={!kidF ? 'true' : undefined}
+            className={`flex h-9 shrink-0 items-center rounded-full border px-3 text-sm ${!kidF ? 'border-accent bg-accent text-accent-ink' : 'border-line bg-surface'}`}>All children</Link>
+          {ctx.children.map((c) => (
+            <Link key={c.id} href={showHref(show, c.id)} aria-current={kidF?.id === c.id ? 'true' : undefined}
+              className={`flex h-9 shrink-0 items-center gap-1.5 rounded-full border pl-1.5 pr-3 text-sm ${kidF?.id === c.id ? 'border-accent bg-accent text-accent-ink' : 'border-line bg-surface'}`}>
+              <Initial letter={initialOf(c.name)} name={c.name} tone={ctx.toneOf.get(c.id)} size="md" />{c.name}
+            </Link>
+          ))}
+        </nav>
+      )}
       {outfits.length > 0 && (
         <nav aria-label="Show outfits" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
           {([['', 'All'], ['fits', 'Fits now'], ['swap', 'Needs a swap']] as const).map(([v, l]) => (
-            <Link key={v} href={v ? `/outfits?show=${v}` : '/outfits'} aria-current={show === v ? 'true' : undefined}
+            <Link key={v} href={showHref(v, kidF?.id ?? null)} aria-current={show === v ? 'true' : undefined}
               className={`shrink-0 rounded-full border px-3 py-1.5 text-sm ${show === v ? 'border-accent bg-accent text-accent-ink' : 'border-line bg-surface'}`}>{l}</Link>
           ))}
         </nav>
@@ -66,7 +86,7 @@ export default async function OutfitsPage({ searchParams }: { searchParams: Prom
                   <OutfitCollage items={items} />
                   <span className="flex items-start justify-between gap-1.5">
                     <span className="font-bold leading-tight [overflow-wrap:anywhere]">{o.name}</span>
-                    {ctx.everyone && kidOf(o.child_id) && <Initial letter={initialOf(kidOf(o.child_id)!.name)} name={kidOf(o.child_id)!.name} tone={kidOf(o.child_id)!.tone} size="md" />}
+                    {ctx.children.length > 1 && !kidF && kidOf(o.child_id) && <Initial letter={initialOf(kidOf(o.child_id)!.name)} name={kidOf(o.child_id)!.name} tone={kidOf(o.child_id)!.tone} size="md" />}
                   </span>
                   <span className="text-xs text-muted">
                     {items.length} piece{items.length === 1 ? '' : 's'}

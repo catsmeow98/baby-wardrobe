@@ -11,7 +11,6 @@ import { forecastFor, loadBrands, loadMeasurements, todayIso } from '@/lib/forec
 import { ForecastChart } from '@/components/forecast-chart';
 import type { Sex } from '@/lib/domain';
 import { addMeasurement, deleteMeasurement } from './actions';
-import { setActiveChild } from '../actions';
 import { Initial } from '@/components/initial';
 import { initialOf } from '@/lib/household-data';
 
@@ -21,58 +20,28 @@ const month = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString('
 const day = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-US', { dateStyle: 'medium', timeZone: 'UTC' });
 const HORIZONS = [6, 12, 24];
 const cardCls = 'rounded-xl border border-line bg-surface';
-const nameOfOrder = (ctx: Awaited<ReturnType<typeof getContext>>, order: number) => { const z = ctx.sizeByOrder.get(order); return z ? sizeName(z) : ''; };
 
-export default async function ForecastPage({ searchParams }: { searchParams: Promise<{ brand?: string; h?: string; error?: string; ok?: string }> }) {
+export default async function ForecastPage({ searchParams }: { searchParams: Promise<{ brand?: string; h?: string; error?: string; ok?: string; kid?: string }> }) {
   const sp = await searchParams;
   const ctx = await getContext();
   if (!ctx.active) return <NoChild />;
-  // Everyone: each child's sizes now and next; pick one for their chart and measurements.
-  if (ctx.everyone) {
-    const cards = await Promise.all(ctx.children.map(async (c, n) => {
-      const f = forecastFor(ctx, await loadMeasurements(ctx, c.id), 12, c);
-      const t = f ? transition(f, 0) : null;
-      const from = ctx.sizesOf.get(c.id)?.from ?? null;
-      return { c, n, f, t, from };
-    }));
-    return (
-      <>
-        <h1 className="font-display text-2xl font-bold">Size forecast</h1>
-        <div className="grid gap-3 sm:grid-cols-2">
-          {cards.map(({ c, n, f, t, from }) => {
-            const nowName = t ? nameOfOrder(ctx, t.now) : from !== null ? nameOfOrder(ctx, from) : null;
-            return (
-              <section key={c.id} className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-4">
-                <span className="flex items-center gap-2 font-bold"><Initial letter={initialOf(c.name)} name={c.name} tone={ctx.toneOf.get(c.id)} size="md" />{c.name}</span>
-                <div className="flex justify-between gap-3">
-                  <span className="flex flex-col"><span className="text-xs uppercase tracking-wide text-muted">{!c.birth_date && c.due_date ? `Due ${day(c.due_date)}` : 'Now'}</span><b className="font-display text-2xl">{nowName ?? '–'}</b>{f && <span className="text-xs text-muted">{f.percentile}th percentile</span>}</span>
-                  {t && <span className="flex flex-col text-right"><span className="text-xs uppercase tracking-wide text-muted">Next</span>{t.next ? <><b>{nameOfOrder(ctx, t.next.size)}</b><span className="text-xs text-muted">around {month(t.next.date)}</span></> : <><b>{nameOfOrder(ctx, t.now)}</b><span className="text-xs text-muted">through {month(t.end)}</span></>}</span>}
-                </div>
-                {!f && <p className="text-xs text-muted">{c.birth_date ? 'Add a measurement to see a forecast.' : c.due_date ? 'Typical size months from the due date are on their page.' : 'Needs a birth date and growth reference.'}</p>}
-                <form action={setActiveChild}>
-                  <input type="hidden" name="id" value={c.id} />
-                  <button className={`${btnGhostCls} w-full justify-center`} type="submit">Chart and measurements</button>
-                </form>
-              </section>
-            );
-          })}
-        </div>
-      </>
-    );
-  }
-  const child = ctx.active;
+  // One child at a time, by pill (default the first).
+  const child = ctx.children.find((c) => c.id === sp.kid) ?? ctx.children[0];
+  const curFrom = ctx.sizesOf.get(child.id)?.from ?? null;
+  const curTo = ctx.sizesOf.get(child.id)?.to ?? null;
+  const kidQ = ctx.children.length > 1 ? `kid=${child.id}&` : '';
   const horizon = HORIZONS.includes(Number(sp.h)) ? Number(sp.h) : 12;
 
   const [measurements, brands] = await Promise.all([loadMeasurements(ctx, child.id), loadBrands(ctx)]);
   const brand = brands.find((b) => b.id === sp.brand) ?? null;
   const offset = brand ? brand.offset : 0;
-  const f = forecastFor(ctx, measurements, horizon);
+  const f = forecastFor(ctx, measurements, horizon, child);
   const t = f ? transition(f, offset) : null;
   const nameOf = (order: number) => {
     const s = ctx.sizeByOrder.get(order);
     return s ? sizeName(s) : '';
   };
-  const href = (b: string | null, h: number) => `/forecast?${b ? `brand=${b}&` : ''}h=${h}`;
+  const href = (b: string | null, h: number) => `/forecast?${kidQ}${b ? `brand=${b}&` : ''}h=${h}`;
   const ready = Boolean(child.birth_date && child.growth_reference);
   const latest = measurements[measurements.length - 1];
   const rated = brands.filter((b) => b.stats.n > 0);
@@ -92,6 +61,16 @@ export default async function ForecastPage({ searchParams }: { searchParams: Pro
         </details>
       </div>
       <FormMessage error={sp.error} message={sp.ok} />
+      {ctx.children.length > 1 && (
+        <nav aria-label="Whose forecast" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
+          {ctx.children.map((c) => (
+            <Link key={c.id} href={`/forecast?kid=${c.id}`} aria-current={c.id === child.id ? 'true' : undefined}
+              className={`flex h-9 shrink-0 items-center gap-1.5 rounded-full border pl-1.5 pr-3 text-sm ${c.id === child.id ? 'border-accent bg-accent text-accent-ink' : 'border-line bg-surface'}`}>
+              <Initial letter={initialOf(c.name)} name={c.name} tone={ctx.toneOf.get(c.id)} size="md" />{c.name}
+            </Link>
+          ))}
+        </nav>
+      )}
 
       {!child.birth_date && child.due_date && (
         <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-4">
@@ -172,9 +151,9 @@ export default async function ForecastPage({ searchParams }: { searchParams: Pro
               {f.rows[f.rows.length - 1].age >= MAX_AGE_MONTHS - 0.01 && <p>The growth reference ends at {MAX_AGE_MONTHS} months, so the forecast stops there.</p>}
             </div>
           </details>
-          {child.current_size_id && ctx.currentSize !== null && (t.now < ctx.currentSize || t.now > (ctx.currentSizeTo ?? ctx.currentSize)) && (
+          {child.current_size_id && curFrom !== null && (t.now < curFrom || t.now > (curTo ?? curFrom)) && (
             <p className="text-sm text-muted">
-              {child.name} is set to {ctx.currentSizeTo !== null && ctx.currentSizeTo !== ctx.currentSize ? `${nameOf(ctx.currentSize)} to ${nameOf(ctx.currentSizeTo)}` : nameOf(ctx.currentSize)}, but this chart puts their current length in {nameOf(t.now)}. Update the measurement or the size if one is out of date.
+              {child.name} is set to {curTo !== null && curTo !== curFrom ? `${nameOf(curFrom)} to ${nameOf(curTo)}` : nameOf(curFrom)}, but this chart puts their current length in {nameOf(t.now)}. Update the measurement or the size if one is out of date.
             </p>
           )}
         </section>
@@ -190,6 +169,7 @@ export default async function ForecastPage({ searchParams }: { searchParams: Pro
             <span>{day(latest.date)} <b className="ml-1 tabular-nums">{latest.lengthIn} in</b></span>
             <form action={deleteMeasurement}>
               <input type="hidden" name="id" value={latest.id} />
+              <input type="hidden" name="childId" value={child.id} />
               <button className="text-sm text-bad underline" type="submit">Delete</button>
             </form>
           </div>
@@ -197,6 +177,7 @@ export default async function ForecastPage({ searchParams }: { searchParams: Pro
         <details className="group">
           <summary className={`${btnCls} w-full cursor-pointer list-none justify-center group-open:hidden [&::-webkit-details-marker]:hidden`}>+ Add a measurement</summary>
           <form action={addMeasurement} className="flex flex-wrap items-end gap-2 pt-1">
+            <input type="hidden" name="childId" value={child.id} />
             <label className={labelCls}>Date<input className={inputCls} type="date" name="date" defaultValue={todayIso()} max={todayIso()} required /></label>
             <label className={labelCls}>Length (inches)<input className={`${inputCls} w-28`} type="number" name="length" min={10} max={60} step="0.25" inputMode="decimal" required /></label>
             <button className={btnCls} type="submit">Add</button>
@@ -245,6 +226,7 @@ export default async function ForecastPage({ searchParams }: { searchParams: Pro
                   <span>{day(m.date)} <b className="tabular-nums">{m.lengthIn} in</b></span>
                   <form action={deleteMeasurement}>
                     <input type="hidden" name="id" value={m.id} />
+                    <input type="hidden" name="childId" value={child.id} />
                     <button className="text-sm text-bad underline" type="submit">Delete</button>
                   </form>
                 </li>

@@ -16,7 +16,9 @@ const MAX_ITEMS = 12;
  * Builds an outfit: choose closet items (filter by item category, item type, color or search), name it, save. Chosen items
  * show in a tray and travel as one hidden "item" field each, in the order they were chosen.
  */
-export function OutfitBuilder({ action, items, groups, types, initial }: {
+export function OutfitBuilder({ action, items, groups, types, initial, extra }: {
+  /** More fields inside the form, such as who a new outfit is for. */
+  extra?: React.ReactNode;
   action: (formData: FormData) => Promise<void>;
   items: PickItem[];
   groups: { id: string; name: string }[];
@@ -38,6 +40,7 @@ export function OutfitBuilder({ action, items, groups, types, initial }: {
   return (
     <form action={action} className="flex flex-col gap-4 rounded-xl border border-line bg-surface p-4">
       {initial && <input type="hidden" name="id" value={initial.id} />}
+      {extra}
       {selected.map((id) => <input key={id} type="hidden" name="item" value={id} />)}
       <div className="grid gap-4 sm:grid-cols-2">
         <label className={labelCls}>Outfit name

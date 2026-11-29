@@ -15,13 +15,15 @@ export async function copyGoals(formData: FormData) {
   const order = ctx.orderOf.get(to.data) ?? 0;
   const back = (error?: string): never =>
     redirect(withParams(safeBack(formData.get('back'), '/goals'), { size: String(order), error, saved: error ? undefined : '1' }));
-  if (!ctx.active) return back('Add a child first.');
-  const { data: src } = await ctx.supabase.from('wardrobe_goals').select('category_id, target_quantity').eq('child_id', ctx.active.id).eq('size_id', from.data);
-  const { data: have } = await ctx.supabase.from('wardrobe_goals').select('category_id').eq('child_id', ctx.active.id).eq('size_id', to.data);
+  // Whose goals: the child given (Shopping's child pill), else the only or last-picked child.
+  const kid = ctx.children.find((c) => c.id === formData.get('childId')) ?? ctx.active;
+  if (!kid) return back('Add a child first.');
+  const { data: src } = await ctx.supabase.from('wardrobe_goals').select('category_id, target_quantity').eq('child_id', kid.id).eq('size_id', from.data);
+  const { data: have } = await ctx.supabase.from('wardrobe_goals').select('category_id').eq('child_id', kid.id).eq('size_id', to.data);
   const taken = new Set((have ?? []).map((r: { category_id: string }) => r.category_id));
   const rows = ((src ?? []) as { category_id: string; target_quantity: number }[])
     .filter((r) => !taken.has(r.category_id))
-    .map((r) => ({ child_id: ctx.active!.id, category_id: r.category_id, size_id: to.data, target_quantity: r.target_quantity }));
+    .map((r) => ({ child_id: kid.id, category_id: r.category_id, size_id: to.data, target_quantity: r.target_quantity }));
   if (!rows.length) return back('Nothing to copy. This size already has a goal for every item type that the other size has.');
   const { error } = await ctx.supabase.from('wardrobe_goals').upsert(rows, { onConflict: 'child_id,category_id,size_id' });
   if (error) return back('We could not copy the goals. Try again.');

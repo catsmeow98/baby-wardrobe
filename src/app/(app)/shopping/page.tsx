@@ -27,7 +27,7 @@ export const metadata: Metadata = { title: 'Shopping' };
 
 type Tab = 'need' | 'orders' | 'history';
 
-export default async function ShoppingPage({ searchParams }: { searchParams: Promise<{ error?: string; ok?: string; trip?: string; tab?: string; mode?: string; all?: string; size?: string }> }) {
+export default async function ShoppingPage({ searchParams }: { searchParams: Promise<{ error?: string; ok?: string; trip?: string; tab?: string; mode?: string; all?: string; size?: string; kid?: string }> }) {
   const sp = await searchParams;
   const ctx = await getContext();
   if (!ctx.active) return <NoChild />;
@@ -36,7 +36,19 @@ export default async function ShoppingPage({ searchParams }: { searchParams: Pro
   // On Need: Shop (the cart) or Goals (the same list, every goal, −/+ changes the goal).
   const mode = tab === 'need' && sp.mode === 'goals' ? 'goals' : 'shop';
   const showAll = mode === 'goals' && sp.all === '1';
-  const here = currentUrl('/shopping', { tab: tab === 'need' ? undefined : tab, mode: mode === 'goals' ? 'goals' : undefined, all: showAll ? '1' : undefined });
+  // Need: all children (default) or one, by pill.
+  const kidF = ctx.children.length > 1 ? ctx.children.find((c) => c.id === sp.kid) : undefined;
+  const here = currentUrl('/shopping', { tab: tab === 'need' ? undefined : tab, mode: mode === 'goals' ? 'goals' : undefined, all: showAll ? '1' : undefined, kid: kidF?.id });
+  const needHref = (o: { mode?: string; kid?: string | null; all?: boolean }) => {
+    const p = new URLSearchParams();
+    const m = o.mode ?? (mode === 'goals' ? 'goals' : '');
+    if (m) p.set('mode', m);
+    const k = o.kid === undefined ? kidF?.id : o.kid;
+    if (k) p.set('kid', k);
+    if (o.all ?? showAll) p.set('all', '1');
+    const q = p.toString();
+    return q ? `/shopping?${q}` : '/shopping';
+  };
 
   // One shopping list for the household: the shared closet against every child's goals (see householdProgress).
   const [h, orders, months] = await Promise.all([loadHousehold(ctx), loadOpenOrders(ctx, ctx.children.map((c) => c.id)), loadSizeMonths(ctx)]);
@@ -45,11 +57,13 @@ export default async function ShoppingPage({ searchParams }: { searchParams: Pro
   const tripId = sp.trip && /^[0-9a-f-]{36}$/i.test(sp.trip) ? sp.trip : undefined;
   const justReceived = tripId ? (await loadTrips(ctx, ctx.children.map((c) => c.id), tripId))[0] : undefined;
   // Goals mode edits the active child's goals; Shop adds up every child's.
-  const goals = h.goals.filter((g) => g.childId === child.id);
+  // The child Goals tools (survey, copy goals) work on: the one picked by pill, else the only child.
+  const goalChild = kidF ?? child;
+  const goals = h.goals.filter((g) => g.childId === goalChild.id);
   const inventory = h.items;
   const visibleIds = new Set(ctx.categories.map((c) => c.id));
   // Each child's goals from their own current size up.
-  const live = h.progress.filter((p) => visibleIds.has(p.categoryId) && p.size >= (ctx.sizesOf.get(p.childId)?.from ?? 0));
+  const live = h.progress.filter((p) => visibleIds.has(p.categoryId) && p.size >= (ctx.sizesOf.get(p.childId)?.from ?? 0) && (!kidF || p.childId === kidF.id));
   const kidOrder = new Map(ctx.children.map((c, i) => [c.id, i]));
   const pooled = new Map<string, { categoryId: string; size: number; target: number; owned: number; incoming: number; remaining: number; split: { initial: string; name: string; n: number; tone: string }[] }>();
   for (const p of live) {
@@ -80,13 +94,13 @@ export default async function ShoppingPage({ searchParams }: { searchParams: Pro
   const types = ctx.categories.map((c) => ({ id: c.id, name: c.name, icon: iconForType(c) }));
   // Goals mode: the picked child's goals, or with Everyone, every child's (each row marked with their initial), from each
   // child's own size up. With Show all, every item type in those sizes (or the current and next size when there are none).
-  const goalKids = ctx.everyone ? ctx.children : [child];
+  const goalKids = kidF ? [kidF] : ctx.everyone ? ctx.children : [child];
   const many = ctx.children.length > 1;
   const goalRows = mode !== 'goals' ? [] : goalKids.flatMap((kid) => {
     const from = ctx.sizesOf.get(kid.id)?.from ?? 0;
     const wears = ctx.kids.find((k) => k.id === kid.id)?.wears ?? 'any';
     const theirs = h.goals.filter((g) => g.childId === kid.id);
-    const who = ctx.everyone ? { id: kid.id, initial: initialOf(kid.name), name: kid.name, tone: ctx.toneOf.get(kid.id) ?? 0 } : undefined;
+    const who = ctx.children.length > 1 ? { id: kid.id, initial: initialOf(kid.name), name: kid.name, tone: ctx.toneOf.get(kid.id) ?? 0 } : undefined;
     const rowFor = (categoryId: string, order: number, target: number | null) => {
       const z = ctx.sizeByOrder.get(order)!;
       // A goal's share of the shared closet; for an item type with no goal, everything this child could wear.
@@ -106,7 +120,7 @@ export default async function ShoppingPage({ searchParams }: { searchParams: Pro
   type GoalRow_ = (typeof goalRows)[number] & { twins?: { id: string; initial: string; name: string; tone: number | string }[] };
   const merged: GoalRow_[] = [];
   for (const r of goalRows) {
-    const twin = ctx.everyone && r.who ? merged.find((m) => m.who && m.categoryId === r.categoryId && m.sizeOrder === r.sizeOrder && m.tracked === r.tracked && m.goal === r.goal && sameRange(m.who.id, r.who!.id)) : undefined;
+    const twin = !kidF && ctx.everyone && r.who ? merged.find((m) => m.who && m.categoryId === r.categoryId && m.sizeOrder === r.sizeOrder && m.tracked === r.tracked && m.goal === r.goal && sameRange(m.who.id, r.who!.id)) : undefined;
     if (!twin) { merged.push({ ...r }); continue; }
     twin.twins = [...(twin.twins ?? [twin.who!]), r.who!];
     twin.owned += r.owned; twin.incoming += r.incoming; twin.need += r.need;
@@ -124,11 +138,12 @@ export default async function ShoppingPage({ searchParams }: { searchParams: Pro
           <div className="absolute right-0 z-20 mt-2 flex w-72 flex-col gap-1 rounded-xl border border-line bg-surface p-2 text-sm shadow-lg">
             {mode === 'goals' ? (
               <>
-                <Link className={menuItem} href="/survey">{goals.length ? 'Retake goal survey' : 'Take goal survey'}</Link>
-                <Link className={menuItem} href={showAll ? '/shopping?mode=goals' : '/shopping?mode=goals&all=1'}>{showAll ? 'Show only item types with goals' : 'Show all item types'}</Link>
-                {copyFrom.length > 0 && !ctx.everyone && (
+                <Link className={menuItem} href={kidF ? `/survey/start?child=${kidF.id}` : many ? '/survey?pick=1' : '/survey'}>{goals.length ? 'Retake goal survey' : 'Take goal survey'}</Link>
+                <Link className={menuItem} href={needHref({ all: !showAll })}>{showAll ? 'Show only item types with goals' : 'Show all item types'}</Link>
+                {copyFrom.length > 0 && (!ctx.everyone || kidF) && (
                   <form action={copyGoals} className="flex flex-col gap-2 border-t border-line px-3 pb-1 pt-3">
-                    <input type="hidden" name="back" value="/goals" />
+                    <input type="hidden" name="back" value={kidF ? `/goals?kid=${kidF.id}` : '/goals'} />
+                    <input type="hidden" name="childId" value={goalChild.id} />
                     <span className="font-semibold">Copy goals</span>
                     <label className="flex items-center justify-between gap-2">From
                       <select className={`${inputCls} w-36`} name="fromSizeId" defaultValue={copyFrom[0].id}>{copyFrom.map((z) => <option key={z.id} value={z.id}>{sizeName(z)}</option>)}</select>
@@ -165,15 +180,27 @@ export default async function ShoppingPage({ searchParams }: { searchParams: Pro
       {tab === 'need' && (
         <div className="flex items-center justify-between gap-3">
           <div role="group" aria-label="Shop or edit goals" className="inline-grid w-48 grid-cols-2 gap-1 rounded-xl border border-line bg-surface p-1 text-sm font-bold">
-            <Link href="/shopping" aria-current={mode === 'shop' ? 'true' : undefined} className={`flex h-8 items-center justify-center rounded-lg ${mode === 'shop' ? 'bg-accent text-accent-ink' : 'text-muted'}`}>🛒 Shop</Link>
-            <Link href="/shopping?mode=goals" aria-current={mode === 'goals' ? 'true' : undefined} className={`flex h-8 items-center justify-center rounded-lg ${mode === 'goals' ? 'bg-hi text-hi-ink' : 'text-muted'}`}>◎ Goals</Link>
+            <Link href={needHref({ mode: '' , all: false })} aria-current={mode === 'shop' ? 'true' : undefined} className={`flex h-8 items-center justify-center rounded-lg ${mode === 'shop' ? 'bg-accent text-accent-ink' : 'text-muted'}`}>🛒 Shop</Link>
+            <Link href={needHref({ mode: 'goals' })} aria-current={mode === 'goals' ? 'true' : undefined} className={`flex h-8 items-center justify-center rounded-lg ${mode === 'goals' ? 'bg-hi text-hi-ink' : 'text-muted'}`}>◎ Goals</Link>
           </div>
-          {mode === 'goals' && <span className="text-right text-xs text-muted">{many ? <><b className="text-ink">{ctx.everyone ? 'Everyone’s' : `${child.name}’s`}</b> goals · pick at the top<br /></> : null}Saves as you tap</span>}
+          {mode === 'goals' && <span className="text-right text-xs text-muted">Goals save as you tap</span>}
         </div>
+      )}
+      {tab === 'need' && many && (
+        <nav aria-label="Whose needs" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
+          <Link href={needHref({ kid: null })} aria-current={!kidF ? 'true' : undefined}
+            className={`flex h-9 shrink-0 items-center rounded-full border px-3 text-sm ${!kidF ? 'border-accent bg-accent text-accent-ink' : 'border-line bg-surface'}`}>All children</Link>
+          {ctx.children.map((c) => (
+            <Link key={c.id} href={needHref({ kid: c.id })} aria-current={kidF?.id === c.id ? 'true' : undefined}
+              className={`flex h-9 shrink-0 items-center gap-1.5 rounded-full border pl-1.5 pr-3 text-sm ${kidF?.id === c.id ? 'border-accent bg-accent text-accent-ink' : 'border-line bg-surface'}`}>
+              <Initial letter={initialOf(c.name)} name={c.name} tone={ctx.toneOf.get(c.id)} size="md" />{c.name}
+            </Link>
+          ))}
+        </nav>
       )}
       {tab === 'need' && (
         <NeedsCart
-          key={mode + (showAll ? '-all' : '')}
+          key={mode + (showAll ? '-all' : '') + (kidF?.id ?? '')}
           mode={mode}
           initialChip={sp.size && /^\d+$/.test(sp.size) ? sp.size : ''}
           childId={ctx.user.id}

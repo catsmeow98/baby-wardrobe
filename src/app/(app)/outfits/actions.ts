@@ -22,7 +22,8 @@ export async function saveOutfit(formData: FormData) {
   const v = parsed.data;
   const ctx = await getContext();
 
-  let childId = ctx.active?.id;
+  // A new outfit is for the child picked on the form (else the only or last-picked child).
+  let childId = ctx.children.find((c) => c.id === formData.get('childId'))?.id ?? ctx.active?.id;
   if (id.success) {
     const { data: existing } = await ctx.supabase.from('outfits').select('child_id').eq('id', id.data).maybeSingle();
     if (!existing) return fail('That outfit could not be found.');
