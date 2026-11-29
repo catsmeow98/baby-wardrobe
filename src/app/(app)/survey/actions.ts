@@ -65,3 +65,23 @@ export async function applySurvey(formData: FormData) {
   ['/goals', '/shopping', '/dashboard', '/survey'].forEach((path) => revalidatePath(path));
   return redirect(withParams(back, { size: String(chosen[0]), saved: '1' }));
 }
+
+/**
+ * Saves the survey part-way, to finish later on any device: the answers so far and the screen reached, kept with the child
+ * (marked as a draft). Opening the survey again picks up there. Goals are not changed until the results page.
+ */
+export async function saveSurveyDraft(params: string, step: string): Promise<string | undefined> {
+  const ctx = await getContext();
+  const child = ctx.active;
+  if (!child) return 'Add a child first.';
+  const p = new URLSearchParams(String(params));
+  // Only the answers: no page controls.
+  for (const k of ['view', 'back', 'error', 'pick', 'touched']) p.delete(k);
+  p.set('draft', '1');
+  if (/^[a-z0-9:_-]{1,40}$/i.test(String(step))) p.set('step', String(step));
+  const text = p.toString();
+  if (text.length > 8000) return 'That is too much to save. Try finishing the survey instead.';
+  const { error } = await ctx.supabase.from('children').update({ survey_answers: text }).eq('id', child.id);
+  if (error) return 'We could not save your answers. Try again.';
+  revalidatePath('/survey');
+}

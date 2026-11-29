@@ -119,16 +119,25 @@ export default async function ShoppingPage({ searchParams }: { searchParams: Pro
       ? shownSizes.flatMap((o) => ctx.categories.map((c) => rowFor(c.id, o, theirs.find((g) => g.categoryId === c.id && g.size === o)?.target ?? null)))
       : theirs.filter((g) => g.size >= from && visibleIds.has(g.categoryId)).map((g) => rowFor(g.categoryId, g.size, g.target));
   });
-  // Children in the same size range with the same goal (or none) share one row and one stepper: twins, or siblings in step.
-  const sameRange = (a: string, b: string) => { const x = ctx.sizesOf.get(a); const y = ctx.sizesOf.get(b); return x?.from === y?.from && x?.to === y?.to; };
-  type GoalRow_ = (typeof goalRows)[number] & { twins?: { id: string; initial: string; name: string; tone: number | string }[] };
+  // One line per item type and size, as in Shop. When the children's goals there match, one "Goal each" stepper sets them
+  // all; when they differ, the line shows each child's goal and opens a stepper per child.
+  type Who = { id: string; initial: string; name: string; tone: number | string };
+  type GoalRow_ = (typeof goalRows)[number] & { twins?: Who[]; members?: { who: Who; goal: number; tracked: boolean }[] };
   const merged: GoalRow_[] = [];
   for (const r of goalRows) {
-    const twin = !kidF && ctx.everyone && r.who ? merged.find((m) => m.who && m.categoryId === r.categoryId && m.sizeOrder === r.sizeOrder && m.tracked === r.tracked && m.goal === r.goal && sameRange(m.who.id, r.who!.id)) : undefined;
-    if (!twin) { merged.push({ ...r }); continue; }
-    twin.twins = [...(twin.twins ?? [twin.who!]), r.who!];
-    twin.owned += r.owned; twin.incoming += r.incoming; twin.need += r.need;
-    twin.split = [...(twin.split ?? []), ...(r.split ?? [])];
+    const m = !kidF && many && r.who ? merged.find((x) => x.categoryId === r.categoryId && x.sizeOrder === r.sizeOrder) : undefined;
+    if (!m) { merged.push({ ...r, members: r.who ? [{ who: r.who, goal: r.goal, tracked: r.tracked }] : undefined }); continue; }
+    m.members = [...(m.members ?? []), { who: r.who!, goal: r.goal, tracked: r.tracked }];
+    m.owned += r.owned; m.incoming += r.incoming; m.need += r.need;
+    m.split = [...(m.split ?? []), ...(r.split ?? [])];
+  }
+  for (const m of merged) {
+    if (!m.members || m.members.length < 2) continue;
+    const same = m.members.every((x) => x.goal === m.members![0].goal && x.tracked === m.members![0].tracked);
+    m.who = undefined;
+    if (same) m.twins = m.members.map((x) => x.who);
+    // Different goals: tracked if anyone has one; the line's goal is the largest (only used to tell zero lines apart).
+    else { m.tracked = m.members.some((x) => x.tracked); m.goal = Math.max(...m.members.map((x) => x.goal)); }
   }
   const goalList = merged.sort((a, b) => a.sizeOrder - b.sizeOrder || (ctx.catById.get(a.categoryId)?.sort_order ?? 0) - (ctx.catById.get(b.categoryId)?.sort_order ?? 0) || (kidOrder.get(a.who?.id ?? '') ?? 0) - (kidOrder.get(b.who?.id ?? '') ?? 0));
   const copyFrom = ctx.sizes.filter((z) => goals.some((g) => g.size === z.sort_order && g.target > 0));

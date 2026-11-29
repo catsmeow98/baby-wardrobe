@@ -44,8 +44,16 @@ export default async function SurveyPage({ searchParams }: { searchParams: Promi
   const backLabel = back.startsWith('/welcome') ? 'Back to setup' : 'Back to goals';
 
   // Where the answers come from: this address when the survey has been touched, else what this child's survey last saved, else typical answers.
-  const saved = child?.survey_answers ? new URLSearchParams(child.survey_answers) : null;
+  // Copy answers from a sibling (?copy=id): their routine and clothes, but this child's own birth month and sizes.
+  const copyFrom = ctx.everyone && first(sp.copy) ? ctx.children.find((c) => c.id === first(sp.copy) && c.id !== child?.id && c.survey_answers) : undefined;
+  const copied = copyFrom ? new URLSearchParams(copyFrom.survey_answers!) : null;
+  if (copied) for (const k of ['birth', 'size', 'draft', 'step', 'touched']) copied.delete(k);
+  const saved = copied ?? (child?.survey_answers ? new URLSearchParams(child.survey_answers) : null);
+  // Siblings whose answers can be copied, offered at the start.
+  const copyable = ctx.everyone && child && first(sp.touched) === undefined && !copyFrom ? ctx.children.filter((c) => c.id !== child.id && c.survey_answers) : [];
   const fromUrl = first(sp.touched) !== undefined || !saved;
+  // A survey saved part-way: open it on the screen it was left at.
+  const draft = !fromUrl && saved?.get('draft') === '1' && first(sp.view) !== 'results';
   const get = (k: string): string | null => (fromUrl ? first(sp[k]) ?? null : saved!.get(k));
   const getAll = (k: string): string[] => {
     if (!fromUrl) return saved!.getAll(k);
@@ -61,11 +69,20 @@ export default async function SurveyPage({ searchParams }: { searchParams: Promi
   ) : null;
   if (first(sp.view) !== 'results') {
     return (
-      <>
-      {whose}
       <SurveyWizard
+        note={<>
+          {whose}
+          {draft && <p className="rounded-lg bg-accent-soft px-3 py-2 text-sm text-accent">Picking up where you left off. Your saved answers are filled in.</p>}
+          {copyFrom && <p className="rounded-lg bg-accent-soft px-3 py-2 text-sm text-accent">Started from {copyFrom.name}&apos;s answers. The birth month and sizes are {child?.name}&apos;s own. Change anything that differs.</p>}
+          {copyable.length > 0 && (
+            <p className="flex flex-wrap items-center gap-2 text-sm text-muted">
+              Copy all answers from
+              {copyable.map((c) => <Link key={c.id} className="rounded-full border border-accent px-3 py-1 font-semibold text-accent" href={`/survey?copy=${c.id}`}>{c.name}</Link>)}
+            </p>
+          )}
+        </>}
         initial={answers}
-        startStep={first(sp.step)}
+        startStep={first(sp.step) ?? (draft ? saved?.get('step') ?? undefined : undefined)}
         options={options}
         gearOptions={gearOptions}
         windows={windows}
@@ -76,7 +93,6 @@ export default async function SurveyPage({ searchParams }: { searchParams: Promi
         childName={child?.name}
         back={back}
       />
-      </>
     );
   }
 

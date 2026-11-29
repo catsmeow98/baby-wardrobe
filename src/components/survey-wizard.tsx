@@ -7,6 +7,7 @@ import {
   type Answers, type ChangesKey, type Combo, type Freq, type Occasion, type PickOption, type PjKey, type SizeWindow, type SpareKey, type StageAnswers, type MonthClass,
 } from '@/lib/domain';
 import { buildSteps, nextSizeStart, previousSize, startStepId } from '@/lib/survey-flow';
+import { saveSurveyDraft } from '@/app/(app)/survey/actions';
 import { ItemPicker } from '@/components/item-tiles';
 import { ItemIcon } from '@/components/item-icon';
 import { btnCls as btnBase, btnGhostCls, inputCls, labelCls } from '@/components/ui';
@@ -49,7 +50,9 @@ function Screen({ title, why, children }: { title: string; why?: string; childre
  * browser's Back button steps back one screen. At the end the answers go into the address of the results page, which works out
  * the suggestions on the server with the same engine as before.
  */
-export function SurveyWizard({ initial, startStep, options, gearOptions, windows, currentSize, monthClasses, placeName, hasBirthDate, childName, back }: {
+export function SurveyWizard({ initial, startStep, options, gearOptions, windows, currentSize, monthClasses, placeName, hasBirthDate, childName, back, note }: {
+  /** Shown under the progress bar: whose goals these are, or that a saved survey was picked up. */
+  note?: React.ReactNode;
   initial: Answers;
   startStep?: string;
   options: PickOption[];
@@ -109,9 +112,23 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
   const last = idx === steps.length - 1;
   const next = () => (last ? finish() : go(steps[idx + 1].id));
   const prev = () => window.history.back();
-  // Leaving before the results page saves nothing: say so first.
+  // Leaving before the results page saves nothing: say so first, and offer to save for later instead.
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string>();
+  const saveForLater = async () => {
+    setSaving(true);
+    setSaveError(undefined);
+    try {
+      const e = await saveSurveyDraft(answersToParams(a).toString(), step.id);
+      if (e) setSaveError(e);
+      else router.push(back);
+    } catch {
+      setSaveError('Could not reach the server. Try again.');
+    }
+    setSaving(false);
+  };
   const leave = () => {
-    if (window.confirm('Leave the survey? Your answers won’t be saved. Goals are only saved from the results page at the end.')) router.push(back);
+    if (window.confirm('Leave the survey without saving? To keep your answers, use Save for later instead. Goals are only changed from the results page at the end.')) router.push(back);
   };
 
   const set = (patch: Partial<Answers>) => setA((x) => ({ ...x, ...patch }));
@@ -301,8 +318,13 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
         <div className="flex flex-col gap-2">
           <div className="flex items-center justify-between text-sm text-muted">
             <span>{sectionLabel} · {idx + 1} of {steps.length}</span>
-            <button type="button" className="underline" onClick={leave}>Exit</button>
+            <span className="flex items-center gap-3">
+              <button type="button" className="font-semibold text-accent underline" disabled={saving} onClick={saveForLater}>{saving ? 'Saving…' : 'Save for later'}</button>
+              <button type="button" className="underline" onClick={leave}>Exit</button>
+            </span>
           </div>
+          {saveError && <p role="alert" className="text-sm text-bad">{saveError}</p>}
+          {note}
           <div role="progressbar" aria-valuemin={0} aria-valuemax={steps.length} aria-valuenow={idx + 1} aria-label="Survey progress" className="h-2 overflow-hidden rounded-full bg-line">
             <span className="block h-full rounded-full bg-accent transition-all" style={{ width: `${((idx + 1) / steps.length) * 100}%` }} />
           </div>
