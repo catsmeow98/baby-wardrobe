@@ -236,6 +236,7 @@ export default async function ShoppingPage({ searchParams }: { searchParams: Pro
           types={Object.fromEntries(ctx.categories.map((c) => [c.id, { name: c.name, icon: iconForType(c), group: c.grp }]))}
           sizeLabels={Object.fromEntries(ctx.sizes.map((z) => [z.id, !many && months[z.sort_order] ? `${sizeName(z)} · ${months[z.sort_order]}` : sizeName(z)]))}
           monthsBy={monthsBy}
+          nowBy={many ? Object.fromEntries(ctx.sizes.map((z) => [z.sort_order, ctx.children.filter((c) => { const r = ctx.sizesOf.get(c.id); return r && r.from !== null && z.sort_order >= r.from && z.sort_order <= (r.to ?? r.from); }).map((c) => whoOf(c.id))])) : undefined}
           allSizes={allSizes}
           list={mode === 'goals' ? goalList : [...gaps, ...covered].flatMap((g) => {
             const z = ctx.sizeByOrder.get(g.size);

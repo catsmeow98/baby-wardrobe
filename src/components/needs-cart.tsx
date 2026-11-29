@@ -42,7 +42,7 @@ const GROUP_KEY = 'bw-needs-group';
  * how many are in the cart. A bar at the bottom shows the cart; Check out opens it, where everything can be marked bought
  * and received, or ordered. The cart is kept on this device only, one per child.
  */
-export function NeedsCart({ childId, legacyIds = [], kids = [], forDefault = {}, list, types, sizeLabels, monthsBy = {}, allSizes, currentSize, mode = 'shop', initialChip = '' }: {
+export function NeedsCart({ childId, legacyIds = [], kids = [], forDefault = {}, list, types, sizeLabels, monthsBy = {}, nowBy, allSizes, currentSize, mode = 'shop', initialChip = '' }: {
   /** Whose cart: the household's (the account id). */
   childId: string;
   /** Older per-child carts on this device, merged into this one the first time. */
@@ -61,6 +61,8 @@ export function NeedsCart({ childId, legacyIds = [], kids = [], forDefault = {},
   sizeLabels: Record<string, string>;
   /** With several children: each child's expected months in each size (by size order), shown in place of one set of months. */
   monthsBy?: MonthsBy;
+  /** With several children: who is in each size now (by size order), marked on the size chips in place of one child's "now". */
+  nowBy?: Record<number, { id: string; initial: string; name: string; tone: number | string }[]>;
   /** Every size in order, for adding something not on the list. */
   allSizes: { sizeId: string; label: string }[];
   currentSize: number | null;
@@ -226,8 +228,10 @@ export function NeedsCart({ childId, legacyIds = [], kids = [], forDefault = {},
     : null);
   const isFolded = (g: NeedsListRow) => (goals ? g.tracked === false || g.goal === 0 : g.need === 0 && inCart(g.categoryId, g.sizeId) === 0);
   // Chips: sizes (grouped by size) or item groups (grouped by item), only ones that have needs.
-  const chips: { key: string; label: string }[] = group === 'size'
-    ? [...new Map(list.map((g) => [String(g.sizeOrder), { key: String(g.sizeOrder), label: `${g.sizeLabel}${g.sizeOrder === currentSize ? ' · now' : ''}` }])).values()]
+  const chips: { key: string; label: string; now?: { id: string; initial: string; name: string; tone: number | string }[] }[] = group === 'size'
+    ? [...new Map(list.map((g) => [String(g.sizeOrder), nowBy
+      ? { key: String(g.sizeOrder), label: g.sizeLabel, now: nowBy[g.sizeOrder] }
+      : { key: String(g.sizeOrder), label: `${g.sizeLabel}${g.sizeOrder === currentSize ? ' · now' : ''}` }])).values()]
     : [...new Set(list.map((g) => types[g.categoryId]?.group ?? ''))].filter(Boolean).map((x) => ({ key: x, label: x }));
   const chip = chips.some((c) => c.key === chipPick) ? chipPick : '';
   const shown = list.filter((g) => !chip || (group === 'size' ? String(g.sizeOrder) === chip : types[g.categoryId]?.group === chip));
@@ -260,7 +264,10 @@ export function NeedsCart({ childId, legacyIds = [], kids = [], forDefault = {},
         <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1" role="group" aria-label={group === 'size' ? 'Size' : 'Item group'}>
           {[{ key: '', label: group === 'size' ? 'All sizes' : 'All' }, ...chips].map((c) => (
             <button key={c.key} type="button" aria-pressed={chip === c.key} onClick={() => setChip(c.key)}
-              className={`shrink-0 rounded-full border px-3 py-1.5 text-sm ${chip === c.key ? 'border-accent bg-accent text-accent-ink' : 'border-line bg-surface'}`}>{c.label}</button>
+              className={`flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm ${chip === c.key ? 'border-accent bg-accent text-accent-ink' : 'border-line bg-surface'}`}>
+              {c.label}
+              {c.now && c.now.length > 0 && <span className="flex items-center gap-1" aria-label={`${c.now.map((k) => k.name).join(' and ')} now`}>·<span className="flex gap-0.5">{c.now.map((k) => <Initial key={k.id} letter={k.initial} name={k.name} tone={k.tone} />)}</span>now</span>}
+            </button>
           ))}
         </div>
       )}
@@ -325,7 +332,7 @@ export function NeedsCart({ childId, legacyIds = [], kids = [], forDefault = {},
                         className="flex shrink-0 flex-col items-center" aria-label={`Goal for ${name(g.categoryId)} ${g.sizeLabel}: ${goalTotal(g)} (${g.members!.map((m) => `${m.who.name} ${m.tracked ? m.goal : 'none'}`).join(', ')}). Change`}>
                         <span className="text-[11px] font-semibold uppercase tracking-wide text-muted" aria-hidden="true">Goal</span>
                         <span className="flex items-center gap-1.5 rounded-full border border-line py-1 pl-1.5 pr-2 text-sm font-bold">
-                          <span className="flex -space-x-1">{g.members!.filter((m) => m.tracked && m.goal > 0).map((m) => <Initial key={m.who.id} letter={m.who.initial} name={m.who.name} tone={m.who.tone} />)}</span>
+                          <span className="flex gap-0.5">{g.members!.filter((m) => m.tracked && m.goal > 0).map((m) => <Initial key={m.who.id} letter={m.who.initial} name={m.who.name} tone={m.who.tone} />)}</span>
                           <span className="tabular-nums">{goalTotal(g)}</span>
                           <span className="text-accent" aria-hidden="true">›</span>
                         </span>
@@ -596,13 +603,12 @@ function NeedBadge({ need, split, shared, hasGoal }: { need: number; split?: { i
   const parts = split?.filter((x) => x.n > 0) ?? [];
   return (
     <span className="inline-flex items-center gap-1 rounded-full bg-warn-soft py-0.5 pl-2 pr-1.5 font-bold text-warn" aria-label={`Need ${need}${parts.length ? `: ${parts.map((x) => `${x.name} ${x.n}`).join(', ')}` : ''}`}>
-      Need
-      {shared && parts.length > 0
-        // Worn at different times: one purchase covers them in turn, so the need is one number with whose it is.
-        ? <>{need}<span className="flex -space-x-1">{parts.map((x) => <Initial key={x.initial + x.name} letter={x.initial} name={x.name} tone={x.tone} />)}</span></>
-        : parts.length > 0
-        ? parts.map((x) => <span key={x.initial + x.name} className="inline-flex items-center gap-0.5"><Initial letter={x.initial} name={x.name} tone={x.tone} />{x.n}</span>)
-        : need}
+      <span>Need</span>
+      {parts.length > 1 && !shared
+        // In the size at the same time: each child's own need, by initial.
+        ? parts.map((x) => <span key={x.initial + x.name} className="inline-flex items-center gap-0.5"><Initial letter={x.initial} name={x.name} tone={x.tone} /><span className="tabular-nums">{x.n}</span></span>)
+        // One child, or children at different times (one purchase covers them in turn): the number, then whose it is.
+        : <><span className="tabular-nums">{need}</span>{parts.length > 0 && <span className="flex gap-0.5">{parts.map((x) => <Initial key={x.initial + x.name} letter={x.initial} name={x.name} tone={x.tone} />)}</span>}</>}
     </span>
   );
 }
