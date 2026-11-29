@@ -42,25 +42,15 @@ export async function deleteMeasurement(formData: FormData) {
   return ok('Measurement deleted.');
 }
 
-export async function saveBrandOffset(formData: FormData) {
-  const id = uuid.safeParse(formData.get('id'));
-  const offset = z.coerce.number().min(-3).max(3).safeParse(formData.get('offset'));
-  if (!id.success || !offset.success) return fail('Enter an offset between -3 and 3 inches.');
-  const ctx = await getContext();
-  // Row-level security only lets the owner change a brand, so a shared brand simply matches no rows.
-  const { data, error } = await ctx.supabase.from('brands').update({ size_offset: Math.round(offset.data * 4) / 4 }).eq('id', id.data).select('id');
-  if (error || !data?.length) return fail('We could not change that brand.');
-  refresh();
-  return ok('Brand offset saved.');
-}
-
 export async function clearRatings(formData: FormData) {
   const id = uuid.safeParse(formData.get('id'));
-  if (!id.success) return fail('That brand could not be found.');
+  const toBrands = (k: 'brandError' | 'brandOk', m: string): never => redirect(`/brands?${k}=${encodeURIComponent(m)}`);
+  if (!id.success) return toBrands('brandError', 'That brand could not be found.');
   const ctx = await getContext();
   const { error } = await ctx.supabase.from('inventory_items').update({ fit_feedback: null }).eq('brand_id', id.data);
-  if (error) return fail('We could not clear those ratings.');
+  if (error) return toBrands('brandError', 'We could not clear those ratings.');
   refresh();
   revalidatePath('/closet');
-  return ok('Ratings cleared.');
+  revalidatePath('/brands');
+  return toBrands('brandOk', 'Ratings cleared.');
 }

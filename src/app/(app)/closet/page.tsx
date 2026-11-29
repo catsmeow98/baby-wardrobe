@@ -3,18 +3,16 @@ import Link from 'next/link';
 import { getContext, toInventory } from '@/lib/context';
 import { NoChild } from '@/components/no-child';
 import { Pill } from '@/components/pill';
-import { btnCls, btnGhostCls, inputCls } from '@/components/ui';
+import { btnCls, inputCls } from '@/components/ui';
 import { COLORS, FIT_FEEDBACK, FIT_LABELS, GENDERS, STATUSES } from '@/lib/db';
 import { loadTags } from '@/lib/tags';
 import type { ItemRow, SizeLabelRow } from '@/lib/db';
-import { ColorDot } from '@/components/color-dot';
-import { TypeFilters } from '@/components/type-filters';
 import { MultiSelect } from '@/components/multi-select';
 import { listOf } from '@/lib/multi';
 import { TypeIcon } from '@/components/item-icon';
 import { matchesCategory } from '@/lib/categories';
 import { signedUrls } from '@/lib/photos';
-import { FilterPanel } from '@/components/filter-panel';
+import { FilterSheet, SelectToggle, SortSelect } from '@/components/closet-filters';
 import { currentUrl } from '@/lib/back';
 import { cardTitle, filterItems, fitStateFor, parseTagRange, type FitState } from '@/lib/domain';
 import { tagFitText } from '@/lib/fit-text';
@@ -114,56 +112,109 @@ export default async function ClosetPage({ searchParams }: { searchParams: Promi
   const rowOf = new Map(rows.map((r) => [r.id, r]));
   const fbLabel = (v: number | null | undefined) => FIT_FEEDBACK.find(([k]) => Number(k) === v)?.[1];
 
+  // Links that change one filter and keep the rest: the quick chips and the × on each filter that is on.
+  const base: Record<string, string[]> = {
+    q: sp.q ? [sp.q] : [], fit: fits, cat: cats, group: groupIds, size: tagSizes, gender: genders, color: colors, tag: tagPicks, pic: pics,
+    status: isDefaultStatus ? [] : statuses.length ? statuses : ['all'], sort: sort !== 'new' ? [sort] : [],
+  };
+  const link = (change: Record<string, string[]>) => {
+    const p = new URLSearchParams();
+    const v = { ...base, ...change };
+    for (const [k, xs] of Object.entries(v)) for (const x of xs) p.append(k, x);
+    if (v.status.length) p.set('f', '1');
+    const qs = p.toString();
+    return qs ? `/closet?${qs}` : '/closet';
+  };
+  const without = (k: string, x: string) => link({ [k]: base[k].filter((y) => y !== x) });
+  const toggle = (k: string, x: string) => (base[k].includes(x) ? without(k, x) : link({ [k]: [...base[k].filter((y) => y !== 'all'), x] }));
+  const quick: [string, string, string][] = [['fit', 'fits', 'Fits now'], ['fit', 'notyet', 'Next size'], ['pic', 'no', 'No photo'], ['status', 'stored', 'Stored']];
+  const label = (k: string, x: string): string => {
+    switch (k) {
+      case 'fit': return FIT_LABELS[x as FitState] ?? x;
+      case 'cat': return ctx.catById.get(x)?.name ?? 'Item type';
+      case 'group': return ctx.groups.find((g) => g.id === x)?.name ?? 'Group';
+      case 'size': return `Tag ${ctx.sizeByOrder.get(Number(x))?.label ?? x}`;
+      case 'gender': return x === 'none' ? 'No gender' : GENDERS.find(([v]) => v === x)?.[1] ?? x;
+      case 'color': return x === 'none' ? 'No color' : COLORS.find(([v]) => v === x)?.[1] ?? x;
+      case 'tag': return tagInfo.tags.find((t) => t.id === x)?.name ?? 'Tag';
+      case 'pic': return x === 'no' ? 'No photo' : 'Has a photo';
+      case 'status': return x === 'all' ? 'Any status' : STATUSES.find(([v]) => v === x)?.[1] ?? x;
+      default: return x;
+    }
+  };
+  const onChips = (['fit', 'group', 'cat', 'size', 'status', 'gender', 'color', 'tag', 'pic'] as const).flatMap((k) => base[k].map((x) => ({ k, x })));
+  const chipCls = (on: boolean) => `flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 text-sm ${on ? 'border-accent bg-accent text-accent-ink' : 'border-line bg-surface'}`;
+  // Chips inside the filter sheet: ticks styled as chips.
+  const Checks = ({ title, name, options, picked }: { title: string; name: string; options: [string, string][]; picked: string[] }) => (
+    <fieldset className="flex flex-col gap-2">
+      <legend className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted">{title}</legend>
+      <div className="flex flex-wrap gap-2">
+        {options.map(([v, l]) => (
+          <label key={v} className="flex h-9 cursor-pointer items-center rounded-full border border-line bg-surface px-3 text-sm has-[:checked]:border-accent has-[:checked]:bg-accent has-[:checked]:text-accent-ink has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-accent">
+            <input type="checkbox" name={name} value={v} defaultChecked={picked.includes(v)} className="sr-only" />{l}
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+
   return (
     <>
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
+      <div className="flex items-center justify-between gap-3">
+        <div className="min-w-0">
           <h1 className="font-display text-2xl font-bold">{ctx.active.name}&apos;s closet</h1>
-          <p className="text-muted">
-            {filtered.length} record{filtered.length === 1 ? '' : 's'}, {pieces} piece{pieces === 1 ? '' : 's'}
+          <p className="text-sm text-muted">
+            {pieces} piece{pieces === 1 ? '' : 's'}
             {sp.added ? ` · ${sp.added} added` : ''}
             {sp.updated ? ` · ${sp.updated} updated` : ''}
             {sp.deleted ? ` · ${sp.deleted} deleted` : ''}
           </p>
-          {sp.error && <p role="alert" className="text-sm text-bad">{sp.error}</p>}
-          {sp.tags === 'partial' && <p role="status" className="text-sm text-warn">Items were added, but their tags could not be saved. Add them on each item.</p>}
-          {sp.photos === 'partial' && <p role="status" className="text-sm text-warn">Items were added, but some photos could not be attached. Open an item to add them again.</p>}
         </div>
-        <div className="flex gap-2">
-          <Link className={btnCls} href={`/closet/bulk?back=${bk}`}>Add items</Link>
+        <div className="flex shrink-0 gap-2">
+          {filtered.length > 0 && <SelectToggle />}
+          <Link className={btnCls} href={`/closet/bulk?back=${bk}`}>+ Add</Link>
         </div>
       </div>
+      {sp.error && <p role="alert" className="text-sm text-bad">{sp.error}</p>}
+      {sp.tags === 'partial' && <p role="status" className="text-sm text-warn">Items were added, but their tags could not be saved. Add them on each item.</p>}
+      {sp.photos === 'partial' && <p role="status" className="text-sm text-warn">Items were added, but some photos could not be attached. Open an item to add them again.</p>}
 
-      <form className="flex flex-wrap items-start gap-2" method="get" role="search">
-        <input className={`${inputCls} min-w-48 flex-1`} type="search" name="q" defaultValue={sp.q ?? ''} placeholder="Search name, brand, or notes" aria-label="Search" />
+      <form id="closet-filters" className="flex flex-col gap-3" method="get" role="search">
         <input type="hidden" name="f" value="1" />
-        <FilterPanel count={activeFilters}>
-          <MultiSelect label="Fit" name="fit" defaultSelected={fits} options={Object.entries(FIT_LABELS).map(([v, l]) => ({ value: v, label: l }))} />
-          <TypeFilters categories={ctx.categories} groups={ctx.groups} sizes={ctx.sizes} group={groupIds} cat={cats} size={tagSizes} sizeLabel="Tag size" />
-          <MultiSelect label="Gender" name="gender" defaultSelected={genders} options={[...GENDERS.map(([v, l]) => ({ value: v, label: l })), { value: 'none', label: 'Not set' }]} />
-          <MultiSelect label="Status" name="status" defaultSelected={statuses} options={STATUSES.map(([v, l]) => ({ value: v, label: l }))} />
-          {tagOptions.length > 0 && <MultiSelect label="Tags" name="tag" defaultSelected={tagPicks} options={tagOptions.map((t) => ({ value: t.id, label: t.name }))} />}
-          <MultiSelect label="Photo" name="pic" defaultSelected={pics} options={[{ value: 'no', label: 'No photo' }, { value: 'yes', label: 'Has a photo' }]} />
-          <MultiSelect label="Color" name="color" defaultSelected={colors} options={[...COLORS.map(([v, l]) => ({ value: v, label: l })), { value: 'none', label: 'Not set' }]} />
-          <select className={`${inputCls} w-auto`} name="sort" defaultValue={sort} aria-label="Sort by">
-            <option value="new">Newest first</option>
-            <option value="name">Name</option>
-            <option value="type">Item type</option>
-            <option value="size">Size</option>
-          </select>
-          <button className={`${btnCls} col-span-2 md:col-span-1`} type="submit">Apply filters</button>
-        </FilterPanel>
-        {(activeFilters > 0 || sp.q) && <Link className={btnGhostCls} href="/closet">Clear filters</Link>}
-      </form>
-      {cats.some((id) => ctx.catById.get(id)) && (
-        <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
-          Showing
-          {cats.flatMap((id) => {
-            const c = ctx.catById.get(id);
-            return c ? [<span key={id} className="flex items-center gap-1"><TypeIcon type={c} size={20} className="text-accent" /><b className="text-ink">{c.name}</b></span>] : [];
+        <div className="flex gap-2">
+          <input className={`${inputCls} h-11 min-w-0 flex-1 !rounded-full px-4`} type="search" name="q" defaultValue={sp.q ?? ''} placeholder="Search name, brand, notes" aria-label="Search" />
+          <FilterSheet count={activeFilters - (sort !== 'new' ? 1 : 0)} clearHref={sp.q ? `/closet?q=${encodeURIComponent(sp.q)}` : '/closet'}>
+            <Checks title="Fit" name="fit" options={Object.entries(FIT_LABELS)} picked={fits} />
+            <Checks title="Item group" name="group" options={ctx.groups.map((g) => [g.id, g.name])} picked={groupIds} />
+            <Checks title="Tag size" name="size" options={ctx.sizes.map((z) => [String(z.sort_order), z.label])} picked={tagSizes} />
+            <Checks title="Status" name="status" options={STATUSES.map(([v, l]) => [v, l])} picked={statuses} />
+            <div className="grid grid-cols-2 gap-2 [&_button]:w-full">
+              <MultiSelect label="Item type" name="cat" defaultSelected={cats} options={ctx.categories.map((c) => ({ value: c.id, label: c.name, section: c.grp }))} />
+              <MultiSelect label="Color" name="color" defaultSelected={colors} options={[...COLORS.map(([v, l]) => ({ value: v, label: l })), { value: 'none', label: 'Not set' }]} />
+              <MultiSelect label="Gender" name="gender" defaultSelected={genders} options={[...GENDERS.map(([v, l]) => ({ value: v, label: l })), { value: 'none', label: 'Not set' }]} />
+              {tagOptions.length > 0 && <MultiSelect label="Tags" name="tag" defaultSelected={tagPicks} options={tagOptions.map((t) => ({ value: t.id, label: t.name }))} />}
+              <MultiSelect label="Photo" name="pic" defaultSelected={pics} options={[{ value: 'no', label: 'No photo' }, { value: 'yes', label: 'Has a photo' }]} />
+            </div>
+          </FilterSheet>
+        </div>
+        <nav aria-label="Quick filters" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
+          {quick.map(([k, x, l]) => {
+            const on = base[k].includes(x);
+            return <Link key={`${k}${x}`} href={toggle(k, x)} aria-current={on ? 'true' : undefined} className={chipCls(on)}>{l}</Link>;
           })}
-        </p>
-      )}
+        </nav>
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex min-w-0 flex-wrap gap-1.5">
+            {onChips.filter(({ k, x }) => !quick.some(([qk, qx]) => qk === k && qx === x)).map(({ k, x }) => (
+              <Link key={`${k}${x}`} href={without(k, x)} className="flex h-8 items-center gap-1.5 rounded-full border border-line bg-surface px-3 text-sm" aria-label={`Remove filter ${label(k, x)}`}>
+                {k === 'cat' && <TypeIcon type={ctx.catById.get(x)} size={16} className="text-accent" />}{label(k, x)} <b aria-hidden="true">×</b>
+              </Link>
+            ))}
+            {(onChips.length > 0 || sp.q) && <Link className="flex h-8 items-center px-1 text-sm text-accent underline" href="/closet">Clear</Link>}
+          </div>
+          <SortSelect value={sort} options={[['new', 'Newest first'], ['name', 'Name'], ['type', 'Item type'], ['size', 'Size']]} />
+        </div>
+      </form>
 
       {ctx.currentSize === null && (
         <p className="rounded-lg bg-warn-soft p-3 text-sm text-warn">
@@ -190,32 +241,24 @@ export default async function ClosetPage({ searchParams }: { searchParams: Promi
               href: `/closet/${i.id}?back=${bk}`,
               content: (
                 <>
-                  {coverPath.has(i.id) && coverUrls.get(coverPath.get(i.id)!) ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={coverUrls.get(coverPath.get(i.id)!)} alt="" loading="lazy" className={`mb-1 aspect-[4/3] w-full rounded-lg ${coverPath.get(i.id)!.endsWith('.png') ? 'bg-line object-contain' : 'object-cover'}`} />
-                  ) : (
-                    <span className="mb-1 flex aspect-[4/3] w-full items-center justify-center rounded-lg bg-line/60 text-muted">
-                      <TypeIcon type={ctx.catById.get(i.categoryId)} size={56} />
-                    </span>
-                  )}
-                  <div className="flex items-start justify-between gap-2">
-                    <span className="font-bold [overflow-wrap:anywhere]">{cardTitle(i.name, i.brand, ctx.catById.get(i.categoryId)?.name ?? 'Item')}</span>
-                    {i.quantity > 1 && <span className="rounded-full bg-line px-2 text-xs">×{i.quantity}</span>}
-                  </div>
-                  <span className="text-sm text-muted">
-                    <ColorDot color={raw.color} className="mr-1.5" />{COLORS.find(([v]) => v === raw.color)?.[1] ?? 'No color'}{raw.gender ? ` · ${GENDERS.find(([v]) => v === raw.gender)?.[1]}` : ''}
+                  <span className="relative mb-1 block">
+                    {coverPath.has(i.id) && coverUrls.get(coverPath.get(i.id)!) ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={coverUrls.get(coverPath.get(i.id)!)} alt="" loading="lazy" className={`aspect-[4/3] w-full rounded-lg ${coverPath.get(i.id)!.endsWith('.png') ? 'bg-line object-contain' : 'object-cover'}`} />
+                    ) : (
+                      <span className="flex aspect-[4/3] w-full items-center justify-center rounded-lg bg-line/60 text-muted">
+                        <TypeIcon type={ctx.catById.get(i.categoryId)} size={56} />
+                      </span>
+                    )}
+                    {i.quantity > 1 && <span className="absolute right-1.5 top-1.5 rounded-full bg-surface px-2 py-0.5 text-xs font-extrabold">×{i.quantity}</span>}
+                    {!coverPath.has(i.id) && <span className="absolute bottom-1.5 left-1.5 rounded-full bg-surface px-2 py-0.5 text-[11px] font-bold text-warn">{raw.needs_details ? 'Needs photos' : 'No photo'}</span>}
                   </span>
-                  <span className="text-sm text-muted">{tagFitText(tag, tagRangeOf(raw), { from: i.fitFrom, to: i.fitTo }, (o) => ctx.sizeByOrder.get(o)?.label)}</span>
-                  {(tagInfo.byItem.get(i.id)?.length ?? 0) > 0 && (
-                    <span className="flex flex-wrap gap-1">
-                      {tagInfo.byItem.get(i.id)!.map((t) => <span key={t} className="rounded-full bg-accent-soft px-2 py-0.5 text-xs text-accent">{t}</span>)}
-                    </span>
-                  )}
-                  <span className="mt-auto flex flex-wrap gap-1.5 pt-1">
+                  <span className="font-bold leading-tight [overflow-wrap:anywhere]">{cardTitle(i.name, i.brand, ctx.catById.get(i.categoryId)?.name ?? 'Item')}</span>
+                  <span className="text-xs text-muted">{tagFitText(tag, tagRangeOf(raw), { from: i.fitFrom, to: i.fitTo }, (o) => ctx.sizeByOrder.get(o)?.label)}</span>
+                  <span className="mt-auto flex flex-wrap gap-1 pt-1">
                     <Pill tone={state}>{FIT_LABELS[state]}</Pill>
                     {i.status !== 'active' && <Pill>{STATUSES.find(([v]) => v === i.status)?.[1]}</Pill>}
                     {fb && <Pill>{fb}</Pill>}
-                    {raw.needs_details && <Pill tone="warn">Needs photos</Pill>}
                   </span>
                 </>
               ),

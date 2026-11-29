@@ -42,16 +42,23 @@ export function ClosetGrid({ cards, tagNames, tagsByItem, back }: {
   const stop = () => { setSelecting(false); setPicked(new Set()); setOpen(false); setBusy(false); };
   // A change saved (the page comes back with fresh cards): start over, out of selecting.
   useEffect(() => stop(), [cards]); // eslint-disable-line react-hooks/exhaustive-deps
+  // The Select button in the page header.
+  useEffect(() => {
+    const go = () => { setPicked(new Set()); setOpen(false); setSelecting((x) => !x); };
+    window.addEventListener('closet:select', go);
+    return () => window.removeEventListener('closet:select', go);
+  }, []);
   const pickedTags = [...new Set([...picked].flatMap((id) => tagsByItem[id] ?? []))].sort((a, b) => a.localeCompare(b));
   const plural = `${n} item${n === 1 ? '' : 's'}`;
 
   return (
     <>
-      <div className="-mt-2 flex justify-end">
-        {selecting
-          ? <button type="button" className="text-sm text-accent underline" onClick={stop}>Cancel selecting</button>
-          : <button type="button" className="text-sm text-accent underline" onClick={() => setSelecting(true)}>Select items</button>}
-      </div>
+      {selecting && (
+        <div className="-mt-2 flex items-center justify-between rounded-lg bg-accent-soft px-3 py-2 text-sm">
+          <span>Tap items to tick them.</span>
+          <button type="button" className="font-bold text-accent underline" onClick={stop}>Cancel</button>
+        </div>
+      )}
       <ul className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-3">
         {cards.map((c) => {
           const on = picked.has(c.id);

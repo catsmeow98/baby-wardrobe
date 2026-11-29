@@ -4,14 +4,13 @@ import { getContext } from '@/lib/context';
 import { FormMessage } from '@/components/form-message';
 import { NoChild } from '@/components/no-child';
 import { OutfitCollage } from '@/components/outfit-collage';
-import { Pill } from '@/components/pill';
 import { btnCls } from '@/components/ui';
 import type { ItemRow } from '@/lib/db';
 import { pickItems } from '@/lib/outfit-data';
 
 export const metadata: Metadata = { title: 'Outfits' };
 
-export default async function OutfitsPage({ searchParams }: { searchParams: Promise<{ error?: string; ok?: string }> }) {
+export default async function OutfitsPage({ searchParams }: { searchParams: Promise<{ error?: string; ok?: string; show?: string }> }) {
   const sp = await searchParams;
   const ctx = await getContext();
   if (!ctx.active) return <NoChild />;
@@ -25,32 +24,46 @@ export default async function OutfitsPage({ searchParams }: { searchParams: Prom
   const ids = [...new Set(links.map((l) => l.item_id))];
   const { data: itemRows } = ids.length ? await ctx.supabase.from('inventory_items').select('*').in('id', ids) : { data: [] };
   const picks = new Map((await pickItems(ctx, (itemRows ?? []) as ItemRow[])).map((p) => [p.id, p]));
+  // Fits now: nothing in it is outgrown or out of use. Needs a swap: something is.
+  const show = sp.show === 'fits' || sp.show === 'swap' ? sp.show : '';
+  const all = outfits.map((o) => {
+    const items = links.filter((l) => l.outfit_id === o.id).map((l) => picks.get(l.item_id)).filter((p): p is NonNullable<typeof p> => Boolean(p));
+    return { o, items, warned: items.filter((i) => i.warn).length };
+  });
+  const shown = all.filter((x) => !show || (show === 'swap' ? x.warned > 0 : x.warned === 0));
 
   return (
     <>
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="font-display text-2xl font-bold">{ctx.active.name}&apos;s outfits</h1>
-          <p className="text-muted">Mix and match closet items into outfits. Outfits do not count toward goals.</p>
-        </div>
-        <Link className={btnCls} href="/outfits/new">New outfit</Link>
+      <div className="flex items-center justify-between gap-3">
+        <h1 className="font-display text-2xl font-bold">Outfits</h1>
+        <Link className={btnCls} href="/outfits/new">+ New</Link>
       </div>
       <FormMessage error={sp.error} message={sp.ok} />
+      {outfits.length > 0 && (
+        <nav aria-label="Show outfits" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
+          {([['', 'All'], ['fits', 'Fits now'], ['swap', 'Needs a swap']] as const).map(([v, l]) => (
+            <Link key={v} href={v ? `/outfits?show=${v}` : '/outfits'} aria-current={show === v ? 'true' : undefined}
+              className={`shrink-0 rounded-full border px-3 py-1.5 text-sm ${show === v ? 'border-accent bg-accent text-accent-ink' : 'border-line bg-surface'}`}>{l}</Link>
+          ))}
+        </nav>
+      )}
 
       {outfits.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-line p-8 text-center text-muted">No outfits yet. Make your first one from the closet.</div>
+        <div className="rounded-xl border border-dashed border-line p-8 text-center text-muted">No outfits yet. Mix and match closet items into your first one; outfits don&apos;t count toward goals.</div>
+      ) : shown.length === 0 ? (
+        <div className="rounded-xl border border-dashed border-line p-8 text-center text-muted">{show === 'swap' ? 'Every outfit still fits.' : 'No outfit fits right now.'}</div>
       ) : (
-        <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {outfits.map((o) => {
-            const items = links.filter((l) => l.outfit_id === o.id).map((l) => picks.get(l.item_id)).filter((p): p is NonNullable<typeof p> => Boolean(p));
-            const warned = items.filter((i) => i.warn).length;
+        <ul className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-3">
+          {shown.map(({ o, items, warned }) => {
             return (
               <li key={o.id}>
-                <Link href={`/outfits/${o.id}`} className="flex h-full flex-col gap-2 rounded-xl border border-line bg-surface p-3 hover:border-accent">
+                <Link href={`/outfits/${o.id}`} className="flex h-full flex-col gap-1.5 rounded-xl border border-line bg-surface p-2.5 hover:border-accent">
                   <OutfitCollage items={items} />
-                  <span className="font-bold [overflow-wrap:anywhere]">{o.name}</span>
-                  <span className="text-sm text-muted">{items.length} item{items.length === 1 ? '' : 's'}{o.notes ? ` · ${o.notes}` : ''}</span>
-                  {warned > 0 && <span className="mt-auto"><Pill tone="warn">{warned} may not fit or be in use</Pill></span>}
+                  <span className="font-bold leading-tight [overflow-wrap:anywhere]">{o.name}</span>
+                  <span className="text-xs text-muted">
+                    {items.length} piece{items.length === 1 ? '' : 's'}
+                    {warned > 0 && <b className="text-warn"> · {warned} {warned === 1 ? 'needs' : 'need'} a swap</b>}
+                  </span>
                 </Link>
               </li>
             );

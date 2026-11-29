@@ -28,11 +28,12 @@ export function GoalStepper({ categoryId, sizeId, target, label }: { categoryId:
   };
   const btn = 'flex size-9 items-center justify-center rounded-full border border-line bg-surface text-lg font-bold text-accent disabled:opacity-40';
   return (
-    <span className="flex shrink-0 flex-col items-end">
+    <span className="flex shrink-0 flex-col items-center">
+      <span className="text-[11px] font-semibold uppercase tracking-wide text-muted" aria-hidden="true">Goal</span>
       <span className="flex items-center gap-1.5" role="group" aria-label={`Goal for ${label}`}>
-        <button type="button" className={btn} aria-label={`One fewer ${label}`} disabled={value === null || value <= 0} onClick={() => change(Math.max(0, (value ?? 0) - 1))}>−</button>
+        <button type="button" className={btn} aria-label={`Lower the ${label} goal`} disabled={value === null || value <= 0} onClick={() => change(Math.max(0, (value ?? 0) - 1))}>−</button>
         <output className="w-7 text-center text-base font-bold tabular-nums" aria-live="polite">{value ?? '–'}</output>
-        <button type="button" className={btn} aria-label={`One more ${label}`} disabled={value !== null && value >= 99} onClick={() => change(Math.min(99, (value ?? 0) + 1))}>+</button>
+        <button type="button" className={btn} aria-label={`Raise the ${label} goal`} disabled={value !== null && value >= 99} onClick={() => change(Math.min(99, (value ?? 0) + 1))}>+</button>
       </span>
       {error && <span className="text-xs text-bad" role="alert">{error}</span>}
     </span>

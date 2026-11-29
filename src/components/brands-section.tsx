@@ -5,8 +5,12 @@ import type { Ctx } from '@/lib/context';
 import { fitWord } from '@/lib/domain';
 import { loadBrands } from '@/lib/forecast-data';
 import { addBrand, deleteBrand, updateBrand } from '@/app/(app)/brands/actions';
+import { clearRatings } from '@/app/(app)/forecast/actions';
 
-/** Brand list and offsets, shown at the bottom of the Forecast page. A brand's offset shifts the forecast's size chart. */
+/**
+ * Brands under Settings: names, how each fits (from fit ratings on items, plus a base offset you set), used by the Forecast's
+ * size charts.
+ */
 export async function BrandsSection({ ctx, error, ok }: { ctx: Ctx; error?: string; ok?: string }) {
   const [brands, { data: used }] = await Promise.all([
     loadBrands(ctx),
@@ -20,7 +24,7 @@ export async function BrandsSection({ ctx, error, ok }: { ctx: Ctx; error?: stri
       <div>
         <h2 className="font-display text-xl font-bold">Brands</h2>
         <p className="text-sm text-muted">
-          Brands are created when you add them to an item. A brand&apos;s offset shifts the size chart on the Forecast page: positive for a brand that runs large, negative for one that runs small.
+          Brands are created when you add them to an item. Rate how an item fits on its page and the Forecast adjusts that brand&apos;s size chart: each rating moves it by up to 0.75 in, less while a brand has only one or two. The offset is a starting adjustment you set: positive for a brand that runs large, negative for one that runs small.
         </p>
       </div>
       <FormMessage error={error} message={ok} />
@@ -46,6 +50,15 @@ export async function BrandsSection({ ctx, error, ok }: { ctx: Ctx; error?: stri
                     {b.stats.n > 0 && <Pill tone={b.stats.adjust <= -0.15 ? 'warn' : b.stats.adjust >= 0.15 ? 'notyet' : 'good'}>{fitWord(b.stats.adjust)} · {b.stats.n} rating{b.stats.n === 1 ? '' : 's'}</Pill>}
                     {!b.editable && <Pill>Shared</Pill>}
                   </div>
+                  {b.stats.n > 0 && (
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
+                      <span>{b.stats.small} small, {b.stats.true} true, {b.stats.large} large · ratings add {b.stats.adjust > 0 ? '+' : ''}{b.stats.adjust.toFixed(2)} in</span>
+                      <form action={clearRatings}>
+                        <input type="hidden" name="id" value={b.id} />
+                        <button className="text-bad underline" type="submit">Clear ratings</button>
+                      </form>
+                    </div>
+                  )}
                   {b.editable && (
                     <div className="flex flex-wrap items-end gap-2">
                       <form action={updateBrand} className="flex flex-wrap items-end gap-2">
