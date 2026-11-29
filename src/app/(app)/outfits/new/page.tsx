@@ -13,7 +13,7 @@ export default async function NewOutfitPage({ searchParams }: { searchParams: Pr
   const { error } = await searchParams;
   const ctx = await getContext();
   if (!ctx.active) return <NoChild />;
-  const { data } = await ctx.supabase.from('inventory_items').select('*').eq('child_id', ctx.active.id).order('created_at', { ascending: false });
+  const { data } = await ctx.supabase.from('inventory_items').select('*').in('child_id', ctx.children.map((c) => c.id)).order('created_at', { ascending: false });
   const items = await pickItems(ctx, (data ?? []) as ItemRow[]);
   return (
     <>

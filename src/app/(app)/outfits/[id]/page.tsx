@@ -20,7 +20,7 @@ export default async function EditOutfitPage({ params, searchParams }: { params:
   if (!outfit) notFound();
   const [{ data: links }, { data: rows }] = await Promise.all([
     ctx.supabase.from('outfit_items').select('item_id, sort_order').eq('outfit_id', id).order('sort_order'),
-    ctx.supabase.from('inventory_items').select('*').eq('child_id', outfit.child_id as string).order('created_at', { ascending: false }),
+    ctx.supabase.from('inventory_items').select('*').in('child_id', ctx.children.map((c) => c.id)).order('created_at', { ascending: false }),
   ]);
   const items = await pickItems(ctx, (rows ?? []) as ItemRow[]);
   return (

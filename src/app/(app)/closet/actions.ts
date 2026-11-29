@@ -492,3 +492,31 @@ export async function attachItemPhotos(formData: FormData) {
   if (attached < updates.length) return stop(`${attached} of ${updates.length} photos were added. Try the rest again.`);
   return redirect(withParams(back, { ok: `${attached} photo${attached === 1 ? '' : 's'} added.` }));
 }
+
+/**
+ * Hand-downs from Home: pack pieces away for a younger child (stored, tagged "For Dean"), or take stored pieces out now that
+ * they fit someone (active again, the "For" tag removed). Returns an error message, or nothing when done.
+ */
+export async function handDown(itemIds: unknown, mode: unknown, childId: unknown): Promise<string | undefined> {
+  const ids = z.array(z.string().uuid()).min(1).max(500).safeParse(itemIds);
+  const m = z.enum(['store', 'unpack']).safeParse(mode);
+  const kid = z.string().uuid().safeParse(childId);
+  if (!ids.success || !m.success || !kid.success) return 'Those pieces could not be found.';
+  const ctx = await getContext();
+  const child = ctx.children.find((c) => c.id === kid.data);
+  if (!child) return 'That child could not be found.';
+  const { error } = await ctx.supabase.from('inventory_items').update({ status: m.data === 'store' ? 'stored' : 'active' }).in('id', ids.data);
+  if (error) return 'We could not update those pieces. Try again.';
+  const tag = parseTags(JSON.stringify([`For ${child.name}`]))[0];
+  if (tag) {
+    const { byItem } = await loadTags(ctx, ids.data);
+    const entries = ids.data.flatMap((id) => {
+      const now = byItem.get(id) ?? [];
+      const has = now.some((t) => t.toLowerCase() === tag.toLowerCase());
+      if (m.data === 'store') return has ? [] : [{ item: id, tags: [...now, tag] }];
+      return has ? [{ item: id, tags: now.filter((t) => t.toLowerCase() !== tag.toLowerCase()) }] : [];
+    });
+    if (entries.length) await saveTags(ctx, entries);
+  }
+  ['/closet', '/dashboard', '/shopping'].forEach((p) => revalidatePath(p));
+}

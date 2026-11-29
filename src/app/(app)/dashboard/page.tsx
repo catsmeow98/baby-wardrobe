@@ -1,15 +1,14 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { getContext, toGoals, toInventory, toShopping } from '@/lib/context';
+import { getContext } from '@/lib/context';
 import { NoChild } from '@/components/no-child';
 import { SetupBanner } from '@/components/setup-banner';
 import { btnCls, btnGhostCls } from '@/components/ui';
 import { FormMessage } from '@/components/form-message';
 import { sizeName } from '@/lib/db';
 import { loadSizeMonths } from '@/lib/size-months';
-import type { GoalRow, ItemRow, ShoppingRow } from '@/lib/db';
-import { KEPT_STATUSES, goalProgress, sizeProgress, transition } from '@/lib/domain';
+import { KEPT_STATUSES, handDowns, sizeProgress, transition } from '@/lib/domain';
 import { forecastFor, loadMeasurements } from '@/lib/forecast-data';
 import { TypeIcon } from '@/components/item-icon';
 import { TripCard } from '@/components/trip-card';
@@ -19,6 +18,8 @@ import { LocalTime } from '@/components/local-time';
 import { loadOpenOrders } from '@/lib/orders-data';
 import { iconForType } from '@/lib/item-icons';
 import { AddToCart } from '@/components/add-to-cart';
+import { HandDowns, type HandDownGroup } from '@/components/hand-down';
+import { loadHousehold } from '@/lib/household-data';
 
 export const metadata: Metadata = { title: 'Home' };
 
@@ -47,22 +48,34 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   const ctx = await getContext();
   if (!ctx.active) return <><SetupBanner ctx={ctx} /><NoChild /></>;
   const child = ctx.active;
-  const [trips, orders, months] = await Promise.all([loadTrips(ctx, child.id), loadOpenOrders(ctx, child.id), loadSizeMonths(ctx)]);
+  const [trips, orders, months] = await Promise.all([loadTrips(ctx, ctx.children.map((c) => c.id)), loadOpenOrders(ctx, ctx.children.map((c) => c.id)), loadSizeMonths(ctx)]);
   // Just received an order from here: offer photos for it (Later leaves it in To do).
   const justReceived = sp.trip ? trips.find((t) => t.id === sp.trip) : undefined;
   const typeName = (id: string) => ctx.catById.get(id)?.name ?? 'Item';
   const sizeOf = (id: string) => { const z = ctx.sizeById.get(id); return z ? sizeName(z) : ''; };
-  const [{ data: itemRows }, { data: goalRows }, { data: shopRows }, { data: photoRows }] = await Promise.all([
-    ctx.supabase.from('inventory_items').select('*').eq('child_id', child.id),
-    ctx.supabase.from('wardrobe_goals').select('*').eq('child_id', child.id),
-    ctx.supabase.from('shopping_items').select('*').eq('child_id', child.id),
-    ctx.supabase.from('inventory_photos').select('inventory_item_id'),
-  ]);
-  const rawItems = (itemRows ?? []) as ItemRow[];
+  // The closet is shared by the household; goals are each child's, worked out together (see householdProgress).
+  const [h, { data: photoRows }] = await Promise.all([loadHousehold(ctx), ctx.supabase.from('inventory_photos').select('inventory_item_id')]);
+  const rawItems = h.rows;
   const pictured = new Set(((photoRows ?? []) as { inventory_item_id: string }[]).map((p) => p.inventory_item_id));
   const noPhoto = rawItems.filter((r) => !r.needs_details && !pictured.has(r.id));
-  const items = toInventory(rawItems, ctx);
-  const progress = goalProgress(toGoals((goalRows ?? []) as GoalRow[], ctx), items, toShopping((shopRows ?? []) as ShoppingRow[], ctx));
+  const items = h.items;
+  const progress = h.progress.filter((p) => p.childId === child.id);
+  // Hand-downs, when there is more than one child.
+  const hd = ctx.kids.length > 1 ? handDowns(items, ctx.kids) : { store: new Map<string, typeof items>(), unpack: new Map<string, typeof items>() };
+  const nameOfKid = (id: string) => ctx.children.find((c) => c.id === id)?.name ?? '';
+  const sizesText = (list: typeof items) => [...new Set<number>(list.map((i) => i.fitTo).filter((o): o is number => o !== null))].sort((a, b) => a - b).map((o) => ctx.sizeByOrder.get(o)?.label).filter(Boolean).join(', ');
+  const handDownGroups: HandDownGroup[] = [
+    ...[...hd.store.entries()].map(([kid, list]) => ({
+      key: `store:${kid}`, childId: kid, mode: 'store' as const, ids: list.map((i) => i.id),
+      title: `${list.reduce((t, i) => t + i.quantity, 0)} piece${list.reduce((t, i) => t + i.quantity, 0) === 1 ? '' : 's'} nobody fits now are ahead for ${nameOfKid(kid)}`,
+      note: `${sizesText(list)}. Pack them away for ${nameOfKid(kid)}? They stay in the closet as Stored, tagged “For ${nameOfKid(kid)}”, and still count toward goals.`,
+    })),
+    ...[...hd.unpack.entries()].map(([kid, list]) => ({
+      key: `unpack:${kid}`, childId: kid, mode: 'unpack' as const, ids: list.map((i) => i.id),
+      title: `${list.reduce((t, i) => t + i.quantity, 0)} stored piece${list.reduce((t, i) => t + i.quantity, 0) === 1 ? '' : 's'} fit ${nameOfKid(kid)} now`,
+      note: `${sizesText(list)}. Take them out so they show as in use?`,
+    })),
+  ];
   const noFit = items.filter((i) => KEPT_STATUSES.includes(i.status) && i.fitFrom === null && !i.fitOverride).length;
 
   const cur = ctx.currentSize;
@@ -75,7 +88,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   const nextSize = t?.next ? ctx.sizeByOrder.get(t.next.size) : nextOrder === null ? null : ctx.sizeByOrder.get(nextOrder);
   // Biggest gaps: the current size first, then the sizes after it.
   const gaps = progress.filter((p) => p.remaining > 0 && (cur === null || p.size >= cur)).sort((a, b) => a.size - b.size || b.remaining - a.remaining).slice(0, 5);
-  const goalSizes = [...new Set(progress.filter((p) => p.target > 0 && (cur === null || p.size >= cur)).map((p) => p.size))].sort((a, b) => a - b);
+  const goalSizes = [...new Set<number>(progress.filter((p) => p.target > 0 && (cur === null || p.size >= cur)).map((p) => p.size))].sort((a, b) => a - b);
   const todo = orders.length + trips.filter((x) => x.id !== justReceived?.id).length + (noPhoto.length ? 1 : 0) + (noFit ? 1 : 0);
 
   return (
@@ -93,6 +106,8 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
           <Link className={btnGhostCls} href="/shopping?mode=goals">Set goals</Link>
         </div>
       )}
+
+      {handDownGroups.length > 0 && <HandDowns groups={handDownGroups} />}
 
       {justReceived && <TripCard trip={justReceived} typeName={typeName} sizeName={sizeOf} back="/dashboard" prompt laterHref="/dashboard" />}
 
@@ -178,7 +193,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
                     <span className="truncate text-sm">{typeName(g.categoryId)} <span className="text-muted">{z ? sizeName(z) : ''}</span></span>
                     <span className="text-xs text-muted">{g.owned}{g.incoming ? ` + ${g.incoming} coming` : ''} of {g.target} · need {g.remaining}</span>
                   </span>
-                  {z && <AddToCart childId={child.id} categoryId={g.categoryId} sizeId={z.id} qty={g.remaining} />}
+                  {z && <AddToCart childId={ctx.user.id} categoryId={g.categoryId} sizeId={z.id} qty={g.remaining} />}
                 </li>
               );
             })}

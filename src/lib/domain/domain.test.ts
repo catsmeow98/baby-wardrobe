@@ -16,8 +16,9 @@ const item = (o: Partial<InventoryItem>): InventoryItem => ({
 });
 
 test('size groups: a range and its top size are the same size', () => {
-  assert.equal(SIZE_GROUPS.length, 10);
-  assert.equal(TAG_SIZES.length, 16);
+  assert.equal(SIZE_GROUPS.length, 11);
+  assert.equal(TAG_SIZES.length, 17);
+  assert.equal(displaySize(10), '5T');
   assert.equal(groupOfTag('9M'), groupOfTag('6-9M'));
   assert.equal(groupOfTag('6M'), groupOfTag('3-6M'));
   assert.equal(groupOfTag('3M'), groupOfTag('0-3M'));

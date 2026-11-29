@@ -14,6 +14,10 @@ export const childSchema = z.object({
       .optional(),
   ),
   growthReference: z.preprocess(emptyToUndefined, z.enum(['girls', 'boys'], { message: 'Choose a growth reference from the list.' }).optional()),
+  /** Which clothes the child wears by gender. */
+  wears: z.preprocess(emptyToUndefined, z.enum(['any', 'girl', 'boy'], { message: 'Choose what they wear from the list.' }).default('any')),
+  /** A baby on the way: the due date, used until a birth date is set. */
+  dueDate: z.preprocess(emptyToUndefined, z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Enter a valid due date.').optional()),
   currentSizeId: z.preprocess(emptyToUndefined, z.string().uuid('Choose a size from the list.').optional()),
   /** Top of the current size range, for a child between sizes. Empty means a single size. */
   currentSizeToId: z.preprocess(emptyToUndefined, z.string().uuid('Choose a size from the list.').optional()),

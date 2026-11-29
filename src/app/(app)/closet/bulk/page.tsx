@@ -27,7 +27,7 @@ export default async function BulkPage({ searchParams }: { searchParams: Promise
   if (!ctx.active) return <NoChild />;
   // From a shopping trip: what was received and still needs photos and details.
   const tripId = rawTrip && /^[0-9a-f-]{36}$/i.test(rawTrip) ? rawTrip : undefined;
-  const found = tripId ? (await loadTrips(ctx, ctx.active.id, tripId))[0] : undefined;
+  const found = tripId ? (await loadTrips(ctx, ctx.children.map((c) => c.id), tripId))[0] : undefined;
   const trip = found && {
     id: found.id,
     at: found.at,

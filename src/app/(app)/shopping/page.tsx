@@ -1,12 +1,12 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { getContext, toGoals, toInventory, toShopping } from '@/lib/context';
+import { getContext } from '@/lib/context';
+import { initialOf, loadHousehold } from '@/lib/household-data';
 import { CopyButton } from '@/components/copy-button';
 import { FormMessage } from '@/components/form-message';
 import { NoChild } from '@/components/no-child';
 import { sizeName } from '@/lib/db';
-import type { GoalRow, ItemRow, ShoppingRow } from '@/lib/db';
-import { goalProgress, incomingFor, ownedFor } from '@/lib/domain';
+import { canWear, countsTowardSize, incomingFor } from '@/lib/domain';
 import { currentUrl } from '@/lib/back';
 import { NeedsCart } from '@/components/needs-cart';
 import { TripCard } from '@/components/trip-card';
@@ -37,34 +37,38 @@ export default async function ShoppingPage({ searchParams }: { searchParams: Pro
   const showAll = mode === 'goals' && sp.all === '1';
   const here = currentUrl('/shopping', { tab: tab === 'need' ? undefined : tab, mode: mode === 'goals' ? 'goals' : undefined, all: showAll ? '1' : undefined });
 
-  const [{ data: itemRows }, { data: goalRows }, { data: shopRows }, orders, months] = await Promise.all([
-    ctx.supabase.from('inventory_items').select('*').eq('child_id', child.id),
-    ctx.supabase.from('wardrobe_goals').select('*').eq('child_id', child.id),
-    ctx.supabase.from('shopping_items').select('*').eq('child_id', child.id).order('created_at', { ascending: false }),
-    loadOpenOrders(ctx, child.id),
-    loadSizeMonths(ctx),
-  ]);
-  const shopRowsT = (shopRows ?? []) as ShoppingRow[];
+  // One shopping list for the household: the shared closet against every child's goals (see householdProgress).
+  const [h, orders, months] = await Promise.all([loadHousehold(ctx), loadOpenOrders(ctx, ctx.children.map((c) => c.id)), loadSizeMonths(ctx)]);
+  const shopRowsT = h.shopRows;
   // Just received (a Receive, or Bought & received in the cart): offer to add photos for that trip.
   const tripId = sp.trip && /^[0-9a-f-]{36}$/i.test(sp.trip) ? sp.trip : undefined;
-  const justReceived = tripId ? (await loadTrips(ctx, child.id, tripId))[0] : undefined;
-  const goals = toGoals((goalRows ?? []) as GoalRow[], ctx);
-  const inventory = toInventory((itemRows ?? []) as ItemRow[], ctx);
-  const shopping = toShopping(shopRowsT, ctx);
-  const progress = goalProgress(goals, inventory, shopping);
+  const justReceived = tripId ? (await loadTrips(ctx, ctx.children.map((c) => c.id), tripId))[0] : undefined;
+  // Goals mode edits the active child's goals; Shop adds up every child's.
+  const goals = h.goals.filter((g) => g.childId === child.id);
+  const inventory = h.items;
   const visibleIds = new Set(ctx.categories.map((c) => c.id));
-  const gaps = progress
-    .filter((p) => p.remaining > 0 && (ctx.currentSize === null || p.size >= ctx.currentSize) && visibleIds.has(p.categoryId))
-    .sort((a, b) => a.size - b.size || b.remaining - a.remaining);
-  const history = tab === 'history' ? await loadHistory(ctx, child.id, 200) : [];
+  // Each child's goals from their own current size up.
+  const live = h.progress.filter((p) => visibleIds.has(p.categoryId) && p.size >= (ctx.sizesOf.get(p.childId)?.from ?? 0));
+  const kidIndex = new Map(ctx.children.map((c, i) => [c.id, i]));
+  const pooled = new Map<string, { categoryId: string; size: number; target: number; owned: number; incoming: number; remaining: number; split: { initial: string; name: string; n: number; tone: number }[] }>();
+  for (const p of live) {
+    const k = `${p.categoryId}|${p.size}`;
+    const x = pooled.get(k) ?? { categoryId: p.categoryId, size: p.size, target: 0, owned: 0, incoming: 0, remaining: 0, split: [] };
+    x.target += p.target; x.owned += p.owned; x.incoming += p.incoming; x.remaining += p.remaining;
+    const name = ctx.children.find((c) => c.id === p.childId)?.name ?? '';
+    if (p.target > 0) x.split.push({ initial: initialOf(name), name, n: p.remaining, tone: kidIndex.get(p.childId) ?? 0 });
+    pooled.set(k, x);
+  }
+  const gaps = [...pooled.values()].filter((p) => p.remaining > 0).sort((a, b) => a.size - b.size || b.remaining - a.remaining);
+  const history = tab === 'history' ? await loadHistory(ctx, ctx.children.map((c) => c.id), 200) : [];
 
   // Plain text for pasting into a note or message: what is still to buy, from the gaps and from list entries not yet ordered.
   const loose = shopRowsT.filter((s) => s.status === 'needed' && !s.order_id);
   const wanted = [
-    ...gaps.map((g) => ({ n: g.remaining, type: ctx.catById.get(g.categoryId)?.name ?? 'Item', size: ctx.sizeByOrder.get(g.size) })),
-    ...loose.map((s) => ({ n: s.quantity_needed, type: ctx.catById.get(s.category_id)?.name ?? 'Item', size: ctx.sizeById.get(s.size_id) })),
+    ...gaps.map((g) => ({ n: g.remaining, type: ctx.catById.get(g.categoryId)?.name ?? 'Item', size: ctx.sizeByOrder.get(g.size), who: g.split.length > 1 ? g.split.filter((x) => x.n > 0).map((x) => `${x.name} ${x.n}`).join(', ') : '' })),
+    ...loose.map((s) => ({ n: s.quantity_needed, type: ctx.catById.get(s.category_id)?.name ?? 'Item', size: ctx.sizeById.get(s.size_id), who: '' })),
   ];
-  const listText = wanted.map((w) => `${w.n}× ${w.type}, size ${w.size ? sizeName(w.size) : '?'}`).join('\n');
+  const listText = wanted.map((w) => `${w.n}× ${w.type}, size ${w.size ? sizeName(w.size) : '?'}${w.who ? ` (${w.who})` : ''}`).join('\n');
   const needCount = gaps.reduce((t, g) => t + g.remaining, 0);
 
   const typeName = (id: string) => ctx.catById.get(id)?.name ?? 'Item';
@@ -73,10 +77,13 @@ export default async function ShoppingPage({ searchParams }: { searchParams: Pro
   const allSizes = ctx.sizes.map((z) => ({ sizeId: z.id, label: sizeName(z) }));
   const types = ctx.categories.map((c) => ({ id: c.id, name: c.name, icon: iconForType(c) }));
   const from = ctx.currentSize ?? 0;
+  const wears = ctx.kids.find((k) => k.id === child.id)?.wears ?? 'any';
   const rowFor = (categoryId: string, order: number, target: number | null) => {
     const z = ctx.sizeByOrder.get(order)!;
-    const owned = ownedFor(inventory, child.id, categoryId, order);
-    const incoming = incomingFor(shopping, child.id, categoryId, order);
+    // A goal's share of the shared closet; for an item type with no goal, everything this child could wear.
+    const share = h.progress.find((p) => p.childId === child.id && p.categoryId === categoryId && p.size === order);
+    const owned = share ? share.owned : inventory.filter((i) => i.categoryId === categoryId && countsTowardSize(i, order) && canWear(wears, i.gender)).reduce((t, i) => t + i.quantity, 0);
+    const incoming = share ? share.incoming : incomingFor(h.shopping.map((x) => ({ ...x, childId: child.id })), child.id, categoryId, order);
     return { categoryId, sizeId: z.id, sizeOrder: order, sizeLabel: sizeName(z), months: months[order], goal: target ?? 0, owned, incoming, need: Math.max(0, (target ?? 0) - owned - incoming), tracked: target !== null };
   };
   // Goals mode: every goal from the current size up; with Show all, every item type in those sizes (or the current and
@@ -144,7 +151,7 @@ export default async function ShoppingPage({ searchParams }: { searchParams: Pro
             <Link href="/shopping" aria-current={mode === 'shop' ? 'true' : undefined} className={`flex h-8 items-center justify-center rounded-lg ${mode === 'shop' ? 'bg-accent text-accent-ink' : 'text-muted'}`}>🛒 Shop</Link>
             <Link href="/shopping?mode=goals" aria-current={mode === 'goals' ? 'true' : undefined} className={`flex h-8 items-center justify-center rounded-lg ${mode === 'goals' ? 'bg-hi text-hi-ink' : 'text-muted'}`}>◎ Goals</Link>
           </div>
-          {mode === 'goals' && <span className="text-xs text-muted">Changes save as you tap</span>}
+          {mode === 'goals' && <span className="text-right text-xs text-muted">{ctx.children.length > 1 ? <><b className="text-ink">{child.name}&apos;s</b> goals · switch child at the top<br /></> : null}Saves as you tap</span>}
         </div>
       )}
       {tab === 'need' && (
@@ -152,14 +159,15 @@ export default async function ShoppingPage({ searchParams }: { searchParams: Pro
           key={mode + (showAll ? '-all' : '')}
           mode={mode}
           initialChip={sp.size && /^\d+$/.test(sp.size) ? sp.size : ''}
-          childId={child.id}
+          childId={ctx.user.id}
+          legacyIds={ctx.children.map((c) => c.id)}
           currentSize={ctx.currentSize}
           types={Object.fromEntries(ctx.categories.map((c) => [c.id, { name: c.name, icon: iconForType(c), group: c.grp }]))}
           sizeLabels={Object.fromEntries(ctx.sizes.map((z) => [z.id, months[z.sort_order] ? `${sizeName(z)} · ${months[z.sort_order]}` : sizeName(z)]))}
           allSizes={allSizes}
           list={mode === 'goals' ? goalList : gaps.flatMap((g) => {
             const z = ctx.sizeByOrder.get(g.size);
-            return z ? [{ categoryId: g.categoryId, sizeId: z.id, sizeOrder: g.size, sizeLabel: sizeName(z), months: months[g.size], goal: g.target, owned: g.owned, incoming: g.incoming, need: g.remaining }] : [];
+            return z ? [{ categoryId: g.categoryId, sizeId: z.id, sizeOrder: g.size, sizeLabel: sizeName(z), months: months[g.size], goal: g.target, owned: g.owned, incoming: g.incoming, need: g.remaining, split: g.split }] : [];
           })}
         />
       )}

@@ -28,10 +28,10 @@ function add(lines: HistoryLine[], l: HistoryLine) {
  * Finished shopping, newest first: orders with nothing left to arrive, in-store trips ("Bought & received"), and older
  * finished entries from before orders existed, grouped by day. At most `limit` entries.
  */
-export async function loadHistory(ctx: Ctx, childId: string, limit = 30): Promise<HistoryEntry[]> {
+export async function loadHistory(ctx: Ctx, childIds: string[], limit = 30): Promise<HistoryEntry[]> {
   const [{ data: orders }, { data: items }, { data: receipts }] = await Promise.all([
-    ctx.supabase.from('shopping_orders').select('*').eq('child_id', childId),
-    ctx.supabase.from('shopping_items').select('id, category_id, size_id, quantity_ordered, quantity_received, quantity_needed, quantity_cancelled, status, order_id, updated_at').eq('child_id', childId),
+    ctx.supabase.from('shopping_orders').select('*').in('child_id', childIds),
+    ctx.supabase.from('shopping_items').select('id, category_id, size_id, quantity_ordered, quantity_received, quantity_needed, quantity_cancelled, status, order_id, updated_at').in('child_id', childIds),
     ctx.supabase.from('shopping_receipts').select('shopping_item_id, trip_id, trip_name, received_at, quantity_received'),
   ]);
   const rows = (items ?? []) as ItemRow[];

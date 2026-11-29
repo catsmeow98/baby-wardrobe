@@ -23,7 +23,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <div className="flex items-center gap-3 text-sm">
           {ctx.active && (
             <ChildChip active={{ id: ctx.active.id, name: ctx.active.name }}
-              size={ctx.currentSize !== null ? (ctx.sizeByOrder.get(ctx.currentSize)?.label ?? null) : null}
+              size={!ctx.active.birth_date && ctx.active.due_date
+                ? `due ${new Date(`${ctx.active.due_date}T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', timeZone: 'UTC' })}`
+                : ctx.currentSize !== null ? (ctx.sizeByOrder.get(ctx.currentSize)?.label ?? null) : null}
               others={ctx.children.filter((c) => c.id !== ctx.active!.id).map((c) => ({ id: c.id, name: c.name }))} />
           )}
           <span className="hidden text-muted lg:inline">{user.email}</span>

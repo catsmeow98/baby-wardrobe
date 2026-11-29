@@ -9,3 +9,4 @@ export * from './survey';
 export * from './tagrange';
 export * from './windows';
 export * from './climate';
+export * from './household';

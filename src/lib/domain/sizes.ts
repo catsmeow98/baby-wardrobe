@@ -21,6 +21,7 @@ export const SIZE_GROUPS: readonly SizeGroup[] = [
   { order: 7, label: '2T' },
   { order: 8, label: '3T' },
   { order: 9, label: '4T' },
+  { order: 10, label: '5T' },
 ];
 
 export interface TagSize {

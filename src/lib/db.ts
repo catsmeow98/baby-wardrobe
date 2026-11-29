@@ -11,7 +11,12 @@ export interface GroupRow { id: string; name: string; sort_order: number; owner_
  * The table is still called categories. name is the person's name for it, base_name the built-in one (the survey matches on that).
  */
 export interface CategoryRow { id: string; name: string; sort_order: number; group_id: string; grp: string; group_order: number; owner_id: string | null; base_name: string; hidden: boolean; is_default: boolean }
-export interface ChildRow { id: string; name: string; birth_date: string | null; current_size_id: string | null; current_size_to_id?: string | null; growth_reference: 'girls' | 'boys' | null; survey_answers?: string | null }
+export interface ChildRow { id: string; name: string; birth_date: string | null; current_size_id: string | null; current_size_to_id?: string | null; growth_reference: 'girls' | 'boys' | null; survey_answers?: string | null;
+  /** Which items the child wears by gender (migration 25). */
+  wears?: 'any' | 'girl' | 'boy';
+  /** A baby on the way: the due date, until a birth date is set (migration 25). */
+  due_date?: string | null;
+}
 export interface MeasurementRow { id: string; child_id: string; measured_on: string; length_in: number | string }
 export interface BrandRow { id: string; name: string; owner_id: string | null; size_offset: number | string }
 export interface ItemRow {
@@ -36,6 +41,7 @@ export const COLORS: readonly (readonly [string, string, string])[] = [
   ['yellow', 'Yellow', '#facc15'], ['green', 'Green', '#22c55e'], ['blue', 'Blue', '#3b82f6'], ['navy', 'Navy', '#1e3a8a'],
   ['purple', 'Purple', '#8b5cf6'], ['multicolor', 'Multicolor or pattern', '#cccccc'],
 ];
+export const WEARS: [string, string][] = [['any', 'Anything'], ['girl', 'Girl’s and neutral'], ['boy', 'Boy’s and neutral']];
 export const GENDERS = [['boy', 'Boy'], ['girl', 'Girl'], ['neutral', 'Neutral']] as const;
 export const STATUSES: [string, string][] = [['active', 'Active'], ['stored', 'Stored'], ['daycare', 'Spare at daycare'], ['outgrown', 'Outgrown'], ['donated', 'Donated'], ['sold', 'Sold']];
 export const FIT_LABELS: Record<string, string> = { fits: 'Fits now', notyet: 'Not yet', outgrown: 'Outgrown', unknown: 'Fit unknown' };

@@ -14,8 +14,8 @@ export async function getContext() {
   } = await supabase.auth.getUser();
   if (!user) redirect('/login');
 
-  const [{ data: kids }, { data: sizeData }, { data: catData }, { data: groupData }, { data: catPrefData }, { data: groupPrefData }, { data: settingsRow }] = await Promise.all([
-    supabase.from('children').select('id, name, birth_date, current_size_id, current_size_to_id, growth_reference, survey_answers').order('created_at'),
+  const [{ data: childRows }, { data: sizeData }, { data: catData }, { data: groupData }, { data: catPrefData }, { data: groupPrefData }, { data: settingsRow }] = await Promise.all([
+    supabase.from('children').select('*').order('created_at'),
     supabase.from('sizes').select('id, label, alias, sort_order').order('sort_order'),
     supabase.from('categories').select('id, name, sort_order, owner_id, group_id'),
     supabase.from('category_groups').select('id, name, sort_order, owner_id'),
@@ -23,7 +23,7 @@ export async function getContext() {
     supabase.from('user_group_prefs').select('group_id, name, hidden'),
     supabase.from('user_settings').select('remove_background, place_name, month_classes, setup_dismissed_at').maybeSingle(),
   ]);
-  const children = (kids ?? []) as ChildRow[];
+  const children = (childRows ?? []) as ChildRow[];
   const sizes = (sizeData ?? []) as SizeRow[];
   // The person's own renames, moves and hides are applied on top of the shared built-ins here, once, for every page.
   const gPref = new Map(((groupPrefData ?? []) as { group_id: string; name: string | null; hidden: boolean }[]).map((p) => [p.group_id, p]));
@@ -53,10 +53,19 @@ export async function getContext() {
   const sizeById = new Map(sizes.map((s) => [s.id, s]));
   const sizeByOrder = new Map(sizes.map((s) => [s.sort_order, s]));
   const catById = new Map(allCategories.map((c) => [c.id, c]));
-  const currentSize = active?.current_size_id ? (orderOf.get(active.current_size_id) ?? null) : null;
+  const currentSize = active?.current_size_id ? (orderOf.get(active.current_size_id) ?? null) : active?.due_date && !active.birth_date ? 0 : null;
   // Top of the current size range (the same as currentSize when the child is in one size). Never below the bottom.
   const toOrder = active?.current_size_to_id ? orderOf.get(active.current_size_to_id) : undefined;
   const currentSizeTo = currentSize === null ? null : Math.max(currentSize, toOrder ?? currentSize);
+  // Every child's current size range, for a household view (shared closet, one shopping list).
+  const sizesOf = new Map(children.map((c) => {
+    // A baby on the way with no size set starts in Newborn.
+    const from = c.current_size_id ? (orderOf.get(c.current_size_id) ?? null) : c.due_date && !c.birth_date ? 0 : null;
+    const to = from === null ? null : Math.max(from, (c.current_size_to_id ? orderOf.get(c.current_size_to_id) : undefined) ?? from);
+    return [c.id, { from, to }] as const;
+  }));
+  const wearers = children.map((c) => ({ id: c.id, wears: (c.wears ?? 'any') as 'any' | 'girl' | 'boy' }));
+  const kids = children.map((c) => ({ id: c.id, name: c.name, from: sizesOf.get(c.id)?.from ?? null, to: sizesOf.get(c.id)?.to ?? null, wears: (c.wears ?? 'any') as 'any' | 'girl' | 'boy' }));
 
   // Account settings. Without a row (or before migration 11 is run) the defaults apply: remove backgrounds, no location.
   const s = settingsRow as { remove_background: boolean; place_name: string | null; month_classes: string[] | null; setup_dismissed_at: string | null } | null;
@@ -67,7 +76,7 @@ export async function getContext() {
     setupDismissedAt: s?.setup_dismissed_at ?? null,
   };
 
-  return { supabase, user, settings, children, active, sizes, categories, allCategories, groups, allGroups, orderOf, sizeById, sizeByOrder, catById, currentSize, currentSizeTo };
+  return { supabase, user, settings, children, active, sizes, categories, allCategories, groups, allGroups, orderOf, sizeById, sizeByOrder, catById, currentSize, currentSizeTo, sizesOf, wearers, kids };
 }
 export interface Settings {
   /** Remove the background from photos as they are added. */
@@ -94,6 +103,7 @@ export function toInventory(rows: ItemRow[], ctx: Pick<Ctx, 'orderOf'>, tagGroup
     fitTo: r.fit_to_size_id ? (ctx.orderOf.get(r.fit_to_size_id) ?? null) : null,
     // Fit always comes from the item's sizes and the child's size; a fit set by hand (an older setting) is ignored.
     fitOverride: null,
+    gender: r.gender ?? null,
     name: r.name,
     brand: null,
     notes: r.notes,

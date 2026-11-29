@@ -6,7 +6,7 @@ import { NoChild } from '@/components/no-child';
 import { Pill } from '@/components/pill';
 import { btnCls, btnGhostCls, inputCls, labelCls } from '@/components/ui';
 import { sizeName } from '@/lib/db';
-import { fitWord, sizeFor, transition, MAX_AGE_MONTHS } from '@/lib/domain';
+import { fitWord, sizeFor, sizeWindow, transition, MAX_AGE_MONTHS } from '@/lib/domain';
 import { forecastFor, loadBrands, loadMeasurements, todayIso } from '@/lib/forecast-data';
 import { ForecastChart } from '@/components/forecast-chart';
 import type { Sex } from '@/lib/domain';
@@ -56,7 +56,23 @@ export default async function ForecastPage({ searchParams }: { searchParams: Pro
       </div>
       <FormMessage error={sp.error} message={sp.ok} />
 
-      {!ready && (
+      {!child.birth_date && child.due_date && (
+        <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-4">
+          <div>
+            <h2 className="font-display text-lg font-bold">{child.name} is due {day(child.due_date)}</h2>
+            <p className="text-sm text-muted">Until there is a birth date and a measurement, these are the months a typical baby wears each size.</p>
+          </div>
+          <ul className="grid grid-cols-[6rem_1fr] gap-x-3 gap-y-1.5 text-sm">
+            {ctx.sizes.filter((z) => z.sort_order <= 6).map((z) => {
+              const w = sizeWindow(Number(child.due_date!.slice(5, 7)) - 1, z.sort_order);
+              return <li key={z.id} className="contents"><b>{sizeName(z)}</b><span className="text-muted">{w.months}</span></li>;
+            })}
+          </ul>
+          <Link className="text-sm text-accent underline" href="/settings?s=children">Add the birth date once {child.name} arrives</Link>
+        </section>
+      )}
+
+      {!ready && !(!child.birth_date && child.due_date) && (
         <div className="rounded-xl border border-dashed border-line p-5">
           <p className="mb-3">To place measurements on a growth curve, {child.name} needs a birth date and a growth reference.</p>
           <Link className={btnGhostCls} href="/settings?s=children">Edit {child.name}</Link>

@@ -19,6 +19,8 @@ export async function createChild(formData: FormData) {
     birthDate: formData.get('birthDate'),
     currentSizeId: formData.get('currentSizeId'),
     growthReference: formData.get('growthReference'),
+    wears: formData.get('wears'),
+    dueDate: formData.get('dueDate'),
   });
   if (!parsed.success) return fail(parsed.error.issues[0].message);
 
@@ -29,6 +31,8 @@ export async function createChild(formData: FormData) {
     birth_date: parsed.data.birthDate ?? null,
     current_size_id: parsed.data.currentSizeId ?? null,
     growth_reference: parsed.data.growthReference ?? null,
+    wears: parsed.data.wears,
+    due_date: parsed.data.birthDate ? null : (parsed.data.dueDate ?? null),
   });
   if (error) return fail('We could not save that. Check the size and try again.');
   refresh();
@@ -43,6 +47,8 @@ export async function updateChild(formData: FormData) {
     currentSizeId: formData.get('currentSizeId'),
     currentSizeToId: formData.get('currentSizeToId'),
     growthReference: formData.get('growthReference'),
+    wears: formData.get('wears'),
+    dueDate: formData.get('dueDate'),
   });
   if (!id.success) return back('That child could not be found.');
   if (!parsed.success) return back(parsed.error.issues[0].message);
@@ -64,6 +70,9 @@ export async function updateChild(formData: FormData) {
       current_size_id: parsed.data.currentSizeId ?? null,
       current_size_to_id: sizeTo,
       growth_reference: parsed.data.growthReference ?? null,
+      wears: parsed.data.wears,
+      // Once born, the due date no longer matters.
+      due_date: parsed.data.birthDate ? null : (parsed.data.dueDate ?? null),
     })
     .eq('id', id.data);
   if (error) return back('We could not save those changes. Try again.');

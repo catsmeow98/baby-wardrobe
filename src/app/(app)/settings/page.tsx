@@ -5,9 +5,10 @@ import { getContext } from '@/lib/context';
 import { FormMessage } from '@/components/form-message';
 import { safeNext } from '@/lib/auth/redirect';
 import { btnCls, btnGhostCls, inputCls, labelCls } from '@/components/ui';
-import { sizeName } from '@/lib/db';
+import { WEARS, sizeName } from '@/lib/db';
 import { createChild, deleteChild, updateChild } from '../children/actions';
 import { searchPlaces, type Place } from '@/lib/weather';
+import { activeItems, doneWith } from '@/lib/outgrown';
 import { clearLocation, cleanupPhotos, deleteAccount, deleteTag, markOutgrown, renameTag, saveLocation, savePhotoSettings } from './actions';
 import { loadTags } from '@/lib/tags';
 import { ColorBackfill } from '@/components/color-backfill';
@@ -58,11 +59,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   const grown = outgrown && z.string().uuid().safeParse(outgrown).success ? ctx.children.find((c) => c.id === outgrown) : undefined;
   const grownSize = grown?.current_size_id ? bySize.get(grown.current_size_id) : undefined;
   let tooSmall = 0;
-  if (grown && grownSize) {
-    const below = new Set(ctx.sizes.filter((s) => s.sort_order < grownSize.sort_order).map((s) => s.id));
-    const { data } = await ctx.supabase.from('inventory_items').select('fit_to_size_id').eq('child_id', grown.id).eq('status', 'active');
-    tooSmall = ((data ?? []) as { fit_to_size_id: string | null }[]).filter((r) => r.fit_to_size_id && below.has(r.fit_to_size_id)).length;
-  }
+  if (grown && grownSize) tooSmall = doneWith(ctx, grown.id, await activeItems(ctx)).length;
 
   return (
     <>
@@ -133,7 +130,8 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
                     <p className="font-bold">{c.name}</p>
                     <p className="text-sm text-muted">
                       {size ? (sizeTo && sizeTo.id !== size.id ? `Sizes ${sizeName(size)} to ${sizeName(sizeTo)}` : `Size ${sizeName(size)}`) : 'Size not set'}
-                      {c.birth_date ? ` · born ${c.birth_date}` : ''}
+                      {c.birth_date ? ` · born ${c.birth_date}` : c.due_date ? ` · due ${c.due_date}` : ''}
+                      {c.wears && c.wears !== 'any' ? ` · wears ${c.wears === 'girl' ? 'girl’s' : 'boy’s'} and neutral` : ''}
                     </p>
                   </div>
                   <details className="w-full text-sm sm:w-auto">
@@ -156,7 +154,14 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
                         </label>
                       </div>
                       <p className="-mt-1 text-xs text-muted">Between sizes? Set &quot;Up to&quot;: clothes in any size from the first to the second count as fitting now.</p>
-                      <label className={labelCls}>Birth date (optional)<input className={inputCls} type="date" name="birthDate" defaultValue={c.birth_date ?? ''} /></label>
+                      <div className="grid grid-cols-2 gap-2">
+                        <label className={labelCls}>Birth date<input className={inputCls} type="date" name="birthDate" defaultValue={c.birth_date ?? ''} /></label>
+                        <label className={labelCls}>Due date (not born yet)<input className={inputCls} type="date" name="dueDate" defaultValue={c.due_date ?? ''} /></label>
+                      </div>
+                      <label className={labelCls}>Wears
+                        <select className={inputCls} name="wears" defaultValue={c.wears ?? 'any'}>{WEARS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
+                        <span className="text-xs">Clothes count toward goals for any child who can wear them.</span>
+                      </label>
                       <label className={labelCls}>Growth reference (for forecasts)
                         <select className={inputCls} name="growthReference" defaultValue={c.growth_reference ?? ''}>
                           <option value="">Not set</option><option value="girls">Girls</option><option value="boys">Boys</option>
@@ -198,6 +203,16 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
               Birth date (optional)
               <input className={inputCls} type="date" name="birthDate" />
               <span className="text-xs">Only used for size forecasts.</span>
+            </label>
+            <label className={labelCls}>
+              Due date (expecting)
+              <input className={inputCls} type="date" name="dueDate" />
+              <span className="text-xs">For a baby on the way: starts them in Newborn and plans sizes from the due date.</span>
+            </label>
+            <label className={labelCls}>
+              Wears
+              <select className={inputCls} name="wears" defaultValue="any">{WEARS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
+              <span className="text-xs">Which clothes count for them in the shared closet.</span>
             </label>
             <label className={labelCls}>
               Growth reference (optional)

@@ -21,7 +21,7 @@ export default async function CategoriesPage({ searchParams }: { searchParams: P
   // records of any kind use each custom item type. A custom item type that is in use cannot be deleted.
   const [{ data: closet }, { data: items }, { data: goals }, { data: shop }] = await Promise.all([
     child
-      ? ctx.supabase.from('inventory_items').select('category_id, quantity').eq('child_id', child.id).in('status', [...KEPT_STATUSES])
+      ? ctx.supabase.from('inventory_items').select('category_id, quantity').in('child_id', ctx.children.map((c) => c.id)).in('status', [...KEPT_STATUSES])
       : Promise.resolve({ data: [] as { category_id: string; quantity: number }[] }),
     ctx.supabase.from('inventory_items').select('category_id'),
     ctx.supabase.from('wardrobe_goals').select('category_id'),

@@ -5,9 +5,10 @@ import { useRouter } from 'next/navigation';
 import { ItemIcon } from '@/components/item-icon';
 import { Sheet } from '@/components/sheet';
 import { GoalStepper } from '@/components/goal-stepper';
+import { Initial } from '@/components/initial';
 import { defaultOrderName } from '@/components/order-select';
 import { btnCls, btnGhostCls, inputCls } from '@/components/ui';
-import { MAX_IN_CART, cartKey, cartLines, cartPieces, cartStorageKey, leftToFind, parseCart, setInCart, type Cart } from '@/lib/cart';
+import { MAX_IN_CART, cartKey, cartLines, cartPieces, cartStorageKey, leftToFind, mergeCarts, parseCart, setInCart, type Cart } from '@/lib/cart';
 import Link from 'next/link';
 import { closetPieces, markCartBought, receiveCart, type ClosetPiece } from '@/app/(app)/shopping/actions';
 
@@ -16,6 +17,8 @@ export interface NeedsListRow {
   categoryId: string; sizeId: string; sizeOrder: number; sizeLabel: string; months?: string; goal: number; owned: number; incoming: number; need: number;
   /** Goals mode: false for an item type with no goal in this size (shown with Show all item types). */
   tracked?: boolean;
+  /** Shop, with several children in this size: what each still needs, by initial. */
+  split?: { initial: string; name: string; n: number; tone: number }[];
 }
 export interface CellInfo { goal: number; owned: number; incoming: number }
 export interface TypeInfo { name: string; icon: string; group: string }
@@ -27,8 +30,11 @@ const GROUP_KEY = 'bw-needs-group';
  * how many are in the cart. A bar at the bottom shows the cart; Check out opens it, where everything can be marked bought
  * and received, or ordered. The cart is kept on this device only, one per child.
  */
-export function NeedsCart({ childId, list, types, sizeLabels, allSizes, currentSize, mode = 'shop', initialChip = '' }: {
+export function NeedsCart({ childId, legacyIds = [], list, types, sizeLabels, allSizes, currentSize, mode = 'shop', initialChip = '' }: {
+  /** Whose cart: the household's (the account id). */
   childId: string;
+  /** Older per-child carts on this device, merged into this one the first time. */
+  legacyIds?: string[];
   /** Shop: −/+ fills the cart. Goals: the same list, every goal in it, and −/+ changes the goal. */
   mode?: 'shop' | 'goals';
   /** A size order to start on (grouped by size), such as from Home's progress by size. */
@@ -88,12 +94,15 @@ export function NeedsCart({ childId, list, types, sizeLabels, allSizes, currentS
   // Read the stored cart after the first render (the server cannot see it), and keep it saved on every change.
   useEffect(() => {
     try {
-      setCart(parseCart(window.localStorage.getItem(cartStorageKey(childId))));
+      const own = parseCart(window.localStorage.getItem(cartStorageKey(childId)));
+      const old = legacyIds.map((id) => parseCart(window.localStorage.getItem(cartStorageKey(id))));
+      setCart(mergeCarts(own, ...old));
+      for (const id of legacyIds) window.localStorage.removeItem(cartStorageKey(id));
     } catch {
       // Storage can be unavailable (private mode); the cart then lasts as long as the page.
     }
     setLoaded(true);
-  }, [childId]);
+  }, [childId]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!loaded) return;
     try {
@@ -229,7 +238,14 @@ export function NeedsCart({ childId, list, types, sizeLabels, allSizes, currentS
                           {g.tracked !== false && g.goal > 0 && (g.need > 0 ? <> · <b className="text-warn">need {g.need}</b></> : <> · <span className="text-good">covered</span></>)}
                         </span>
                       ) : (
-                        <span className="text-xs text-muted">{g.owned} of {g.goal}{g.incoming ? ` · ${g.incoming} coming` : ''} · {rest === 0 ? <span className="text-good">covered</span> : `need ${rest}`}</span>
+                        <span className="text-xs text-muted">
+                          {g.owned} of {g.goal}{g.incoming ? ` · ${g.incoming} coming` : ''} · {rest === 0 ? <span className="text-good">covered</span> : `need ${rest}`}
+                          {g.split && g.split.length > 1 && g.split.map((x) => (
+                            <span key={x.initial + x.name} title={`${x.name} needs ${x.n}`} className="ml-1.5 inline-flex items-center gap-0.5">
+                              <Initial letter={x.initial} name={x.name} tone={x.tone} />{x.n}
+                            </span>
+                          ))}
+                        </span>
                       )}
                     </span>
                   </button>

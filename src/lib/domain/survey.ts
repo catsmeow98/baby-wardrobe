@@ -235,7 +235,7 @@ export const seasonOfMonth = (monthIndex: number): Season =>
   monthIndex === 11 || monthIndex < 2 ? 'winter' : monthIndex < 5 ? 'spring' : monthIndex < 8 ? 'summer' : 'fall';
 
 /** Age in months at which a typical baby starts each size. A rough guide, used only to pick a season. */
-const START_AGE = [0, 1, 3, 6, 9, 12, 18, 24, 30, 36];
+const START_AGE = [0, 1, 3, 6, 9, 12, 18, 24, 30, 36, 48];
 
 /** The season baby is likely to wear a size, from the birth or due month. Assumes a month into the size. */
 export const seasonForSize = (birthMonth: number, size: number): Season =>

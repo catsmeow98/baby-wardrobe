@@ -14,6 +14,8 @@ export interface InventoryItem {
   fitFrom: number | null;
   fitTo: number | null;
   fitOverride?: Exclude<FitState, 'unknown'> | null;
+  /** boy, girl or neutral; none means anyone can wear it. */
+  gender?: string | null;
 }
 
 export interface Goal {

@@ -50,4 +50,12 @@ export function parseCart(raw: string | null): Cart {
   }
 }
 
-export const cartStorageKey = (childId: string) => `bw-cart:${childId}`;
+/** One cart for the household (keyed by the account); older carts were one per child (keyed by the child). */
+export const cartStorageKey = (id: string) => `bw-cart:${id}`;
+
+/** Adds carts together, as when per-child carts become one household cart. */
+export function mergeCarts(...carts: Cart[]): Cart {
+  let out: Cart = {};
+  for (const c of carts) for (const [k, n] of Object.entries(c)) out = setInCart(out, k, (out[k] ?? 0) + n);
+  return out;
+}

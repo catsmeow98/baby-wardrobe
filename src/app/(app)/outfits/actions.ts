@@ -29,7 +29,7 @@ export async function saveOutfit(formData: FormData) {
     childId = existing.child_id as string;
   }
   if (!childId) return fail('Add a child first.');
-  const { data: owned } = await ctx.supabase.from('inventory_items').select('id').eq('child_id', childId).in('id', v.items);
+  const { data: owned } = await ctx.supabase.from('inventory_items').select('id').in('child_id', ctx.children.map((c) => c.id)).in('id', v.items);
   if ((owned ?? []).length !== v.items.length) return fail('Some of those items could not be found.');
 
   let outfitId = id.success ? id.data : '';

@@ -14,7 +14,9 @@ import { matchesCategory } from '@/lib/categories';
 import { signedUrls } from '@/lib/photos';
 import { FilterSheet, SelectToggle, SortSelect } from '@/components/closet-filters';
 import { currentUrl } from '@/lib/back';
-import { cardTitle, filterItems, fitStateFor, parseTagRange, type FitState } from '@/lib/domain';
+import { canWear, cardTitle, filterItems, fitStateFor, parseTagRange, whoCanWear, type FitState } from '@/lib/domain';
+import { Initial } from '@/components/initial';
+import { initialOf } from '@/lib/household-data';
 import { tagFitText } from '@/lib/fit-text';
 import { ClosetGrid } from '@/components/closet-grid';
 
@@ -22,7 +24,7 @@ export const metadata: Metadata = { title: 'Closet' };
 
 // Filters can repeat (?cat=a&cat=b). f=1 marks a submitted filter form, so ticking no status means any status, not the default.
 type Many = string | string[];
-type SP = { q?: string; fit?: Many; cat?: Many; group?: Many; gender?: Many; color?: Many; sort?: string; size?: Many; status?: Many; tag?: Many; pic?: Many; f?: string; added?: string; photos?: string; tags?: string; updated?: string; deleted?: string; error?: string };
+type SP = { who?: string; q?: string; fit?: Many; cat?: Many; group?: Many; gender?: Many; color?: Many; sort?: string; size?: Many; status?: Many; tag?: Many; pic?: Many; f?: string; added?: string; photos?: string; tags?: string; updated?: string; deleted?: string; error?: string };
 
 export default async function ClosetPage({ searchParams }: { searchParams: Promise<SP> }) {
   const sp = await searchParams;
@@ -33,7 +35,7 @@ export default async function ClosetPage({ searchParams }: { searchParams: Promi
   const bk = encodeURIComponent(here);
 
   const [{ data: itemRows }, { data: labelData }, { data: brandData }, tagInfo] = await Promise.all([
-    ctx.supabase.from('inventory_items').select('*').eq('child_id', ctx.active.id).order('created_at', { ascending: false }),
+    ctx.supabase.from('inventory_items').select('*').in('child_id', ctx.children.map((c) => c.id)).order('created_at', { ascending: false }),
     ctx.supabase.from('size_labels').select('id, size_id, label, sort_order'),
     ctx.supabase.from('brands').select('id, name'),
     loadTags(ctx),
@@ -54,6 +56,13 @@ export default async function ClosetPage({ searchParams }: { searchParams: Promi
   const feedbackById = new Map(rows.map((r) => [r.id, r.fit_feedback]));
   const items = toInventory(rows, ctx, tagGroupOf).map((i, n) => ({ ...i, brand: brandById.get(rows[n].brand_id ?? '') ?? null }));
 
+  // The closet is shared. Everyone (several children), or one child: what they can wear, with fit measured against them.
+  const many = ctx.children.length > 1;
+  const whoKid = many && sp.who ? ctx.kids.find((k) => k.id === sp.who) : undefined;
+  const fitKid = whoKid ?? ctx.kids.find((k) => k.id === ctx.active!.id);
+  const fitFrom = fitKid?.from ?? null;
+  const fitTo = fitKid?.to ?? null;
+  const kidTone = new Map(ctx.children.map((c, n) => [c.id, n]));
   const genderOf = new Map(rows.map((r) => [r.id, r.gender]));
   const colorOf = new Map(rows.map((r) => [r.id, r.color]));
   const fits = listOf(sp.fit).filter((v): v is FitState => v in FIT_LABELS);
@@ -79,15 +88,17 @@ export default async function ClosetPage({ searchParams }: { searchParams: Promi
       tagGroups: tagSizes.map(Number).filter(Number.isFinite),
       statuses,
     },
-    ctx.currentSize,
-    ctx.currentSizeTo,
+    fitFrom,
+    fitTo,
   );
   const filtered = shown
     .filter((i) => matchesCategory(ctx.catById.get(i.categoryId), { group: groupIds }))
     .filter((i) => !colors.length || colors.includes(colorOf.get(i.id) ?? 'none'))
     .filter((i) => !genders.length || genders.includes(genderOf.get(i.id) ?? 'none'))
     .filter((i) => !tagPicks.length || (tagInfo.idsByItem.get(i.id) ?? []).some((t) => tagPicks.includes(t)))
-    .filter((i) => !pics.length || pics.includes(coverPath.has(i.id) ? 'yes' : 'no'));
+    .filter((i) => !pics.length || pics.includes(coverPath.has(i.id) ? 'yes' : 'no'))
+    // One child: pieces they can wear (by gender) that they have not outgrown.
+    .filter((i) => !whoKid || (canWear(whoKid.wears, i.gender) && (whoKid.from === null || i.fitTo === null || i.fitTo >= whoKid.from)));
   const sort = sp.sort ?? 'new';
   const typeName = (id: string) => ctx.catById.get(id)?.name ?? '';
   const ordered = sort === 'new' ? filtered : [...filtered].sort((a, b) =>
@@ -114,6 +125,7 @@ export default async function ClosetPage({ searchParams }: { searchParams: Promi
 
   // Links that change one filter and keep the rest: the quick chips and the × on each filter that is on.
   const base: Record<string, string[]> = {
+    who: whoKid ? [whoKid.id] : [],
     q: sp.q ? [sp.q] : [], fit: fits, cat: cats, group: groupIds, size: tagSizes, gender: genders, color: colors, tag: tagPicks, pic: pics,
     status: isDefaultStatus ? [] : statuses.length ? statuses : ['all'], sort: sort !== 'new' ? [sort] : [],
   };
@@ -162,7 +174,7 @@ export default async function ClosetPage({ searchParams }: { searchParams: Promi
     <>
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="font-display text-2xl font-bold">{ctx.active.name}&apos;s closet</h1>
+          <h1 className="font-display text-2xl font-bold">{many ? 'Closet' : `${ctx.active.name}’s closet`}</h1>
           <p className="text-sm text-muted">
             {pieces} piece{pieces === 1 ? '' : 's'}
             {sp.added ? ` · ${sp.added} added` : ''}
@@ -179,8 +191,19 @@ export default async function ClosetPage({ searchParams }: { searchParams: Promi
       {sp.tags === 'partial' && <p role="status" className="text-sm text-warn">Items were added, but their tags could not be saved. Add them on each item.</p>}
       {sp.photos === 'partial' && <p role="status" className="text-sm text-warn">Items were added, but some photos could not be attached. Open an item to add them again.</p>}
 
+      {many && (
+        <nav aria-label="Whose clothes" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
+          <Link href={link({ who: [] })} aria-current={!whoKid ? 'true' : undefined} className={chipCls(!whoKid)}>Everyone</Link>
+          {ctx.kids.map((k) => (
+            <Link key={k.id} href={link({ who: [k.id] })} aria-current={whoKid?.id === k.id ? 'true' : undefined} className={chipCls(whoKid?.id === k.id)}>
+              <Initial letter={initialOf(k.name)} name={k.name} tone={kidTone.get(k.id) ?? 0} size="md" />{k.name}
+            </Link>
+          ))}
+        </nav>
+      )}
       <form id="closet-filters" className="flex flex-col gap-3" method="get" role="search">
         <input type="hidden" name="f" value="1" />
+        {whoKid && <input type="hidden" name="who" value={whoKid.id} />}
         <div className="flex gap-2">
           <input className={`${inputCls} h-11 min-w-0 flex-1 !rounded-full px-4`} type="search" name="q" defaultValue={sp.q ?? ''} placeholder="Search name, brand, notes" aria-label="Search" />
           <FilterSheet count={activeFilters - (sort !== 'new' ? 1 : 0)} clearHref={sp.q ? `/closet?q=${encodeURIComponent(sp.q)}` : '/closet'}>
@@ -216,9 +239,9 @@ export default async function ClosetPage({ searchParams }: { searchParams: Promi
         </div>
       </form>
 
-      {ctx.currentSize === null && (
+      {fitFrom === null && (
         <p className="rounded-lg bg-warn-soft p-3 text-sm text-warn">
-          {ctx.active.name} has no current size, so fit shows as unknown. <Link className="underline" href="/settings?s=children">Set a size</Link>.
+          {fitKid?.name ?? ctx.active.name} has no current size, so fit shows as unknown. <Link className="underline" href="/settings?s=children">Set a size</Link>.
         </p>
       )}
 
@@ -232,7 +255,9 @@ export default async function ClosetPage({ searchParams }: { searchParams: Promi
           tagNames={tagInfo.tags.map((t) => t.name)}
           tagsByItem={Object.fromEntries(ordered.map((i) => [i.id, tagInfo.byItem.get(i.id) ?? []]))}
           cards={ordered.map((i) => {
-            const state = fitStateFor(i, ctx.currentSize, ctx.currentSizeTo);
+            const state = fitStateFor(i, fitFrom, fitTo);
+            // Whose it is now: the children it fits today (shown when there is more than one child).
+            const wearersNow = many ? whoCanWear(i, ctx.kids).now : [];
             const raw = rowOf.get(i.id)!;
             const tag = raw.label_id ? labelById.get(raw.label_id)?.label : (raw.custom_tag ?? undefined);
             const fb = fbLabel(feedbackById.get(i.id));
@@ -253,7 +278,14 @@ export default async function ClosetPage({ searchParams }: { searchParams: Promi
                     {i.quantity > 1 && <span className="absolute right-1.5 top-1.5 rounded-full bg-surface px-2 py-0.5 text-xs font-extrabold">×{i.quantity}</span>}
                     {!coverPath.has(i.id) && <span className="absolute bottom-1.5 left-1.5 rounded-full bg-surface px-2 py-0.5 text-[11px] font-bold text-warn">{raw.needs_details ? 'Needs photos' : 'No photo'}</span>}
                   </span>
-                  <span className="font-bold leading-tight [overflow-wrap:anywhere]">{cardTitle(i.name, i.brand, ctx.catById.get(i.categoryId)?.name ?? 'Item')}</span>
+                  <span className="flex items-start justify-between gap-1.5">
+                    <span className="font-bold leading-tight [overflow-wrap:anywhere]">{cardTitle(i.name, i.brand, ctx.catById.get(i.categoryId)?.name ?? 'Item')}</span>
+                    {wearersNow.length > 0 && (
+                      <span className="flex shrink-0 gap-0.5 pt-0.5" aria-label={`Fits ${wearersNow.map((k) => k.name).join(' and ')} now`}>
+                        {wearersNow.map((k) => <Initial key={k.id} letter={initialOf(k.name)} name={k.name} tone={kidTone.get(k.id) ?? 0} size="md" />)}
+                      </span>
+                    )}
+                  </span>
                   <span className="text-xs text-muted">{tagFitText(tag, tagRangeOf(raw), { from: i.fitFrom, to: i.fitTo }, (o) => ctx.sizeByOrder.get(o)?.label)}</span>
                   <span className="mt-auto flex flex-wrap gap-1 pt-1">
                     <Pill tone={state}>{FIT_LABELS[state]}</Pill>

@@ -4,11 +4,11 @@ export interface OrderLine { item: string; categoryId: string; sizeId: string; o
 export interface OrderView { id: string; name: string; orderedAt: string; lines: OrderLine[]; outstanding: number }
 
 /** A child's orders with something still to arrive, oldest first. */
-export async function loadOpenOrders(ctx: Ctx, childId: string): Promise<OrderView[]> {
+export async function loadOpenOrders(ctx: Ctx, childIds: string[]): Promise<OrderView[]> {
   const { data, error } = await ctx.supabase
     .from('shopping_orders')
     .select('id, name, ordered_at, items:shopping_items(id, category_id, size_id, quantity_ordered, quantity_received, status)')
-    .eq('child_id', childId)
+    .in('child_id', childIds)
     .order('ordered_at');
   if (error) {
     console.error('Could not load orders', error);

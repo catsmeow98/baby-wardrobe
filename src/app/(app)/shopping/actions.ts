@@ -200,7 +200,7 @@ export async function closetPieces(categoryId: unknown, sizeId: unknown): Promis
   if (!ctx.active) return { pieces: [], error: 'Add a child first.' };
   const order = ctx.orderOf.get(size.data);
   if (order === undefined) return { pieces: [], error: 'That size could not be found.' };
-  const { data, error } = await ctx.supabase.from('inventory_items').select('*').eq('child_id', ctx.active.id).eq('category_id', cat.data);
+  const { data, error } = await ctx.supabase.from('inventory_items').select('*').in('child_id', ctx.children.map((c) => c.id)).eq('category_id', cat.data);
   if (error) return { pieces: [], error: 'Your closet could not be loaded. Try again.' };
   const rows = (data ?? []) as ItemRow[];
   const items = toInventory(rows, ctx);

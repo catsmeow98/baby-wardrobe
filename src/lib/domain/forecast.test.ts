@@ -18,7 +18,8 @@ test('sizeFor follows the chart and offsets shift it', () => {
   assert.equal(sizeFor(27.5), 3);
   assert.equal(sizeFor(27.5, 1), 2); // a brand that runs large keeps a taller child in a smaller size
   assert.equal(sizeFor(41), 9);
-  assert.equal(sizeFor(99), 9);
+  assert.equal(sizeFor(43), 10); // 5T, 41.5-44 in
+  assert.equal(sizeFor(99), 10);
 });
 
 test('percentile at the median is 50', () => {
@@ -28,18 +29,22 @@ test('percentile at the median is 50', () => {
 
 const M = [{ date: '2026-07-01', lengthIn: 26.5 }];
 
-test('forecast needs a measurement and stops at 36 months', () => {
+test('forecast needs a measurement and stops at 60 months', () => {
   assert.equal(forecast('girls', '2026-01-01', [], '2026-08-01', 12), null);
   const f = forecast('girls', '2026-01-01', M, '2026-08-01', 12)!;
   assert.equal(f.rows.length, 13);
   assert.equal(f.rows[0].date, '2026-08-01');
   assert.ok(f.rows.every((r) => r.low < r.mid && r.mid < r.high));
-  const late = forecast('boys', '2024-01-01', [{ date: '2026-06-01', lengthIn: 35 }], '2026-08-01', 24)!;
-  assert.ok(late.rows[late.rows.length - 1].age <= 36);
+  const late = forecast('boys', '2022-01-01', [{ date: '2026-06-01', lengthIn: 42.5 }], '2026-08-01', 24)!;
+  assert.ok(late.rows[late.rows.length - 1].age <= 60);
   assert.ok(late.rows.length < 25);
+  // A 3-year-old is now forecast too (the 2-5 year tables).
+  const three = forecast('girls', '2023-06-01', [{ date: '2026-07-01', lengthIn: 38 }], '2026-08-01', 12)!;
+  assert.equal(three.rows.length, 13);
+  assert.ok(three.percentile > 20 && three.percentile < 80, `38 in at 37 months is near the middle (${three.percentile})`);
 });
 
-test('measurements outside birth to 36 months are ignored', () => {
+test('measurements outside birth to 60 months are ignored', () => {
   assert.equal(forecast('girls', '2026-01-01', [{ date: '2025-12-01', lengthIn: 20 }], '2026-02-01', 6), null);
   assert.equal(forecast('girls', '2020-01-01', [{ date: '2026-01-01', lengthIn: 40 }], '2026-02-01', 6), null);
 });

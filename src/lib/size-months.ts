@@ -10,10 +10,12 @@ import { forecastFor, loadMeasurements, todayIso } from '@/lib/forecast-data';
 export async function loadSizeMonths(ctx: Ctx): Promise<Record<number, string>> {
   const child = ctx.active;
   if (!child) return {};
-  const f = forecastFor(ctx, await loadMeasurements(ctx, child.id), 36);
+  const f = forecastFor(ctx, await loadMeasurements(ctx, child.id), 60);
   const orders = ctx.sizes.map((s) => s.sort_order);
   const windows = forecastWindows(f, todayIso(), ctx.currentSize, orders);
-  const birthMonth = child.birth_date ? Number(child.birth_date.slice(5, 7)) - 1 : null;
+  // From the birth month, or for a baby on the way, the due month.
+  const born = child.birth_date ?? child.due_date ?? null;
+  const birthMonth = born ? Number(born.slice(5, 7)) - 1 : null;
   const out: Record<number, string> = {};
   for (const o of orders) {
     if (ctx.currentSize !== null && o < ctx.currentSize) continue;
