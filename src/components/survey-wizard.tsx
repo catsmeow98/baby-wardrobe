@@ -110,7 +110,6 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
   const next = () => (last ? finish() : go(steps[idx + 1].id));
   const prev = () => window.history.back();
   // Leaving before the results page saves nothing: say so first.
-  const router = useRouter();
   const leave = () => {
     if (window.confirm('Leave the survey? Your answers won’t be saved. Goals are only saved from the results page at the end.')) router.push(back);
   };
