@@ -9,7 +9,7 @@ import { answersToParams, parseAnswers, seasonForSize, suggestAll } from '@/lib/
 export const metadata: Metadata = {
   title: 'How many baby clothes do you need?',
   description:
-    'A free calculator that suggests how many bodysuits, sleepers, pants and more to have in every baby size from newborn to 2T, based on laundry, climate and what your baby wears.',
+    'A free calculator that suggests how many bodysuits, sleepers, pants and more to have in every baby size from newborn to 5T, based on laundry, climate and what your baby wears.',
 };
 
 type SP = Record<string, string | string[] | undefined>;
@@ -31,7 +31,7 @@ export default async function CalculatorPage({ searchParams }: { searchParams: P
       <div>
         <h1 className="font-display text-3xl font-bold">How many baby clothes do you need?</h1>
         <p className="mt-1 text-muted">
-          Answer a few questions about laundry, weather and what your baby wears, and get a suggested count for each type of clothing in every size from newborn to 2T. No account needed.
+          Answer a few questions about laundry, weather and what your baby wears, and get a suggested count for each type of clothing in every size from newborn to 5T. No account needed.
         </p>
       </div>
 

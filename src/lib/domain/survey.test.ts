@@ -15,16 +15,17 @@ const only = (a: Answers, size: number, occ: 'sleep' | 'day' | 'dressy', combos:
 };
 const CUSTOM = '123e4567-e89b-42d3-a456-426614174000';
 
-test('the survey covers newborn to 2T, and every size has its own answers', () => {
-  assert.deepEqual([...SURVEY_SIZES], [0, 1, 2, 3, 4, 5, 6, 7]);
-  assert.deepEqual(Object.keys(defaultStages()).map(Number), [0, 1, 2, 3, 4, 5, 6, 7]);
+test('the survey covers newborn to 5T, and every size has its own answers', () => {
+  assert.deepEqual([...SURVEY_SIZES], [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+  assert.deepEqual(Object.keys(defaultStages()).map(Number), [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
 });
 
 test('default sizes start at the current size', () => {
   assert.deepEqual(defaultSizes(null), [0, 1]);
   assert.deepEqual(defaultSizes(3), [3, 4]);
-  assert.deepEqual(defaultSizes(9), [7]);
-  assert.deepEqual(laterSizes(3), [3, 4, 5, 6, 7]);
+  assert.deepEqual(defaultSizes(9), [9, 10]);
+  assert.deepEqual(defaultSizes(11), [10]);
+  assert.deepEqual(laterSizes(3), [3, 4, 5, 6, 7, 8, 9, 10]);
 });
 
 test('size windows turn ages into calendar months from the birth month', () => {
@@ -406,4 +407,10 @@ test('rounds are tidied against the sizes planned', () => {
   assert.deepEqual(normalizeGroups([[4, 2], [6]], [2, 3, 4]), [[2, 3, 4]]);
   assert.deepEqual(normalizeGroups([[3], [2]], [2, 3]), [[2], [3]]);
   assert.deepEqual(normalizeGroups([], [5, 1]), [[1, 5]]);
+});
+
+test('toddler sizes have windows in years, up to 5T', () => {
+  assert.equal(sizeWindow(0, 8).age, 'Age 2½ to 3 years');
+  assert.equal(sizeWindow(0, 10).age, 'Age 4 to 5 years');
+  assert.equal(sizeWindow(0, 10).months, 'All year');
 });

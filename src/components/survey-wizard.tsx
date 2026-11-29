@@ -154,7 +154,7 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
   /** The bold line on an outfit screen: one size with its ages and months, or the round's sizes. */
   const sizeLine = (lead: number, occ: Occasion) => {
     const g = roundOf(lead, occ);
-    if (g && g.length > 1) return `${g.length === a.sizes.length ? 'All sizes' : 'These sizes'}: ${g.map(displaySize).join(', ')}`;
+    if (g && g.length > 1) return `${g.length === a.sizes.length ? 'All sizes' : 'These sizes'}: ${g.map((x) => `${displaySize(x)} (${winOf(x).short})`).join(', ')}`;
     const w = winOf(lead);
     return `${displaySize(lead)} · ${w.age} · ${w.months}`;
   };
@@ -364,7 +364,7 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
                   return (
                     <button key={x} type="button" aria-pressed={on} disabled={on && round.length === 1} onClick={() => moveSize(x, occ)}
                       className={`rounded-full border px-2.5 py-0.5 text-xs font-semibold disabled:opacity-60 ${on ? 'border-accent bg-accent text-accent-ink' : 'border-accent text-accent'}`}>
-                      {on ? '✓ ' : ''}{displaySize(x)}
+                      {on ? '✓ ' : ''}{displaySize(x)} <span className="font-normal opacity-80">· {winOf(x).short}</span>
                     </button>
                   );
                 })}

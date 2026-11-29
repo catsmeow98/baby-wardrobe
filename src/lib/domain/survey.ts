@@ -1,6 +1,6 @@
 /**
  * Goal survey. Turns answers about laundry, weather and daily routine into suggested goal quantities for every size
- * from newborn to 2T.
+ * from newborn to 5T.
  *
  * Lifestyle answers (laundry, outfit changes, spare outfits, climate) apply to every size. What baby wears is answered
  * per size, because routines change as baby grows: swaddles give way to sleep sacks, shoes start once walking begins.
@@ -119,8 +119,8 @@ export const OCCASIONS: readonly (readonly [Occasion, string])[] = [
 ];
 
 /* ---- sizes ---- */
-/** Size group orders covered by the survey: Newborn to 2T. */
-export const SURVEY_SIZES: readonly number[] = [0, 1, 2, 3, 4, 5, 6, 7];
+/** Size group orders covered by the survey: Newborn to 5T. */
+export const SURVEY_SIZES: readonly number[] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 
 /** The sizes worth planning for: the current size and up, or all of them when there is no current size. */
 /** The sizes to plan for to start with: the current size and the next one. */
@@ -188,7 +188,7 @@ export interface Answers {
   groups?: Record<Occasion, number[][]>;
   /** How each calendar month feels at the person's location, January first. Set by the server from their settings, never from the link. */
   months?: readonly MonthClass[] | null;
-  stages: Record<number, StageAnswers>; // answers for every size order, 0 to 7
+  stages: Record<number, StageAnswers>; // answers for every size order, 0 to 10
 }
 
 const c = (freq: Freq, ...cats: CatKey[]): Combo => ({ cats, freq });
@@ -221,7 +221,7 @@ const TYPICAL: readonly StageAnswers[] = [
     dressy: [c('1-2', 'romper')],
     pj: 'daily', gear: [],
   },
-  { // 18M-2T
+  { // 18M and up: toddlers
     sleep: [c('7', 'pjs')],
     day: [c('7', 'top', 'pants', 'socks')],
     dressy: [c('1-2', 'dress')],
@@ -298,7 +298,7 @@ export const seasonOfMonth = (monthIndex: number): Season =>
   monthIndex === 11 || monthIndex < 2 ? 'winter' : monthIndex < 5 ? 'spring' : monthIndex < 8 ? 'summer' : 'fall';
 
 /** Age in months at which a typical baby starts each size. A rough guide, used only to pick a season. */
-const START_AGE = [0, 1, 3, 6, 9, 12, 18, 24, 30, 36, 48];
+const START_AGE = [0, 1, 3, 6, 9, 12, 18, 24, 30, 36, 48, 60];
 
 /** The season baby is likely to wear a size, from the birth or due month. Assumes a month into the size. */
 export const seasonForSize = (birthMonth: number, size: number): Season =>
@@ -332,7 +332,11 @@ export function sizeWindow(birthMonth: number, size: number): SizeWindow {
   const month = (n: number) => (((birthMonth + n) % 12) + 12) % 12;
   const first = month(startAge);
   const last = month(endAge - 1);
-  const age = startAge === 0 ? `Birth to ${endAge} month${endAge === 1 ? '' : 's'}` : `Age ${startAge} to ${endAge} months`;
+  // Toddler sizes read better in years: "Age 2½ to 3 years".
+  const yrs = (m: number) => `${Math.floor(m / 12)}${m % 12 === 6 ? '½' : ''}`;
+  const age = startAge === 0
+    ? `Birth to ${endAge} month${endAge === 1 ? '' : 's'}`
+    : startAge >= 24 && startAge % 6 === 0 && endAge % 6 === 0 ? `Age ${yrs(startAge)} to ${yrs(endAge)} years` : `Age ${startAge} to ${endAge} months`;
   const monthIdx = Array.from({ length: Math.min(span, 12) }, (_, i) => month(startAge + i));
   if (span >= 12) return { startAge, endAge, age, months: 'All year', short: 'All year', monthIdx: Array.from({ length: 12 }, (_, i) => month(startAge + i)) };
   if (span === 1) return { startAge, endAge, age, months: MONTH_NAMES[first], short: MONTH_SHORT[first], monthIdx };
@@ -413,7 +417,7 @@ export const comboText = (combo: Combo, labels: Record<string, string> = {}): st
   combo.cats.map((k) => labels[k] ?? (k in CATEGORY_NAMES ? CATEGORY_NAMES[k as CatKey] : 'Item')).join(' + ');
 
 /**
- * size is a size group order (0 to 7). season is the season in which baby is expected to wear that size. window says which
+ * size is a size group order (0 to 10). season is the season in which baby is expected to wear that size. window says which
  * months that is (the age-based guide when omitted). labels names the person's own item types by key.
  */
 export function suggest(a: Answers, size: number, season: Season, window?: SizeWindow, labels: Record<string, string> = {}): SizeSuggestion {
