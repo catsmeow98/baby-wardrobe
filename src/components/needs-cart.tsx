@@ -74,13 +74,14 @@ export function NeedsCart({ childId, legacyIds = [], kids = [], forDefault = {},
       // Not remembered, which is fine.
     }
   };
-  const [adding, setAdding] = useState(false);
+  // Adding something not on the list, from a section: that section's size (by size) or item type (by item) filled in.
+  const [adding, setAdding] = useState<{ categoryId?: string; sizeId?: string } | null>(null);
   const router = useRouter();
   const [cart, setCart] = useState<Cart>({});
   const [loaded, setLoaded] = useState(false);
   // Who each cart line is for, when changed from the default (kept on this device with the cart).
   const [forMap, setForMap] = useState<Record<string, string[]>>({});
-  const [open, setOpen] = useState<{ categoryId: string; sizeId: string; need: number; info?: CellInfo } | null>(null);
+  const [open, setOpen] = useState<{ categoryId: string; sizeId: string; need: number; info?: CellInfo; goalRow?: NeedsListRow } | null>(null);
   const [showCart, setShowCart] = useState(false);
   // Counts for a panel opened without them (an extra with no goal): looked up when it opens.
   const [looked, setLooked] = useState<{ key: string; info: CellInfo } | null>(null);
@@ -258,8 +259,8 @@ export function NeedsCart({ childId, legacyIds = [], kids = [], forDefault = {},
               const rest = leftToFind(g.need, got);
               return (
                 <li key={cartKey(g.categoryId, g.sizeId) + (g.who?.id ?? '') + (g.twins?.map((t) => t.id).join() ?? '')} className={`flex min-h-16 items-center gap-3 border-t border-line py-2 first:border-t-0 ${goals && (g.tracked === false || g.goal === 0) ? 'opacity-70 focus-within:opacity-100' : ''}`}>
-                  <button type="button" disabled={goals} className="flex min-w-0 flex-1 items-center gap-3 text-left disabled:cursor-default"
-                    onClick={() => setOpen({ categoryId: g.categoryId, sizeId: g.sizeId, need: g.need, info: { goal: g.goal, owned: g.owned, incoming: g.incoming } })}>
+                  <button type="button" className="flex min-w-0 flex-1 items-center gap-3 text-left"
+                    onClick={() => setOpen({ categoryId: g.categoryId, sizeId: g.sizeId, need: g.need, info: { goal: g.goal, owned: g.owned, incoming: g.incoming }, goalRow: goals ? g : undefined })}>
                     {group === 'size' && <ItemIcon itemKey={icon(g.categoryId)} size={26} className="shrink-0 text-accent" />}
                     {g.twins ? (
                       <span className="flex shrink-0 -space-x-1">{g.twins.map((t) => <Initial key={t.id} letter={t.initial} name={t.name} tone={t.tone} size="md" />)}</span>
@@ -289,14 +290,23 @@ export function NeedsCart({ childId, legacyIds = [], kids = [], forDefault = {},
                 </li>
               );
             })}
+            {!goals && (
+              <li className="border-t border-line py-2.5">
+                <button type="button" className="text-sm text-accent underline"
+                  onClick={() => setAdding(group === 'size' ? { sizeId: sec.rows[0]?.sizeId } : { categoryId: sec.key })}>
+                  + Add something else {group === 'size' ? `in ${sec.rows[0]?.sizeLabel ?? 'this size'}` : `(${name(sec.key)})`}
+                </button>
+              </li>
+            )}
           </ul>
         </section>
       ))}
-      {!goals && <button type="button" className="self-center text-sm text-accent underline" onClick={() => setAdding(true)}>+ Add something not on the list</button>}
+      {!goals && sections.length === 0 && <button type="button" className="self-center text-sm text-accent underline" onClick={() => setAdding({})}>+ Add something not on the list</button>}
       {adding && (
-        <Sheet onClose={() => setAdding(false)} label="Add something not on the list">
+        <Sheet onClose={() => setAdding(null)} label="Add something not on the list">
           <h2 className="font-display text-lg font-bold">Add something not on the list</h2>
-          <AddOther types={types} sizes={allSizes} onPick={(categoryId, sizeId) => { setAdding(false); setOpen({ categoryId, sizeId, need: needOf(categoryId, sizeId) }); }} />
+          <AddOther types={types} sizes={allSizes} initialCat={adding.categoryId} initialSize={adding.sizeId}
+            onPick={(categoryId, sizeId) => { setAdding(null); setOpen({ categoryId, sizeId, need: needOf(categoryId, sizeId) }); }} />
         </Sheet>
       )}
 
@@ -316,12 +326,12 @@ export function NeedsCart({ childId, legacyIds = [], kids = [], forDefault = {},
 
       {/* One item and size: how many are in the cart. */}
       {open && (
-        <Sheet onClose={() => setOpen(null)} label={`${name(open.categoryId)} in the cart`}>
+        <Sheet onClose={() => setOpen(null)} label={open.goalRow ? `${name(open.categoryId)} goal` : `${name(open.categoryId)} in the cart`}>
           <div className="flex items-center gap-3">
             <span className="text-accent"><ItemIcon itemKey={icon(open.categoryId)} size={40} /></span>
             <div>
               <p className="font-display text-lg font-bold">{name(open.categoryId)}</p>
-              <p className="text-sm text-muted">{sizeLabels[open.sizeId] ?? ''} · {open.need ? `Need ${open.need}` : 'Not needed for your goals'}</p>
+              <p className="text-sm text-muted">{sizeLabels[open.sizeId] ?? ''} · {open.need ? `Need ${open.need}` : open.goalRow ? 'Covered' : 'Not needed for your goals'}</p>
               {openInfo ? (
                 <p className="text-xs text-muted">
                   Goal {openInfo.goal} ·{' '}
@@ -333,6 +343,20 @@ export function NeedsCart({ childId, legacyIds = [], kids = [], forDefault = {},
               ) : <p className="text-xs text-muted">Checking the closet…</p>}
             </div>
           </div>
+          {open.goalRow ? (
+            <>
+              <div className="flex flex-wrap items-center justify-center gap-2 py-2 text-sm text-muted">
+                {open.goalRow.twins
+                  ? <span className="flex items-center gap-1">{open.goalRow.twins.map((t) => <Initial key={t.id} letter={t.initial} name={t.name} tone={t.tone} size="md" />)} goal each</span>
+                  : open.goalRow.who && <span className="flex items-center gap-1"><Initial letter={open.goalRow.who.initial} name={open.goalRow.who.name} tone={open.goalRow.who.tone} size="md" />{open.goalRow.who.name}&apos;s goal</span>}
+              </div>
+              <div className="flex justify-center">
+                <GoalStepper key={`sheet:${open.categoryId}:${open.sizeId}:${open.goalRow.who?.id ?? ''}`} childId={open.goalRow.who?.id} childIds={open.goalRow.twins?.map((t) => t.id)}
+                  categoryId={open.categoryId} sizeId={open.sizeId} target={open.goalRow.tracked === false ? null : open.goalRow.goal} label={`${name(open.categoryId)} ${open.goalRow.sizeLabel}`} />
+              </div>
+              <div className="flex justify-end pt-1"><button type="button" className={btnCls} onClick={() => setOpen(null)}>Done</button></div>
+            </>
+          ) : (<>
           <div className="flex items-center justify-center gap-5 py-2">
             <button type="button" className={stepBtn} aria-label="One fewer" disabled={inCart(open.categoryId, open.sizeId) === 0}
               onClick={() => set(open.categoryId, open.sizeId, inCart(open.categoryId, open.sizeId) - 1)}>−</button>
@@ -353,6 +377,7 @@ export function NeedsCart({ childId, legacyIds = [], kids = [], forDefault = {},
               : <span />}
             <button type="button" className={btnCls} onClick={() => setOpen(null)}>Done</button>
           </div>
+          </>)}
         </Sheet>
       )}
 
@@ -448,9 +473,9 @@ export function NeedsCart({ childId, legacyIds = [], kids = [], forDefault = {},
 }
 
 /** For anything not on the list (no goal for it, or beyond it): pick an item type and size, then set how many are in the cart. */
-function AddOther({ types, sizes, onPick }: { types: Record<string, TypeInfo>; sizes: { sizeId: string; label: string }[]; onPick: (categoryId: string, sizeId: string) => void }) {
-  const [cat, setCat] = useState('');
-  const [size, setSize] = useState('');
+function AddOther({ types, sizes, onPick, initialCat = '', initialSize = '' }: { types: Record<string, TypeInfo>; sizes: { sizeId: string; label: string }[]; onPick: (categoryId: string, sizeId: string) => void; initialCat?: string; initialSize?: string }) {
+  const [cat, setCat] = useState(initialCat);
+  const [size, setSize] = useState(initialSize);
   const sorted = Object.entries(types).sort((a, b) => a[1].name.localeCompare(b[1].name));
   return (
     <div className="flex flex-col gap-3">

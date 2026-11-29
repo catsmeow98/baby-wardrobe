@@ -326,7 +326,8 @@ export function suggestGear(monthIdx: readonly number[], size: number, hot = fal
     if (k === 'bunting' && !young) return false;
     if (k === 'snowsuit' && young) return false;
     if (k === 'swim' && size < 2) return false;
-    return classes.filter((x) => GEAR[k]!.includes(x)).length >= 2;
+    // In season for at least two of the months (or every month, for a size worn only a month, like Newborn).
+    return classes.filter((x) => GEAR[k]!.includes(x)).length >= Math.min(2, classes.length);
   });
 }
 

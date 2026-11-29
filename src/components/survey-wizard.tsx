@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   CHANGES, FREQ, FREQ_KEYS, MONTH_NAMES, PJ_CHANGE, SPARE, SURVEY_SIZES, answersToParams, cloneStage, displaySize, monthClass, sizeWindow, suggestGear,
@@ -110,6 +109,11 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
   const last = idx === steps.length - 1;
   const next = () => (last ? finish() : go(steps[idx + 1].id));
   const prev = () => window.history.back();
+  // Leaving before the results page saves nothing: say so first.
+  const router = useRouter();
+  const leave = () => {
+    if (window.confirm('Leave the survey? Your answers won’t be saved. Goals are only saved from the results page at the end.')) router.push(back);
+  };
 
   const set = (patch: Partial<Answers>) => setA((x) => ({ ...x, ...patch }));
   const patchStage = (s: number, fn: (st: StageAnswers) => StageAnswers) => setA((x) => ({ ...x, stages: { ...x.stages, [s]: fn(x.stages[s]) } }));
@@ -187,18 +191,22 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
     const st = a.stages[size];
     const w = winOf(size);
     const toggle = (k: string) => patchStage(size, (x) => ({ ...x, gear: x.gear.includes(k) ? x.gear.filter((y) => y !== k) : x.gear.length < MAX_GEAR ? [...x.gear, k] : x.gear }));
+    const sugg = suggestGear(w.monthIdx, size, a.hot, a.cold, monthClasses).filter((k) => gearOptions.some((o) => o.key === k));
+    const toAdd = sugg.filter((k) => !st.gear.includes(k));
     body = (
       <Screen title={`Coats, hats and seasonal clothing in ${displaySize(size)}?`} why="How many to own depends on how many of the months baby wears this size are in season for each piece: at least 1 of anything you choose, 2 for 3 or more months, 3 for 5 or more.">
-        <p className="text-sm text-muted">{w.age} · {w.months}</p>
+        <p className="text-base font-bold text-ink">{displaySize(size)} · {w.age} · {w.months}</p>
         <div className="flex flex-wrap gap-1.5" aria-label={`Months ${w.months}`}>
           {w.monthIdx.map((m, k) => <span key={`${m}-${k}`} className="rounded-md bg-line px-2 py-0.5 text-xs">{MONTH_SHORT[m]} · {monthClass(m, a.hot, a.cold, monthClasses)}</span>)}
         </div>
         <ItemPicker label="Outerwear and seasonal clothing" options={gearOptions} selected={st.gear} onToggle={toggle} flat />
-        <div>
-          <button type="button" className={btnGhostCls}
-            onClick={() => patchStage(size, (x) => ({ ...x, gear: [...new Set([...x.gear, ...suggestGear(w.monthIdx, size, a.hot, a.cold, monthClasses).filter((k) => gearOptions.some((o) => o.key === k))])].slice(0, MAX_GEAR) }))}>
+        <div className="flex flex-wrap items-center gap-3">
+          <button type="button" className={btnGhostCls} disabled={toAdd.length === 0}
+            onClick={() => patchStage(size, (x) => ({ ...x, gear: [...new Set([...x.gear, ...toAdd])].slice(0, MAX_GEAR) }))}>
             Add suggestions for {w.short}
           </button>
+          {sugg.length === 0 ? <span className="text-sm text-muted">No seasonal pieces are needed for these months.</span>
+            : toAdd.length === 0 && <span className="text-sm text-muted">The suggestions are already chosen.</span>}
         </div>
       </Screen>
     );
@@ -214,8 +222,13 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
       const combo = list[picking.index];
       const toggle = (k: string) =>
         setCombos(size, occ, (l) => l.map((x, j) => (j === picking.index ? { ...x, cats: x.cats.includes(k) ? x.cats.filter((y) => y !== k) : x.cats.length < MAX_PIECES ? [...x.cats, k] : x.cats } : x)));
+      const asked = occ === 'sleep' ? `What does ${who} wear to sleep?` : occ === 'day' ? `What does ${who} wear on a typical day?` : `What does ${who} wear for dressy outfits?`;
       body = (
         <Screen title="Which pieces are worn together?" why="Pick everything that goes on at once, such as a long-sleeve bodysuit, pants and socks. Each piece is counted.">
+          <div className="flex flex-col gap-0.5 rounded-xl bg-accent-soft px-3 py-2">
+            <p className="text-base font-bold text-ink">{displaySize(size)} · {w.age} · {w.months}</p>
+            <p className="text-sm text-muted">{asked} · combination {picking.index + 1}</p>
+          </div>
           <ItemPicker label="Pieces worn together" options={options} selected={combo.cats} onToggle={toggle} />
         </Screen>
       );
@@ -225,7 +238,7 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
       const title = occ === 'sleep' ? `What does ${who} wear to sleep?` : occ === 'day' ? `What does ${who} wear on a typical day?` : `What does ${who} wear for dressy outfits?`;
       body = (
         <Screen title={title} why={OCC_WHY[occ]}>
-          <p className="text-sm text-muted">{displaySize(size)} · {w.age} · {w.months}</p>
+          <p className="text-base font-bold text-ink">{displaySize(size)} · {w.age} · {w.months}</p>
           {list.length === 0 && <p className="rounded-xl border border-dashed border-line p-4 text-sm text-muted">{occ === 'dressy' ? 'Nothing chosen. That is fine if baby does not wear dressy clothes.' : 'Nothing chosen yet, so typical clothes for this size will be used.'}</p>}
           <ul className="flex flex-col gap-3">
             {list.map((x, i) => (
@@ -289,7 +302,7 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
         <div className="flex flex-col gap-2">
           <div className="flex items-center justify-between text-sm text-muted">
             <span>{sectionLabel} · {idx + 1} of {steps.length}</span>
-            <Link href={back} className="underline">Exit</Link>
+            <button type="button" className="underline" onClick={leave}>Exit</button>
           </div>
           <div role="progressbar" aria-valuemin={0} aria-valuemax={steps.length} aria-valuenow={idx + 1} aria-label="Survey progress" className="h-2 overflow-hidden rounded-full bg-line">
             <span className="block h-full rounded-full bg-accent transition-all" style={{ width: `${((idx + 1) / steps.length) * 100}%` }} />
@@ -305,7 +318,7 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
       </div>
       <div className="fixed inset-x-0 bottom-0 z-[60] border-t border-line bg-bg px-3 pt-3 pb-[calc(0.75rem+var(--safe-bottom))]">
         <div className="mx-auto flex max-w-xl items-center gap-3">
-          {picking ? <span /> : idx > 0 ? <button type="button" className={btnGhostCls} onClick={prev}>Back</button> : <Link className={btnGhostCls} href={back}>Exit</Link>}
+          {picking ? <span /> : idx > 0 ? <button type="button" className={btnGhostCls} onClick={prev}>Back</button> : <button type="button" className={btnGhostCls} onClick={leave}>Exit</button>}
           <span className="flex-1" />
           {picking ? (
             <button type="button" className={btnCls} onClick={() => {

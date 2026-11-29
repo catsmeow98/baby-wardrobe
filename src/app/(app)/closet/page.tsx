@@ -27,7 +27,7 @@ export const metadata: Metadata = { title: 'Closet' };
 
 // Filters can repeat (?cat=a&cat=b). f=1 marks a submitted filter form, so ticking no status means any status, not the default.
 type Many = string | string[];
-type SP = { who?: string; q?: string; fit?: Many; cat?: Many; group?: Many; gender?: Many; color?: Many; sort?: string; size?: Many; status?: Many; tag?: Many; pic?: Many; f?: string; added?: string; photos?: string; tags?: string; updated?: string; deleted?: string; error?: string };
+type SP = { who?: string; kids?: string | string[]; q?: string; fit?: Many; cat?: Many; group?: Many; gender?: Many; color?: Many; sort?: string; size?: Many; status?: Many; tag?: Many; pic?: Many; f?: string; added?: string; photos?: string; tags?: string; updated?: string; deleted?: string; error?: string };
 
 export default async function ClosetPage({ searchParams }: { searchParams: Promise<SP> }) {
   const sp = await searchParams;
@@ -67,6 +67,8 @@ export default async function ClosetPage({ searchParams }: { searchParams: Promi
   const whoKid = many ? ctx.kids.find((k) => k.id === whoParam) : undefined;
   const view: 'all' | 'fits' | 'kid' = !many ? 'kid' : whoKid ? 'kid' : whoParam === 'fits' ? 'fits' : 'all';
   const fitKid = whoKid ?? ctx.kids.find((k) => k.id === ctx.active!.id);
+  // Filters sheet: pieces that fit any of the ticked children now.
+  const kidPicks = many ? listOf(sp.kids).filter((id) => ctx.kids.some((k) => k.id === id)) : [];
   const fitFrom = fitKid?.from ?? null;
   const fitTo = fitKid?.to ?? null;
   const genderOf = new Map(rows.map((r) => [r.id, r.gender]));
@@ -109,6 +111,7 @@ export default async function ClosetPage({ searchParams }: { searchParams: Promi
     .filter((i) => {
       if (whoKid && !canWear(whoKid.wears, i.gender)) return false;
       const state: FitState = view === 'kid' ? fitStateFor(i, fitFrom, fitTo) : HOUSEHOLD_FIT[householdFit(i, ctx.kids).kind];
+      if (kidPicks.length && !ctx.kids.some((k) => kidPicks.includes(k.id) && canWear(k.wears, i.gender) && fitStateFor(i, k.from, k.to) === 'fits')) return false;
       if (fits.length) return fits.includes(state);
       if (whoKid) return state === 'fits';
       return view !== 'fits' || state === 'fits';
@@ -133,14 +136,15 @@ export default async function ClosetPage({ searchParams }: { searchParams: Promi
     return { from: null, to: null };
   };
   const isDefaultStatus = statuses.length === 1 && statuses[0] === 'active';
-  const activeFilters = [fits, groupIds, cats, tagSizes, genders, tagPicks, colors, pics].filter((l) => l.length > 0).length + (isDefaultStatus ? 0 : 1) + (sort !== 'new' ? 1 : 0);
+  const activeFilters = [kidPicks, fits, groupIds, cats, tagSizes, genders, tagPicks, colors, pics].filter((l) => l.length > 0).length + (isDefaultStatus ? 0 : 1) + (sort !== 'new' ? 1 : 0);
   const rowOf = new Map(rows.map((r) => [r.id, r]));
   const fbLabel = (v: number | null | undefined) => FIT_FEEDBACK.find(([k]) => Number(k) === v)?.[1];
 
-  // Links that change one filter and keep the rest: the quick chips and the × on each filter that is on.
+  // Links that change one filter and keep the rest: the child pills and the × on each filter that is on.
   const base: Record<string, string[]> = {
     // Only when it differs from the header's pick, so links stay short.
     who: !many ? [] : (sp.who ? [whoParam] : []),
+    kids: kidPicks,
     q: sp.q ? [sp.q] : [], fit: fits, cat: cats, group: groupIds, size: tagSizes, gender: genders, color: colors, tag: tagPicks, pic: pics,
     status: isDefaultStatus ? [] : statuses.length ? statuses : ['all'], sort: sort !== 'new' ? [sort] : [],
   };
@@ -153,14 +157,13 @@ export default async function ClosetPage({ searchParams }: { searchParams: Promi
     return qs ? `/closet?${qs}` : '/closet';
   };
   const without = (k: string, x: string) => link({ [k]: base[k].filter((y) => y !== x) });
-  const toggle = (k: string, x: string) => (base[k].includes(x) ? without(k, x) : link({ [k]: [...base[k].filter((y) => y !== 'all'), x] }));
   // Fit wording: for the household in All items / Fits someone, else for the one child.
   const fitLabels: Record<string, string> = many && view !== 'kid'
     ? { fits: 'Fits someone now', notyet: 'Next for someone', outgrown: 'Outgrown by all', unknown: 'Unknown or nobody’s style' }
     : FIT_LABELS;
-  const quick: [string, string, string][] = [['fit', 'fits', fitLabels.fits], ['fit', 'notyet', many && view !== 'kid' ? fitLabels.notyet : 'Next size'], ['pic', 'no', 'No photo'], ['status', 'stored', 'Stored']];
   const label = (k: string, x: string): string => {
     switch (k) {
+      case 'kids': return `Fits ${ctx.children.find((c) => c.id === x)?.name ?? 'child'}`;
       case 'fit': return fitLabels[x as FitState] ?? x;
       case 'cat': return ctx.catById.get(x)?.name ?? 'Item type';
       case 'group': return ctx.groups.find((g) => g.id === x)?.name ?? 'Group';
@@ -173,7 +176,7 @@ export default async function ClosetPage({ searchParams }: { searchParams: Promi
       default: return x;
     }
   };
-  const onChips = (['fit', 'group', 'cat', 'size', 'status', 'gender', 'color', 'tag', 'pic'] as const).flatMap((k) => base[k].map((x) => ({ k, x })));
+  const onChips = (['kids', 'fit', 'group', 'cat', 'size', 'status', 'gender', 'color', 'tag', 'pic'] as const).flatMap((k) => base[k].map((x) => ({ k, x })));
   const chipCls = (on: boolean) => `flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 text-sm ${on ? 'border-accent bg-accent text-accent-ink' : 'border-line bg-surface'}`;
   // Chips inside the filter sheet: ticks styled as chips.
   const Checks = ({ title, name, options, picked }: { title: string; name: string; options: [string, string][]; picked: string[] }) => (
@@ -213,7 +216,10 @@ export default async function ClosetPage({ searchParams }: { searchParams: Promi
       {many && (
         <nav aria-label="Whose clothes" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
           <Link href={link({ who: ['all'] })} aria-current={view === 'all' ? 'true' : undefined} className={chipCls(view === 'all')}>All items</Link>
-          <Link href={link({ who: ['fits'] })} aria-current={view === 'fits' ? 'true' : undefined} className={chipCls(view === 'fits')}>Fits someone</Link>
+          <Link href={link({ who: ['fits'] })} aria-current={view === 'fits' ? 'true' : undefined} className={chipCls(view === 'fits')}
+            aria-label={`Fits ${ctx.children.map((c) => c.name).join(', ')} or any of them`}>
+            Fits <span className="flex -space-x-1">{ctx.children.map((c) => <Initial key={c.id} letter={initialOf(c.name)} name={c.name} tone={ctx.toneOf.get(c.id)} size="md" />)}</span>
+          </Link>
           {ctx.kids.map((k) => (
             <Link key={k.id} href={link({ who: [k.id] })} aria-current={whoKid?.id === k.id ? 'true' : undefined} className={chipCls(whoKid?.id === k.id)}>
               <Initial letter={initialOf(k.name)} name={k.name} tone={ctx.toneOf.get(k.id) ?? 0} size="md" />{k.name}
@@ -227,6 +233,7 @@ export default async function ClosetPage({ searchParams }: { searchParams: Promi
         <div className="flex gap-2">
           <input className={`${inputCls} h-11 min-w-0 flex-1 !rounded-full px-4`} type="search" name="q" defaultValue={sp.q ?? ''} placeholder="Search name, brand, notes" aria-label="Search" />
           <FilterSheet count={activeFilters - (sort !== 'new' ? 1 : 0)} clearHref={sp.q ? `/closet?q=${encodeURIComponent(sp.q)}` : '/closet'}>
+            {many && <Checks title="Fits now (any ticked)" name="kids" options={ctx.children.map((c) => [c.id, c.name])} picked={kidPicks} />}
             <Checks title={many && view !== 'kid' ? 'Fit (anyone in the family)' : `Fit${whoKid ? ` for ${whoKid.name}` : ''}`} name="fit" options={Object.entries(fitLabels)} picked={fits} />
             <Checks title="Item group" name="group" options={ctx.groups.map((g) => [g.id, g.name])} picked={groupIds} />
             <Checks title="Tag size" name="size" options={ctx.sizes.map((z) => [String(z.sort_order), z.label])} picked={tagSizes} />
@@ -240,15 +247,9 @@ export default async function ClosetPage({ searchParams }: { searchParams: Promi
             </div>
           </FilterSheet>
         </div>
-        <nav aria-label="Quick filters" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
-          {quick.map(([k, x, l]) => {
-            const on = base[k].includes(x);
-            return <Link key={`${k}${x}`} href={toggle(k, x)} aria-current={on ? 'true' : undefined} className={chipCls(on)}>{l}</Link>;
-          })}
-        </nav>
         <div className="flex items-center justify-between gap-2">
           <div className="flex min-w-0 flex-wrap gap-1.5">
-            {onChips.filter(({ k, x }) => !quick.some(([qk, qx]) => qk === k && qx === x)).map(({ k, x }) => (
+            {onChips.map(({ k, x }) => (
               <Link key={`${k}${x}`} href={without(k, x)} className="flex h-8 items-center gap-1.5 rounded-full border border-line bg-surface px-3 text-sm" aria-label={`Remove filter ${label(k, x)}`}>
                 {k === 'cat' && <TypeIcon type={ctx.catById.get(x)} size={16} className="text-accent" />}{label(k, x)} <b aria-hidden="true">×</b>
               </Link>

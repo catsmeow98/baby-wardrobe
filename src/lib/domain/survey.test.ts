@@ -370,3 +370,10 @@ test('answers saved as a query string read back the same, and typical answers st
   assert.equal(c.laundry, 6);
   assert.ok(!c.stages[3].gear.includes('notakey'));
 });
+
+test('a newborn due in January gets winter suggestions, though Newborn lasts about a month', () => {
+  const w = sizeWindow(0, 0);
+  const s = suggestGear(w.monthIdx, 0);
+  assert.ok(w.monthIdx.length <= 2);
+  assert.ok(s.includes('bunting') && s.includes('hat'), `got ${s.join(', ')}`);
+});

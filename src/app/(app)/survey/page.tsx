@@ -52,7 +52,7 @@ export default async function SurveyPage({ searchParams }: { searchParams: Promi
     const v = sp[k];
     return v === undefined ? [] : Array.isArray(v) ? v : [v];
   };
-  const answers = parseAnswers(get, getAll, defaultBirthMonth(child?.birth_date), defaultSizes(ctx.currentSize));
+  const answers = parseAnswers(get, getAll, defaultBirthMonth(child?.birth_date ?? child?.due_date ?? undefined), defaultSizes(ctx.currentSize));
   const { results, usedForecast, windows, missing, options, gearOptions } = await surveyAll(ctx, answers);
 
   // Several children: say whose goals these are, with a way to switch.
@@ -72,7 +72,7 @@ export default async function SurveyPage({ searchParams }: { searchParams: Promi
         currentSize={ctx.currentSize}
         monthClasses={ctx.settings.monthClasses}
         placeName={ctx.settings.placeName}
-        hasBirthDate={Boolean(child?.birth_date)}
+        hasBirthDate={Boolean(child?.birth_date || child?.due_date)}
         childName={child?.name}
         back={back}
       />

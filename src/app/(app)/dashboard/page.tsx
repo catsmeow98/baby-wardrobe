@@ -8,7 +8,7 @@ import { btnCls, btnGhostCls } from '@/components/ui';
 import { FormMessage } from '@/components/form-message';
 import { sizeName } from '@/lib/db';
 import { loadSizeMonths } from '@/lib/size-months';
-import { KEPT_STATUSES, handDowns, sizeProgress, transition, type GoalProgress } from '@/lib/domain';
+import { KEPT_STATUSES, canWear, handDowns, sizeProgress, transition, type GoalProgress } from '@/lib/domain';
 import { forecastFor, loadMeasurements } from '@/lib/forecast-data';
 import { TypeIcon } from '@/components/item-icon';
 import { TripCard } from '@/components/trip-card';
@@ -116,6 +116,18 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   const nowGaps = bucket((p) => { const r = range(p.childId); return r.from !== null && p.size >= r.from && p.size <= (r.to ?? r.from); });
   const nextGaps = bucket((p) => { const r = range(p.childId); return r.from !== null && p.size === (r.to ?? r.from) + 1; });
   const anyGoals = source.some((p) => p.target > 0);
+  // Unpack soon: stored pieces that fit a child's next size, so they come out before buying more.
+  const unpackSoon = nowCards.flatMap(({ kid, t }) => {
+    const r = range(kid.id);
+    if (r.from === null) return [];
+    const next = (r.to ?? r.from) + 1;
+    const wears = ctx.kids.find((k) => k.id === kid.id)?.wears ?? 'any';
+    const list = items.filter((i) => i.status === 'stored' && i.fitFrom !== null && i.fitTo !== null && i.fitFrom <= next && next <= i.fitTo && canWear(wears, i.gender));
+    const n = list.reduce((s, i) => s + i.quantity, 0);
+    return n ? [{ kid, n, next, when: t?.next ? monthOf(t.next.date) : null }] : [];
+  });
+  // Pieces on the way across open orders.
+  const onTheWay = orders.reduce((s, o) => s + o.outstanding, 0);
   // Children with no goals yet: a To do each.
   const noGoals = (ctx.everyone ? ctx.children : [child]).filter((c) => !h.goals.some((g) => g.childId === c.id && g.target > 0));
   const kidName = (id: string) => ctx.children.find((c) => c.id === id)?.name ?? '';
@@ -218,6 +230,26 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
           </section>
         ))}
       </div>
+
+      {(unpackSoon.length > 0 || onTheWay > 0) && (
+        <section className={`${cardCls} flex flex-col gap-2 px-4 py-3`}>
+          {onTheWay > 0 && (
+            <Link href="/shopping?tab=orders" className="flex items-center justify-between gap-3 text-sm">
+              <span><b>{onTheWay} piece{onTheWay === 1 ? '' : 's'} on the way</b> <span className="text-muted">· {orders.length} order{orders.length === 1 ? '' : 's'}</span></span>
+              <span className="text-accent" aria-hidden="true">›</span>
+            </Link>
+          )}
+          {unpackSoon.map(({ kid, n, next, when }) => (
+            <Link key={kid.id} href="/closet?status=stored&f=1" className={`flex items-center justify-between gap-3 text-sm ${onTheWay > 0 ? 'border-t border-line pt-2' : ''}`}>
+              <span className="flex items-center gap-2">
+                {ctx.children.length > 1 && <Initial letter={initialOf(kid.name)} name={kid.name} tone={ctx.toneOf.get(kid.id)} size="md" />}
+                <span><b>Unpack soon: {n} stored piece{n === 1 ? '' : 's'}</b> <span className="text-muted">fit {kid.name}&apos;s next size, {ctx.sizeByOrder.get(next)?.label}{when ? `, around ${when}` : ''}</span></span>
+              </span>
+              <span className="text-accent" aria-hidden="true">›</span>
+            </Link>
+          ))}
+        </section>
+      )}
 
       {([['Current size gaps', nowGaps, 'Everything for the size they wear now is covered.'], ['Next size gaps', nextGaps, 'The next size is covered.']] as const).map(([title, g, done]) => (
         <section key={title} className={`${cardCls} px-4 pb-1 pt-3`}>
