@@ -79,6 +79,8 @@ export function NeedsCart({ childId, legacyIds = [], kids = [], forDefault = {},
   const router = useRouter();
   const [cart, setCart] = useState<Cart>({});
   const [loaded, setLoaded] = useState(false);
+  // Sections whose folded rows are showing.
+  const [unfolded, setUnfolded] = useState<Set<string>>(new Set());
   // Who each cart line is for, when changed from the default (kept on this device with the cart).
   const [forMap, setForMap] = useState<Record<string, string[]>>({});
   const [open, setOpen] = useState<{ categoryId: string; sizeId: string; need: number; info?: CellInfo; goalRow?: NeedsListRow } | null>(null);
@@ -204,6 +206,7 @@ export function NeedsCart({ childId, legacyIds = [], kids = [], forDefault = {},
   const name = (categoryId: string) => types[categoryId]?.name ?? 'Item';
   const icon = (categoryId: string) => types[categoryId]?.icon ?? 'g_other';
   const goals = mode === 'goals';
+  const isFolded = (g: NeedsListRow) => (goals ? g.tracked === false || g.goal === 0 : g.need === 0 && inCart(g.categoryId, g.sizeId) === 0);
   // Chips: sizes (grouped by size) or item groups (grouped by item), only ones that have needs.
   const chips: { key: string; label: string }[] = group === 'size'
     ? [...new Map(list.map((g) => [String(g.sizeOrder), { key: String(g.sizeOrder), label: `${g.sizeLabel}${g.sizeOrder === currentSize ? ' · now' : ''}` }])).values()]
@@ -245,7 +248,11 @@ export function NeedsCart({ childId, legacyIds = [], kids = [], forDefault = {},
       )}
       {sections.length === 0 ? (
         <p className="rounded-xl border border-dashed border-line p-6 text-center text-muted">{goals ? 'No goals here yet. Show all item types (in ⋯) to set some, or take the goal survey.' : list.length ? 'Nothing needed here.' : 'Nothing is needed right now. Set goals to see what to buy.'}</p>
-      ) : sections.map((sec) => (
+      ) : sections.map((sec) => {
+        // Folded away under the section: goals at zero (Goals), or goals already covered (Shop).
+        const folded = sec.rows.filter(isFolded);
+        const rowsShown = unfolded.has(sec.key) ? sec.rows : sec.rows.filter((g) => !isFolded(g));
+        return (
         <section key={sec.key} className="rounded-xl border border-line bg-surface px-4 pb-1 pt-3">
           <div className="flex items-center justify-between gap-2">
             <h2 className={group === 'size' ? 'text-xs font-semibold uppercase tracking-wide text-muted' : 'flex items-center gap-2 font-bold'}>
@@ -254,11 +261,14 @@ export function NeedsCart({ childId, legacyIds = [], kids = [], forDefault = {},
             <span className="text-xs text-muted">{goals ? `${sec.rows.reduce((t, g) => t + Math.min(g.owned, g.goal * (g.twins?.length ?? 1)), 0)} of ${sec.rows.reduce((t, g) => t + (g.tracked === false ? 0 : g.goal * (g.twins?.length ?? 1)), 0)} owned` : `need ${sec.rows.reduce((t, g) => t + leftToFind(g.need, inCart(g.categoryId, g.sizeId)), 0)}`}</span>
           </div>
           <ul className="mt-1">
-            {sec.rows.map((g) => {
+            {rowsShown.length === 0 && folded.length > 0 && !unfolded.has(sec.key) && (
+              <li className="py-2 text-sm text-muted">{goals ? 'No goals in this section yet.' : 'Everything here is covered.'}</li>
+            )}
+            {rowsShown.map((g) => {
               const got = inCart(g.categoryId, g.sizeId);
               const rest = leftToFind(g.need, got);
               return (
-                <li key={cartKey(g.categoryId, g.sizeId) + (g.who?.id ?? '') + (g.twins?.map((t) => t.id).join() ?? '')} className={`flex min-h-16 items-center gap-3 border-t border-line py-2 first:border-t-0 ${goals && (g.tracked === false || g.goal === 0) ? 'opacity-70 focus-within:opacity-100' : ''}`}>
+                <li key={cartKey(g.categoryId, g.sizeId) + (g.who?.id ?? '') + (g.twins?.map((t) => t.id).join() ?? '')} className="flex min-h-16 items-center gap-3 border-t border-line py-2 first:border-t-0">
                   <button type="button" className="flex min-w-0 flex-1 items-center gap-3 text-left"
                     onClick={() => setOpen({ categoryId: g.categoryId, sizeId: g.sizeId, need: g.need, info: { goal: g.goal, owned: g.owned, incoming: g.incoming }, goalRow: goals ? g : undefined })}>
                     {group === 'size' && <ItemIcon itemKey={icon(g.categoryId)} size={26} className="shrink-0 text-accent" />}
@@ -267,21 +277,13 @@ export function NeedsCart({ childId, legacyIds = [], kids = [], forDefault = {},
                     ) : g.who && <Initial letter={g.who.initial} name={g.who.name} tone={g.who.tone} size="md" />}
                     <span className="flex min-w-0 flex-col">
                       <b className="truncate text-sm">{group === 'size' ? name(g.categoryId) : g.sizeLabel}{group === 'item' && g.months && <span className="font-normal text-muted"> · {g.months}</span>}</b>
-                      {goals ? (
-                        <span className="text-xs text-muted">
-                          {g.owned} owned{g.incoming ? ` · ${g.incoming} coming` : ''}{g.twins ? ` for ${g.twins.length}` : ''}
-                          {g.tracked !== false && g.goal > 0 && (g.need > 0 ? <> · <b className="text-warn">need {g.need}</b></> : <> · <span className="text-good">covered</span></>)}
+                      <span className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-muted">
+                        <NeedBadge need={goals ? g.need : rest} split={goals || rest === g.need ? g.split : undefined} hasGoal={g.tracked !== false && g.goal > 0} />
+                        <span>
+                          {goals ? `${g.owned} owned${g.twins ? ` for ${g.twins.length}` : ''}` : `${g.owned} of ${g.goal}`}{g.incoming ? ` · ${g.incoming} coming` : ''}
+                          {!goals && got > 0 && rest < g.need ? ` · ${got} in cart` : ''}
                         </span>
-                      ) : (
-                        <span className="text-xs text-muted">
-                          {g.owned} of {g.goal}{g.incoming ? ` · ${g.incoming} coming` : ''} · {rest === 0 ? <span className="text-good">covered</span> : `need ${rest}`}
-                          {g.split && g.split.map((x) => (
-                            <span key={x.initial + x.name} title={`${x.name} needs ${x.n}`} className="ml-1.5 inline-flex items-center gap-0.5">
-                              <Initial letter={x.initial} name={x.name} tone={x.tone} />{x.n}
-                            </span>
-                          ))}
-                        </span>
-                      )}
+                      </span>
                     </span>
                   </button>
                   {goals
@@ -290,6 +292,14 @@ export function NeedsCart({ childId, legacyIds = [], kids = [], forDefault = {},
                 </li>
               );
             })}
+            {folded.length > 0 && (
+              <li className="border-t border-line py-2.5">
+                <button type="button" aria-expanded={unfolded.has(sec.key)} className="text-sm text-accent"
+                  onClick={() => setUnfolded((u) => { const n = new Set(u); if (n.has(sec.key)) n.delete(sec.key); else n.add(sec.key); return n; })}>
+                  {unfolded.has(sec.key) ? '▾ Hide' : '▸'} {folded.length} {goals ? `item type${folded.length === 1 ? '' : 's'} with no goal` : 'covered'}
+                </button>
+              </li>
+            )}
             {!goals && (
               <li className="border-t border-line py-2.5">
                 <button type="button" className="text-sm text-accent underline"
@@ -300,7 +310,8 @@ export function NeedsCart({ childId, legacyIds = [], kids = [], forDefault = {},
             )}
           </ul>
         </section>
-      ))}
+        );
+      })}
       {!goals && sections.length === 0 && <button type="button" className="self-center text-sm text-accent underline" onClick={() => setAdding({})}>+ Add something not on the list</button>}
       {adding && (
         <Sheet onClose={() => setAdding(null)} label="Add something not on the list">
@@ -503,6 +514,21 @@ export function CartStepper({ label, n, onChange }: { label: string; n: number; 
         <output className="w-6 text-center font-bold tabular-nums" aria-live="polite">{n}</output>
         <button type="button" className={b} aria-label={`Add one ${label} to the cart`} disabled={n >= MAX_IN_CART} onClick={() => onChange(n + 1)}>+</button>
       </span>
+    </span>
+  );
+}
+
+/** Need with each child's share by initial ("Need [J]2 [D]3"), or Covered; nothing without a goal. */
+function NeedBadge({ need, split, hasGoal }: { need: number; split?: { initial: string; name: string; n: number; tone: number | string }[]; hasGoal: boolean }) {
+  if (!hasGoal) return <span className="rounded-full bg-line px-2 py-0.5 font-semibold">No goal</span>;
+  if (need <= 0) return <span className="rounded-full bg-good-soft px-2 py-0.5 font-bold text-good">Covered</span>;
+  const parts = split?.filter((x) => x.n > 0) ?? [];
+  return (
+    <span className="inline-flex items-center gap-1 rounded-full bg-warn-soft py-0.5 pl-2 pr-1.5 font-bold text-warn" aria-label={`Need ${need}${parts.length ? `: ${parts.map((x) => `${x.name} ${x.n}`).join(', ')}` : ''}`}>
+      Need
+      {parts.length > 0
+        ? parts.map((x) => <span key={x.initial + x.name} className="inline-flex items-center gap-0.5"><Initial letter={x.initial} name={x.name} tone={x.tone} />{x.n}</span>)
+        : need}
     </span>
   );
 }

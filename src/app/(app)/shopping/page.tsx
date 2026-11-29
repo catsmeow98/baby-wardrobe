@@ -76,6 +76,8 @@ export default async function ShoppingPage({ searchParams }: { searchParams: Pro
     pooled.set(k, x);
   }
   const gaps = [...pooled.values()].filter((p) => p.remaining > 0).sort((a, b) => a.size - b.size || b.remaining - a.remaining);
+  // Shop also lists goals that are covered, folded away under each section (see NeedsCart).
+  const covered = [...pooled.values()].filter((p) => p.remaining === 0 && p.target > 0);
   const history = tab === 'history' ? await loadHistory(ctx, ctx.children.map((c) => c.id), 200) : [];
 
   // Plain text for pasting into a note or message: what is still to buy, from the gaps and from list entries not yet ordered.
@@ -107,7 +109,9 @@ export default async function ShoppingPage({ searchParams }: { searchParams: Pro
       const share = h.progress.find((p) => p.childId === kid.id && p.categoryId === categoryId && p.size === order);
       const owned = share ? share.owned : inventory.filter((i) => i.categoryId === categoryId && countsTowardSize(i, order) && canWear(wears, i.gender)).reduce((t, i) => t + i.quantity, 0);
       const incoming = share ? share.incoming : incomingFor(h.shopping.map((x) => ({ ...x, childId: kid.id })), kid.id, categoryId, order);
-      return { categoryId, sizeId: z.id, sizeOrder: order, sizeLabel: sizeName(z), months: months[order], goal: target ?? 0, owned, incoming, need: Math.max(0, (target ?? 0) - owned - incoming), tracked: target !== null, who };
+      const need = Math.max(0, (target ?? 0) - owned - incoming);
+      return { categoryId, sizeId: z.id, sizeOrder: order, sizeLabel: sizeName(z), months: months[order], goal: target ?? 0, owned, incoming, need, tracked: target !== null, who,
+        split: who && need > 0 ? [{ initial: who.initial, name: who.name, n: need, tone: who.tone }] : undefined };
     };
     const sizes = [...new Set(theirs.filter((g) => g.size >= from).map((g) => g.size))].sort((a, b) => a - b);
     const shownSizes = sizes.length ? sizes : [from, from + 1].filter((o) => ctx.sizeByOrder.has(o));
@@ -124,6 +128,7 @@ export default async function ShoppingPage({ searchParams }: { searchParams: Pro
     if (!twin) { merged.push({ ...r }); continue; }
     twin.twins = [...(twin.twins ?? [twin.who!]), r.who!];
     twin.owned += r.owned; twin.incoming += r.incoming; twin.need += r.need;
+    twin.split = [...(twin.split ?? []), ...(r.split ?? [])];
   }
   const goalList = merged.sort((a, b) => a.sizeOrder - b.sizeOrder || (ctx.catById.get(a.categoryId)?.sort_order ?? 0) - (ctx.catById.get(b.categoryId)?.sort_order ?? 0) || (kidOrder.get(a.who?.id ?? '') ?? 0) - (kidOrder.get(b.who?.id ?? '') ?? 0));
   const copyFrom = ctx.sizes.filter((z) => goals.some((g) => g.size === z.sort_order && g.target > 0));
@@ -211,7 +216,7 @@ export default async function ShoppingPage({ searchParams }: { searchParams: Pro
           types={Object.fromEntries(ctx.categories.map((c) => [c.id, { name: c.name, icon: iconForType(c), group: c.grp }]))}
           sizeLabels={Object.fromEntries(ctx.sizes.map((z) => [z.id, months[z.sort_order] ? `${sizeName(z)} · ${months[z.sort_order]}` : sizeName(z)]))}
           allSizes={allSizes}
-          list={mode === 'goals' ? goalList : gaps.flatMap((g) => {
+          list={mode === 'goals' ? goalList : [...gaps, ...covered].flatMap((g) => {
             const z = ctx.sizeByOrder.get(g.size);
             return z ? [{ categoryId: g.categoryId, sizeId: z.id, sizeOrder: g.size, sizeLabel: sizeName(z), months: months[g.size], goal: g.target, owned: g.owned, incoming: g.incoming, need: g.remaining, split: g.split }] : [];
           })}
