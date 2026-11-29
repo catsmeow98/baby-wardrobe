@@ -13,7 +13,7 @@ test('safeBack accepts only addresses under the base path', () => {
   assert.equal(safeBack('/closetx?a=1', '/closet'), '/closet');
   assert.equal(safeBack('//evil.com', '/closet'), '/closet');
   assert.equal(safeBack('https://evil.com', '/closet'), '/closet');
-  assert.equal(safeBack('/account?x=1', '/closet'), '/closet');
+  assert.equal(safeBack('/settings?x=1', '/closet'), '/closet');
   assert.equal(safeBack('/closet?a=1\nSet-Cookie:x', '/closet'), '/closet');
   assert.equal(safeBack(null, '/closet'), '/closet');
   assert.equal(safeBack(undefined, '/shopping'), '/shopping');

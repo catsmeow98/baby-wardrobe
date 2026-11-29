@@ -54,7 +54,7 @@ export default async function ForecastPage({ searchParams }: { searchParams: Pro
       {!ready && (
         <div className="rounded-xl border border-dashed border-line p-5">
           <p className="mb-3">To place measurements on a growth curve, {child.name} needs a birth date and a growth reference.</p>
-          <Link className={btnGhostCls} href="/account#children">Edit {child.name}</Link>
+          <Link className={btnGhostCls} href="/settings?s=children">Edit {child.name}</Link>
         </div>
       )}
 
@@ -112,7 +112,7 @@ export default async function ForecastPage({ searchParams }: { searchParams: Pro
           </div>
           <ForecastChart f={f} sex={child.growth_reference as Sex} offset={offset} sizeLabel={nameOf} />
           <p className="text-sm text-muted">
-            Grey lines are the 3rd, 50th and 97th percentiles. Dots are measurements. The dashed line is the projection and the shaded band its likely range, which widens as time passes since the last measurement. Orange dashed lines show where the {brand ? brand.name : 'standard US'} chart moves up a size; tap a card to switch charts.
+            Grey lines are the 3rd, 50th and 97th percentiles. Dots are measurements. The dashed line is the projection and the shaded band its likely range, which widens as time passes since the last measurement. Orange dashed lines show where the {brand ? brand.name : 'standard US'} chart moves up a size; tap a card to switch charts. <Link className="text-accent underline" href="/brands">Manage brands</Link>
           </p>
           <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Brand chart">
             <span className="text-sm text-muted">Size chart</span>

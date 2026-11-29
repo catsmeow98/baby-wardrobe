@@ -415,7 +415,7 @@ export async function saveColors(formData: FormData) {
     if (error) return stop('The colors were saved, but the tag could not be taken off. Try again.');
     untagged = ids.length;
   }
-  ['/closet', '/account'].forEach((p) => revalidatePath(p));
+  ['/closet', '/settings'].forEach((p) => revalidatePath(p));
   return redirect(withParams(page, { ok: `${rows.data.length} color${rows.data.length === 1 ? '' : 's'} saved${untagged ? ', tag taken off' : ''}.` }));
 }
 

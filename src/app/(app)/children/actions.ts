@@ -7,13 +7,13 @@ import { createClient } from '@/lib/supabase/server';
 import { childSchema } from '@/lib/validation/children';
 import { safeNext } from '@/lib/auth/redirect';
 
-const back = (error?: string): never => redirect(error ? `/account?error=${encodeURIComponent(error)}#children` : '/account#children');
-const refresh = () => ['/account', '/dashboard', '/closet', '/goals', '/shopping', '/forecast', '/survey'].forEach((p) => revalidatePath(p));
+const back = (error?: string): never => redirect(error ? `/settings?s=children&error=${encodeURIComponent(error)}` : '/settings?s=children');
+const refresh = () => ['/settings', '/dashboard', '/closet', '/goals', '/shopping', '/forecast', '/survey'].forEach((p) => revalidatePath(p));
 
 export async function createChild(formData: FormData) {
   // Where to go afterward, for example back to survey suggestions. Only same-site paths are accepted.
   const dest = formData.get('next') ? safeNext(String(formData.get('next'))) : null;
-  const fail = (m: string): never => redirect(`/account?error=${encodeURIComponent(m)}${dest ? `&next=${encodeURIComponent(dest)}` : ''}#children`);
+  const fail = (m: string): never => redirect(`/settings?s=children&error=${encodeURIComponent(m)}${dest ? `&next=${encodeURIComponent(dest)}` : ''}`);
   const parsed = childSchema.safeParse({
     name: formData.get('name'),
     birthDate: formData.get('birthDate'),
@@ -71,7 +71,7 @@ export async function updateChild(formData: FormData) {
   // A bigger current size usually means some clothes no longer fit: offer to tidy them (see the Account page).
   const was = before?.current_size_id ? orderOf.get(before.current_size_id) : undefined;
   const now = parsed.data.currentSizeId ? orderOf.get(parsed.data.currentSizeId) : undefined;
-  if (was !== undefined && now !== undefined && now > was) return redirect(`/account?outgrown=${id.data}#children`);
+  if (was !== undefined && now !== undefined && now > was) return redirect(`/settings?s=children&outgrown=${id.data}`);
   return back();
 }
 

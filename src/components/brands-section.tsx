@@ -20,7 +20,7 @@ export async function BrandsSection({ ctx, error, ok }: { ctx: Ctx; error?: stri
       <div>
         <h2 className="font-display text-xl font-bold">Brands</h2>
         <p className="text-sm text-muted">
-          Brands are created when you add them to an item. A brand&apos;s offset shifts the size chart above: positive for a brand that runs large, negative for one that runs small.
+          Brands are created when you add them to an item. A brand&apos;s offset shifts the size chart on the Forecast page: positive for a brand that runs large, negative for one that runs small.
         </p>
       </div>
       <FormMessage error={error} message={ok} />

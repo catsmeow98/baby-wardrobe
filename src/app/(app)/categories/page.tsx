@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import type { Metadata } from 'next';
 import { getContext } from '@/lib/context';
 import { FormMessage } from '@/components/form-message';
@@ -46,6 +47,7 @@ export default async function CategoriesPage({ searchParams }: { searchParams: P
 
   return (
     <>
+      <Link href="/settings" className="text-sm text-accent underline">← Settings</Link>
       <div>
         <h1 className="font-display text-2xl font-bold">Item types and categories</h1>
         <p className="text-muted">

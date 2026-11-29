@@ -18,7 +18,7 @@ const to = (step: StepId, params: { ok?: string; error?: string } = {}): never =
   const s = q.toString();
   return redirect(s ? `/welcome?${s}` : stepPath('welcome'));
 };
-const refresh = () => ['/account', '/dashboard', '/closet', '/goals', '/shopping', '/forecast', '/survey', '/welcome'].forEach((p) => revalidatePath(p));
+const refresh = () => ['/settings', '/dashboard', '/closet', '/goals', '/shopping', '/forecast', '/survey', '/welcome'].forEach((p) => revalidatePath(p));
 
 const place = z.object({
   label: z.string().trim().min(1).max(120),

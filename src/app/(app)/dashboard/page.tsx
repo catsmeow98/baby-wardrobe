@@ -103,7 +103,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
           {curSize
             ? `${curTo !== null && curTo !== cur ? `Sizes ${sizeName(curSize)} to ${sizeName(ctx.sizeByOrder.get(curTo) ?? curSize)}` : `Size ${sizeName(curSize)}`} now.${nextSize ? ` Next size up is ${sizeName(nextSize)}.` : ''}`
             : 'No current size set.'}
-          {cur === null && <> <Link className="text-accent underline" href="/account#children">Set a size</Link> to see fit and goal progress.</>}
+          {cur === null && <> <Link className="text-accent underline" href="/settings?s=children">Set a size</Link> to see fit and goal progress.</>}
         </p>
       </div>
 

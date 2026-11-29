@@ -4,19 +4,18 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 
-/** [path, label, other paths that keep this tab highlighted]. The survey lives under Goals, and brands under Forecast. */
+/** [path, label, other paths that keep this tab highlighted]. The survey lives under Goals; item types and brands under Settings. */
 type Entry = readonly [string, string, readonly string[]];
 const MAIN: readonly Entry[] = [
   ['/dashboard', 'Home', []],
   ['/closet', 'Closet', []],
-  ['/outfits', 'Outfits', []],
+  ['/shopping', 'Shopping', []],
   ['/goals', 'Goals', ['/survey']],
 ];
 const MORE: readonly Entry[] = [
-  ['/shopping', 'Shopping', []],
-  ['/forecast', 'Forecast', ['/brands']],
-  ['/categories', 'Item types', []],
-  ['/account', 'Account', ['/children']],
+  ['/outfits', 'Outfits', []],
+  ['/forecast', 'Forecast', []],
+  ['/settings', 'Settings', ['/children', '/categories', '/brands']],
 ];
 
 const isOn = (path: string, [href, , also]: Entry) => [href, ...also].some((p) => path === p || path.startsWith(`${p}/`));

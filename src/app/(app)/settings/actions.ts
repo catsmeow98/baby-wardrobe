@@ -7,7 +7,7 @@ import { revalidatePath } from 'next/cache';
 import { removeAllPhotos, removeOrphanPhotos } from '@/lib/photos';
 import { fetchMonthClasses } from '@/lib/weather';
 
-const stop = (m: string): never => redirect(`/account?error=${encodeURIComponent(m)}`);
+const stop = (m: string): never => redirect(`/settings?error=${encodeURIComponent(m)}`);
 
 /** Permanently deletes the signed-in account and everything it owns. The person must type DELETE. */
 export async function deleteAccount(formData: FormData) {
@@ -33,7 +33,7 @@ export async function cleanupPhotos() {
   if (!user) return redirect('/login');
   const n = await removeOrphanPhotos(supabase, user.id);
   if (n === null) return stop('We could not finish the cleanup. Nothing that is in use was touched. Try again.');
-  return redirect(`/account?ok=${encodeURIComponent(n === 0 ? 'No unused photo files found.' : `Removed ${n} unused photo file${n === 1 ? '' : 's'}.`)}`);
+  return redirect(`/settings?s=data&ok=${encodeURIComponent(n === 0 ? 'No unused photo files found.' : `Removed ${n} unused photo file${n === 1 ? '' : 's'}.`)}`);
 }
 
 /** After a size increase: mark active items that no longer fit as outgrown or stored, for the sizes below the new current size. */
@@ -53,10 +53,10 @@ export async function markOutgrown(formData: FormData) {
     if (error) return stop('We could not update those items. Try again.');
   }
   for (const p of ['/closet', '/goals', '/dashboard', '/shopping']) revalidatePath(p);
-  return redirect(`/account?ok=${encodeURIComponent(mode.data === 'outgrown' ? 'Marked as outgrown.' : 'Moved to stored.')}#children`);
+  return redirect(`/settings?s=children&ok=${encodeURIComponent(mode.data === 'outgrown' ? 'Marked as outgrown.' : 'Moved to stored.')}`);
 }
 
-const done = (m: string, hash = ''): never => redirect(`/account?ok=${encodeURIComponent(m)}${hash}`);
+const done = (m: string, section = ''): never => redirect(`/settings?${section ? `s=${section}&` : ''}ok=${encodeURIComponent(m)}`);
 
 /** Whether photo backgrounds are removed as photos are added. */
 export async function savePhotoSettings(formData: FormData) {
@@ -67,7 +67,7 @@ export async function savePhotoSettings(formData: FormData) {
   const { error } = await supabase.from('user_settings').upsert({ owner_id: user.id, remove_background: on, updated_at: new Date().toISOString() }, { onConflict: 'owner_id' });
   if (error) return stop('We could not save that setting. Try again.');
   revalidatePath('/closet');
-  return done(on ? 'Backgrounds will be removed from new photos.' : 'Backgrounds will be kept on new photos.', '#photos');
+  return done(on ? 'Backgrounds will be removed from new photos.' : 'Backgrounds will be kept on new photos.', 'photos');
 }
 
 const place = z.object({
@@ -96,8 +96,8 @@ export async function saveLocation(formData: FormData) {
     { onConflict: 'owner_id' },
   );
   if (error) return stop('We could not save that place. Try again.');
-  for (const path of ['/survey', '/account']) revalidatePath(path);
-  return done(`Location set to ${p.data.label}.`, '#location');
+  for (const path of ['/survey', '/settings']) revalidatePath(path);
+  return done(`Location set to ${p.data.label}.`, 'location');
 }
 
 export async function clearLocation() {
@@ -109,11 +109,11 @@ export async function clearLocation() {
     { onConflict: 'owner_id' },
   );
   if (error) return stop('We could not remove the location. Try again.');
-  for (const path of ['/survey', '/account']) revalidatePath(path);
-  return done('Location removed.', '#location');
+  for (const path of ['/survey', '/settings']) revalidatePath(path);
+  return done('Location removed.', 'location');
 }
 
-const tagDone = (q: string): never => redirect(`/account?${q}#tags`);
+const tagDone = (q: string): never => redirect(`/settings?s=tags&${q}`);
 
 /** Renames a tag on every item. A name another tag already has merges the two. */
 export async function renameTag(formData: FormData) {
@@ -124,7 +124,7 @@ export async function renameTag(formData: FormData) {
   const supabase = await createClient();
   const { error } = await supabase.rpc('rename_tag', { p_tag: id.data, p_name: name.data });
   if (error) return tagDone(`error=${encodeURIComponent('That tag could not be renamed. Try again.')}`);
-  ['/closet', '/account'].forEach((p) => revalidatePath(p));
+  ['/closet', '/settings'].forEach((p) => revalidatePath(p));
   return tagDone(`ok=${encodeURIComponent(`Tag renamed to ${name.data}.`)}`);
 }
 
@@ -135,6 +135,6 @@ export async function deleteTag(formData: FormData) {
   const supabase = await createClient();
   const { error } = await supabase.from('tags').delete().eq('id', id.data);
   if (error) return tagDone(`error=${encodeURIComponent('That tag could not be deleted. Try again.')}`);
-  ['/closet', '/account'].forEach((p) => revalidatePath(p));
+  ['/closet', '/settings'].forEach((p) => revalidatePath(p));
   return tagDone(`ok=${encodeURIComponent('Tag deleted.')}`);
 }
