@@ -379,26 +379,27 @@ test('a newborn due in January gets winter suggestions, though Newborn lasts abo
   assert.ok(s.includes('bunting') && s.includes('hat'), `got ${s.join(', ')}`);
 });
 
-test("rounds of sizes: a round's changed outfits carry to its sizes; typical ones stay typical per size", () => {
+test("rounds per question: a round's changed answers carry to its sizes; typical ones stay typical per size", () => {
   const a = defaultAnswers(0, [1, 2, 4]);
-  assert.deepEqual(a.groups, [[1, 2, 4]]);
-  // Unchanged: each size keeps its own typical outfits.
+  assert.deepEqual(a.groups, { sleep: [[1, 2, 4]], day: [[1, 2, 4]], dressy: [[1, 2, 4]] });
   assert.deepEqual(effectiveStages(a)[4].sleep, typicalFor(4).sleep);
-  // Changed in the first round: carried to its sizes, not to a size moved to the next round.
+  // Sleep in two rounds (1-2, then 4); day all together.
+  a.groups = { sleep: [[1, 2], [4]], day: [[1, 2, 4]], dressy: [[1, 2, 4]] };
   a.stages[1].sleep = [{ cats: ['footy'], freq: '7' }];
-  a.groups = [[1, 2], [4]];
   a.stages[4].sleep = [{ cats: ['pjs'], freq: '7' }];
+  a.stages[1].day = [{ cats: ['sbs'], freq: '7' }];
   const e = effectiveStages(a);
   assert.deepEqual(e[2].sleep, [{ cats: ['footy'], freq: '7' }]);
   assert.deepEqual(e[4].sleep, [{ cats: ['pjs'], freq: '7' }]);
-  // It survives the address round trip; an old survey keeps every size its own; the short-lived "shared" form becomes rounds.
+  assert.deepEqual(e[4].day, [{ cats: ['sbs'], freq: '7' }], 'day was answered for all three');
+  // Round trip; an old survey keeps every size its own.
   const p = answersToParams(a);
-  assert.deepEqual(parseAnswers((k) => p.get(k), (k) => p.getAll(k)).groups, [[1, 2], [4]]);
-  p.delete('grp');
+  assert.deepEqual(parseAnswers((k) => p.get(k), (k) => p.getAll(k)).groups, a.groups);
+  for (const o of ['sleep', 'day', 'dressy']) p.delete(`grp_${o}`);
   assert.equal(parseAnswers((k) => p.get(k), (k) => p.getAll(k)).groups, undefined);
-  p.set('shared', '1');
-  p.append('own', '4');
-  assert.deepEqual(parseAnswers((k) => p.get(k), (k) => p.getAll(k)).groups, [[1, 2], [4]]);
+  p.append('grp', '1.2');
+  p.append('grp', '4');
+  assert.deepEqual(parseAnswers((k) => p.get(k), (k) => p.getAll(k)).groups?.day, [[1, 2], [4]], 'one list for all questions, from before');
 });
 
 test('rounds are tidied against the sizes planned', () => {

@@ -39,9 +39,9 @@ test('next and previous size', () => {
   assert.equal(previousSize([6, 2], 6), 2);
 });
 
-test('rounds: every size at once, sizes taken out answered in the next round, one seasonal screen', () => {
-  const all = buildSteps([3, 4], { hasLocation: true, groups: [[3, 4]] }).map((s) => s.id);
+test('rounds: all of sleep first, then day, then dressy; each question in its own rounds; one seasonal screen', () => {
+  const all = buildSteps([3, 4], { hasLocation: true, groups: { sleep: [[3, 4]], day: [[3, 4]], dressy: [[3, 4]] } }).map((s) => s.id);
   assert.deepEqual(all, ['laundry', 'changes', 'sizes', sizeStepId(3, 'sleep'), sizeStepId(3, 'day'), sizeStepId(3, 'dressy'), 'gear']);
-  const two = buildSteps([3, 4, 5], { hasLocation: true, groups: [[3, 5], [4]] }).map((s) => s.id);
-  assert.deepEqual(two.slice(-4), [sizeStepId(4, 'sleep'), sizeStepId(4, 'day'), sizeStepId(4, 'dressy'), 'gear']);
+  const split = buildSteps([3, 4, 5], { hasLocation: true, groups: { sleep: [[3, 5], [4]], day: [[3, 4, 5]], dressy: [[3], [4, 5]] } }).map((s) => s.id);
+  assert.deepEqual(split.slice(3), [sizeStepId(3, 'sleep'), sizeStepId(4, 'sleep'), sizeStepId(3, 'day'), sizeStepId(3, 'dressy'), sizeStepId(4, 'dressy'), 'gear']);
 });

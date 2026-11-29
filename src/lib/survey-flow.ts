@@ -1,11 +1,12 @@
 /**
  * The goal survey as a list of screens. What is asked depends on the answers so far: the climate screen is skipped when the
- * person has a location. Outfits (sleep, day, dressy) are asked in rounds: the first round is every size, and sizes taken out
- * of a round make up the next, until every size is answered. A round's screens are named for its first size. Seasonal
+ * person has a location. Each outfit question is asked in rounds before the next question: all of sleep, then day, then
+ * dressy. A question's first round is every size; sizes taken out make up its next round, until every size is answered. A
+ * round's screen is named for its first size. Seasonal
  * clothes for every size share one screen. Older surveys (no rounds) keep four screens per size. Screen ids are short and
  * safe to put in an address.
  */
-import { SURVEY_SIZES, normalizeGroups, type Occasion } from './domain/survey';
+import { OUTFIT_OCCASIONS, SURVEY_SIZES, normalizeGroups, type Occasion } from './domain/survey';
 
 export type StepKind = 'laundry' | 'changes' | 'climate' | 'sizes' | Occasion | 'gear';
 
@@ -20,9 +21,7 @@ export const SIZE_KINDS: readonly StepKind[] = ['sleep', 'day', 'dressy', 'gear'
 
 export const sizeStepId = (size: number, kind: StepKind): string => `s${size}_${kind}`;
 
-const OUTFIT_KINDS: readonly StepKind[] = ['sleep', 'day', 'dressy'];
-
-export function buildSteps(sizes: readonly number[], opts: { hasLocation: boolean; groups?: readonly (readonly number[])[] }): FlowStep[] {
+export function buildSteps(sizes: readonly number[], opts: { hasLocation: boolean; groups?: Readonly<Record<Occasion, readonly (readonly number[])[]>> }): FlowStep[] {
   const steps: FlowStep[] = [{ id: 'laundry', kind: 'laundry' }, { id: 'changes', kind: 'changes' }];
   if (!opts.hasLocation) steps.push({ id: 'climate', kind: 'climate' });
   steps.push({ id: 'sizes', kind: 'sizes' });
@@ -32,7 +31,7 @@ export function buildSteps(sizes: readonly number[], opts: { hasLocation: boolea
     return steps;
   }
   if (!picked.length) return steps;
-  for (const g of normalizeGroups(opts.groups, picked)) for (const kind of OUTFIT_KINDS) steps.push({ id: sizeStepId(g[0], kind), kind, size: g[0] });
+  for (const occ of OUTFIT_OCCASIONS) for (const g of normalizeGroups(opts.groups[occ] ?? [], picked)) steps.push({ id: sizeStepId(g[0], occ), kind: occ, size: g[0] });
   steps.push({ id: 'gear', kind: 'gear' });
   return steps;
 }

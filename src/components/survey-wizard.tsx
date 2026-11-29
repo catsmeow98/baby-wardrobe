@@ -3,10 +3,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
-  CHANGES, FREQ, FREQ_KEYS, MONTH_NAMES, PJ_CHANGE, SPARE, SURVEY_SIZES, answersToParams, cloneStage, defaultSizes, displaySize, laterSizes, monthClass, normalizeGroups, sizeWindow, suggestGear, typicalFor,
+  CHANGES, FREQ, FREQ_KEYS, MONTH_NAMES, PJ_CHANGE, SPARE, SURVEY_SIZES, answersToParams, allTogether, cloneStage, defaultSizes, displaySize, laterSizes, monthClass, normalizeGroups, sizeWindow, suggestGear, typicalFor,
   type Answers, type ChangesKey, type Combo, type Freq, type Occasion, type PickOption, type PjKey, type SizeWindow, type SpareKey, type StageAnswers, type MonthClass,
 } from '@/lib/domain';
-import { buildSteps, nextSizeStart, previousSize, sizeStepId, startStepId, type StepKind } from '@/lib/survey-flow';
+import { buildSteps, nextSizeStart, previousSize, sizeStepId, startStepId } from '@/lib/survey-flow';
 import { saveSurveyDraft } from '@/app/(app)/survey/actions';
 import { ItemPicker } from '@/components/item-tiles';
 import { ItemIcon } from '@/components/item-icon';
@@ -148,27 +148,27 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
   const toggleSize = (s: number) => set({ sizes: (a.sizes.includes(s) ? a.sizes.filter((x) => x !== s) : [...a.sizes, s]).sort((x, y) => x - y) });
   const prevSize = size === undefined ? null : previousSize(a.sizes, size);
 
-  // Rounds of outfit questions (see buildSteps): sizes answered together.
-  const groupsNow = a.groups ? normalizeGroups(a.groups, a.sizes) : undefined;
-  const roundOf = (lead: number) => groupsNow?.find((g) => g[0] === lead);
+  // Each outfit question's rounds (see buildSteps): sizes answered together.
+  const groupsFor = (occ: Occasion) => (a.groups ? normalizeGroups(a.groups[occ] ?? [], a.sizes) : undefined);
+  const roundOf = (lead: number, occ: Occasion) => groupsFor(occ)?.find((g) => g[0] === lead);
   /** The bold line on an outfit screen: one size with its ages and months, or the round's sizes. */
-  const sizeLine = (lead: number) => {
-    const g = roundOf(lead);
+  const sizeLine = (lead: number, occ: Occasion) => {
+    const g = roundOf(lead, occ);
     if (g && g.length > 1) return `${g.length === a.sizes.length ? 'All sizes' : 'These sizes'}: ${g.map(displaySize).join(', ')}`;
     const w = winOf(lead);
     return `${displaySize(lead)} · ${w.age} · ${w.months}`;
   };
   /**
-   * Untick a size (it moves to the next round, which is made if needed) or tick one from a later round back in. When the
-   * round's first size is moved, its answers so far go with the round to the new first size.
+   * Untick a size (it moves to this question's next round, made if needed) or tick one from a later round back in. When a
+   * round's first size changes, the round's answers so far go to the new first size.
    */
-  const moveSize = (x: number, kind: StepKind) => {
-    if (!groupsNow) return;
-    const i = groupsNow.findIndex((g) => g[0] === size);
+  const moveSize = (x: number, occ: Occasion) => {
+    const groups = groupsFor(occ);
+    if (!groups || size === undefined) return;
+    const i = groups.findIndex((g) => g[0] === size);
     if (i < 0) return;
-    const gs = groupsNow.map((g) => [...g]);
+    const gs = groups.map((g) => [...g]);
     const lead = gs[i][0];
-    // A later round losing its first size (pulled back here) keeps its answers on its next size.
     let laterMove: [number, number] | null = null;
     if (gs[i].includes(x)) {
       if (gs[i].length === 1) return;
@@ -186,20 +186,27 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
     }
     const newLead = Math.min(...gs[i]);
     const next = normalizeGroups(gs, a.sizes);
-    const outfits = (st: StageAnswers) => ({ sleep: st.sleep, day: st.day, dressy: st.dressy, pj: st.pj });
+    // This question's part of a size's answers.
+    const take = (to: StageAnswers, from: StageAnswers): StageAnswers => {
+      const c = cloneStage(to);
+      c[occ] = cloneStage(from)[occ];
+      if (occ === 'sleep') c.pj = from.pj;
+      return c;
+    };
     setA((cur) => {
       const stages = { ...cur.stages };
-      if (laterMove) stages[laterMove[1]] = { ...stages[laterMove[1]], ...outfits(cloneStage(cur.stages[laterMove[0]])) };
+      if (laterMove) stages[laterMove[1]] = take(stages[laterMove[1]], cur.stages[laterMove[0]]);
       if (newLead !== lead) {
-        // The round's answers move to its new first size; a size moved out starts from its own typical outfits.
-        stages[newLead] = { ...stages[newLead], ...outfits(cloneStage(cur.stages[lead])) };
-        if (!gs[i].includes(lead)) stages[lead] = { ...stages[lead], ...outfits(typicalFor(lead)) };
+        stages[newLead] = take(stages[newLead], cur.stages[lead]);
+        if (!gs[i].includes(lead)) stages[lead] = take(stages[lead], typicalFor(lead));
       }
-      return { ...cur, groups: next, stages };
+      return { ...cur, groups: { ...(cur.groups ?? allTogether(cur.sizes)), [occ]: next }, stages };
     });
-    if (newLead !== lead) go(sizeStepId(newLead, kind));
+    if (newLead !== lead) go(sizeStepId(newLead, occ));
   };
-  const sectionLabel = size !== undefined ? (roundOf(size) && roundOf(size)!.length > 1 ? (roundOf(size)!.length === a.sizes.length ? 'All sizes' : `${roundOf(size)!.length} sizes`) : displaySize(size)) : step.kind === 'sizes' ? 'Sizes' : step.kind === 'gear' ? 'Seasonal clothes' : 'Your routine';
+  const occNow = step.kind === 'sleep' || step.kind === 'day' || step.kind === 'dressy' ? step.kind : null;
+  const roundNow = size !== undefined && occNow ? roundOf(size, occNow) : undefined;
+  const sectionLabel = size !== undefined ? (roundNow && roundNow.length > 1 ? (roundNow.length === a.sizes.length ? 'All sizes' : `${roundNow.length} sizes`) : displaySize(size)) : step.kind === 'sizes' ? 'Sizes' : step.kind === 'gear' ? 'Seasonal clothes' : 'Your routine';
 
   /* ---- screens ---- */
   let body: React.ReactNode = null;
@@ -321,8 +328,9 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
   } else if (size !== undefined && (step.kind === 'sleep' || step.kind === 'day' || step.kind === 'dressy')) {
     const occ = step.kind;
     // This round of sizes (answered together), and the sizes in later rounds that can be pulled back into it.
-    const round = groupsNow?.find((g) => g[0] === size);
-    const later = groupsNow ? groupsNow.slice(groupsNow.findIndex((g) => g[0] === size) + 1).flat() : [];
+    const roundsHere = groupsFor(occ);
+    const round = roundsHere?.find((g) => g[0] === size);
+    const later = roundsHere ? roundsHere.slice(roundsHere.findIndex((g) => g[0] === size) + 1).flat() : [];
     const st = a.stages[size];
     const list = st[occ];
     const w = winOf(size);
@@ -334,7 +342,7 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
       body = (
         <Screen title="Which pieces are worn together?" why="Pick everything that goes on at once, such as a long-sleeve bodysuit, pants and socks. Each piece is counted.">
           <div className="flex flex-col gap-0.5 rounded-xl bg-accent-soft px-3 py-2">
-            <p className="text-base font-bold text-ink">{sizeLine(size)}</p>
+            <p className="text-base font-bold text-ink">{sizeLine(size, occ)}</p>
             <p className="text-sm text-muted">{asked} · combination {picking.index + 1}</p>
           </div>
           <ItemPicker label="Pieces worn together" options={options} selected={combo.cats} onToggle={toggle} />
@@ -346,10 +354,10 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
       const title = occ === 'sleep' ? `What does ${who} wear to sleep?` : occ === 'day' ? `What does ${who} wear on a typical day?` : `What does ${who} wear for dressy outfits?`;
       body = (
         <Screen title={title} why={OCC_WHY[occ]}>
-          <p className="text-base font-bold text-ink">{sizeLine(size)}</p>
+          <p className="text-base font-bold text-ink">{sizeLine(size, occ)}</p>
           {round && a.sizes.length > 1 && (
             <div className="flex flex-col gap-2 rounded-xl bg-accent-soft px-3 py-2 text-sm">
-              <p>{round.length === a.sizes.length ? 'These answers are for every size.' : 'These answers are for the sizes ticked here.'} Untick a size that dresses differently and it gets its own questions next. Each size&apos;s typical outfits fill in unless you change them.</p>
+              <p>{round.length === a.sizes.length ? 'This answer is for every size.' : 'This answer is for the sizes ticked here.'} Untick a size that is different and you&apos;ll answer this again for it next, before moving on. Each size&apos;s typical outfits fill in unless you change them.</p>
               <p className="flex flex-wrap items-center gap-1.5">
                 {[...round, ...later].sort((p, q) => p - q).map((x) => {
                   const on = round.includes(x);
@@ -402,8 +410,8 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
         </Screen>
       );
       // Copy from the round before (rounds), or the size before (older surveys).
-      const prevRound = groupsNow ? groupsNow[groupsNow.findIndex((g) => g[0] === size) - 1] : undefined;
-      const copyFrom = groupsNow ? (prevRound ? prevRound[0] : null) : prevSize;
+      const prevRound = roundsHere ? roundsHere[roundsHere.findIndex((g) => g[0] === size) - 1] : undefined;
+      const copyFrom = roundsHere ? (prevRound ? prevRound[0] : null) : prevSize;
       extra = copyFrom !== null && (
         <button type="button" className={btnGhostCls}
           onClick={() => {

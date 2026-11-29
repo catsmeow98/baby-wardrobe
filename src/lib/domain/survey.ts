@@ -181,11 +181,11 @@ export interface Answers {
   birthMonth: number; // 0 to 11, birth or due month. Decides which months and season each size falls in.
   sizes: number[]; // size orders to plan for, ascending
   /**
-   * Rounds of outfit questions: each round is a set of sizes answered together (the first round starts as every size; sizes
-   * taken out move to the next round). A round's answers are kept on its first size. Undefined: every size has its own
-   * answers (surveys saved before rounds).
+   * Rounds for each outfit question (sleep, day, dressy): sets of sizes answered together. A question's first round starts as
+   * every size; sizes taken out move to its next round. A round's answers are kept on its first size. Undefined: every size has
+   * its own answers (surveys saved before rounds).
    */
-  groups?: number[][];
+  groups?: Record<Occasion, number[][]>;
   /** How each calendar month feels at the person's location, January first. Set by the server from their settings, never from the link. */
   months?: readonly MonthClass[] | null;
   stages: Record<number, StageAnswers>; // answers for every size order, 0 to 7
@@ -239,17 +239,29 @@ const outfitsText = (st: StageAnswers) => JSON.stringify([st.sleep, st.day, st.d
  */
 export function effectiveStages(a: Answers): Record<number, StageAnswers> {
   if (a.groups === undefined || !a.sizes.length) return a.stages;
-  const out: Record<number, StageAnswers> = { ...a.stages };
-  for (const g of normalizeGroups(a.groups, a.sizes)) {
-    const lead = g[0];
-    const changed = outfitsText(a.stages[lead]) !== outfitsText(typicalFor(lead));
-    for (const size of g.slice(1)) {
-      const from = changed ? cloneStage(a.stages[lead]) : typicalFor(size);
-      out[size] = { ...a.stages[size], sleep: from.sleep, day: from.day, dressy: from.dressy, pj: from.pj };
+  const out: Record<number, StageAnswers> = Object.fromEntries(Object.entries(a.stages).map(([k, v]) => [k, cloneStage(v)]));
+  for (const occ of OUTFIT_OCCASIONS) {
+    for (const g of normalizeGroups(a.groups[occ] ?? [], a.sizes)) {
+      const lead = g[0];
+      // What this question covers: the combinations, and for sleep how often pajamas are changed.
+      const part = (st: StageAnswers) => JSON.stringify(occ === 'sleep' ? [st.sleep, st.pj] : st[occ]);
+      const changed = part(a.stages[lead]) !== part(typicalFor(lead));
+      for (const size of g.slice(1)) {
+        const from = changed ? cloneStage(a.stages[lead]) : typicalFor(size);
+        out[size][occ] = from[occ];
+        if (occ === 'sleep') out[size].pj = from.pj;
+      }
     }
   }
   return out;
 }
+
+/** The outfit questions asked in rounds, in order. */
+export const OUTFIT_OCCASIONS: readonly Occasion[] = ['sleep', 'day', 'dressy'];
+
+/** Every question's rounds as one round of every size: how a new survey starts. */
+export const allTogether = (sizes: readonly number[]): Record<Occasion, number[][]> =>
+  Object.fromEntries(OUTFIT_OCCASIONS.map((o) => [o, [[...sizes].sort((x, y) => x - y)]])) as Record<Occasion, number[][]>;
 
 /**
  * Rounds tidied against the sizes being planned: sizes no longer planned are dropped, sizes not in any round join the first,
@@ -277,7 +289,7 @@ export const defaultAnswers = (birthMonth = 0, sizes: readonly number[] = SURVEY
   cold: false,
   birthMonth,
   sizes: [...sizes],
-  groups: [[...sizes].sort((x, y) => x - y)],
+  groups: allTogether(sizes),
   stages: defaultStages(),
 });
 
@@ -559,7 +571,7 @@ export function answersToParams(a: Answers): URLSearchParams {
     birth: String(a.birthMonth),
   });
   for (const size of a.sizes) p.append('size', String(size));
-  if (a.groups !== undefined) for (const g of normalizeGroups(a.groups, a.sizes)) p.append('grp', g.join('.'));
+  if (a.groups !== undefined) for (const occ of OUTFIT_OCCASIONS) for (const g of normalizeGroups(a.groups[occ] ?? [], a.sizes)) p.append(`grp_${occ}`, g.join('.'));
   for (const size of a.sizes) {
     for (const [occ] of OCCASIONS) for (const x of a.stages[size][occ]) if (x.cats.length) p.append(stageKey(size, occ), comboToString(x));
     p.append(pjKey(size), a.stages[size].pj);
@@ -574,6 +586,19 @@ export function answersToParams(a: Answers): URLSearchParams {
  * the days-per-week scale are still understood: old how-often words are mapped, and the old single pajama answer ("pj")
  * is used for every size that has none of its own.
  */
+/** Rounds from an address: one list per question, else (forms saved briefly in between) one list for all, else none. */
+function readGroups(getAll: (k: string) => string[], sizes: number[], touched: boolean): Record<Occasion, number[][]> | undefined {
+  const parse = (list: string[]) => list.map((g) => g.split('.').map(Number).filter((n) => SURVEY_SIZES.includes(n)));
+  if (OUTFIT_OCCASIONS.some((o) => getAll(`grp_${o}`).length)) {
+    return Object.fromEntries(OUTFIT_OCCASIONS.map((o) => [o, normalizeGroups(parse(getAll(`grp_${o}`)), sizes)])) as Record<Occasion, number[][]>;
+  }
+  let one: number[][] | null = null;
+  if (getAll('grp').length) one = parse(getAll('grp'));
+  else if (getAll('own').length || getAll('shared').length) one = [sizes.filter((x) => !getAll('own').map(Number).includes(x)), ...getAll('own').map((x) => [Number(x)])];
+  if (one) return Object.fromEntries(OUTFIT_OCCASIONS.map((o) => [o, normalizeGroups(one!, sizes)])) as Record<Occasion, number[][]>;
+  return touched ? undefined : allTogether(sizes);
+}
+
 export function parseAnswers(get: (k: string) => string | null, getAll: (k: string) => string[], fallbackBirthMonth = 0, fallbackSizes: readonly number[] = SURVEY_SIZES): Answers {
   const D = defaultAnswers(fallbackBirthMonth, fallbackSizes);
   const num = (k: string, d: number, lo: number, hi: number) => {
@@ -612,11 +637,7 @@ export function parseAnswers(get: (k: string) => string | null, getAll: (k: stri
     sizes,
     // Rounds of sizes answered together (new surveys); a first visit is one round of every size; surveys saved before rounds
     // keep every size its own (but the short-lived "shared" form becomes rounds: the rest together, each "own" size alone).
-    groups: getAll('grp').length
-      ? normalizeGroups(getAll('grp').map((g) => g.split('.').map(Number).filter((n) => SURVEY_SIZES.includes(n))), sizes)
-      : get('shared') === '1'
-        ? normalizeGroups([sizes.filter((x) => !getAll('own').map(Number).includes(x)), ...getAll('own').map((x) => [Number(x)])], sizes)
-        : !touched ? [[...sizes]] : undefined,
+    groups: readGroups(getAll, sizes, touched),
     stages,
   };
 }
