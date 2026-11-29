@@ -331,7 +331,19 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
     const cover = weekCover(list);
     const swaps = st.swaps?.[occ] ?? [];
     const setSwaps = (fn: (l: Swap[]) => Swap[]) => patchStage(size, (x) => ({ ...x, swaps: { ...x.swaps, [occ]: fn(x.swaps?.[occ] ?? []) } }));
-    const pieceKeys: string[] = [...new Set<string>(list.flatMap((x) => x.cats))];
+    // Pieces in the picker's order (tops, bottoms, sleep, ...), and the choices grouped the same way as the picker.
+    const order = (k: string) => { const i = options.findIndex((o) => o.key === k); return i < 0 ? options.length : i; };
+    const pieceKeys: string[] = [...new Set<string>(list.flatMap((x) => x.cats))].sort((p, q) => order(p) - order(q));
+    const grouped = (keep: (o: PickOption) => boolean) => {
+      const out: { label: string; opts: PickOption[] }[] = [];
+      for (const o of options) {
+        if (!keep(o)) continue;
+        const g = out.find((x) => x.label === o.group);
+        if (g) g.opts.push(o);
+        else out.push({ label: o.group, opts: [o] });
+      }
+      return out.map((g) => <optgroup key={g.label} label={g.label}>{g.opts.map((o) => <option key={o.key} value={o.key}>{o.name}</option>)}</optgroup>);
+    };
     if (picking && picking.occ === occ && list[picking.index]) {
       const combo = list[picking.index];
       const toggle = (k: string) =>
@@ -419,14 +431,14 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
                       <select aria-label={`${labels[k] ?? 'Item'} in cold weather`} className={`${inputCls} w-auto`} value={w ? (w.to ?? '-') : ''}
                         onChange={(e) => setSwaps((l) => [...l.filter((y) => y.from !== k), ...(e.target.value === '' ? [] : [{ from: k, to: e.target.value === '-' ? null : e.target.value }])])}>
                         <option value="">Same in cold weather</option>
-                        {pair && labels[pair] && <option value={pair}>{labels[pair]}</option>}
-                        <option value="-">Leave off</option>
-                        {options.filter((o) => o.key !== k && o.key !== pair).map((o) => <option key={o.key} value={o.key}>{o.name}</option>)}
+                        <option value="-">Leave off in cold weather</option>
+                        {pair && labels[pair] && <optgroup label="Usual swap"><option value={pair}>{labels[pair]}</option></optgroup>}
+                        {grouped((o) => o.key !== k && o.key !== pair)}
                       </select>
                     </li>
                   );
                 })}
-                {swaps.filter((y) => !y.from && y.to).map((y) => (
+                {swaps.filter((y) => !y.from && y.to).sort((p, q) => order(p.to!) - order(q.to!)).map((y) => (
                   <li key={`add-${y.to}`} className="flex flex-wrap items-center gap-2 text-sm">
                     <span className="flex items-center gap-1">+ <ItemIcon itemKey={y.to!} group={groups[y.to!]} size={20} />{labels[y.to!] ?? 'Item'} in cold weather</span>
                     <button type="button" className="text-bad underline" onClick={() => setSwaps((l) => l.filter((z) => !(z.from === null && z.to === y.to)))}>Remove</button>
@@ -436,7 +448,7 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
               <label className="flex flex-wrap items-center gap-2 text-sm">Add a piece in cold weather
                 <select className={`${inputCls} w-auto`} value="" onChange={(e) => e.target.value && setSwaps((l) => [...l, { from: null, to: e.target.value }])}>
                   <option value="">Choose…</option>
-                  {options.filter((o) => !pieceKeys.includes(o.key) && !swaps.some((y) => !y.from && y.to === o.key)).map((o) => <option key={o.key} value={o.key}>{o.name}</option>)}
+                  {grouped((o) => !pieceKeys.includes(o.key) && !swaps.some((y) => !y.from && y.to === o.key))}
                 </select>
               </label>
             </div>
