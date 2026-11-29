@@ -1,5 +1,8 @@
 /** The colors a child can have, for the initials that mark whose a piece or need is. */
-export const CHILD_COLORS: [string, string][] = [['sage', 'Sage'], ['peach', 'Peach'], ['sky', 'Sky'], ['lilac', 'Lilac'], ['butter', 'Butter'], ['rose', 'Rose']];
+export const CHILD_COLORS: [string, string][] = [
+  ['sage', 'Sage'], ['peach', 'Peach'], ['sky', 'Sky'], ['lilac', 'Lilac'], ['butter', 'Butter'], ['rose', 'Rose'],
+  ['mint', 'Mint'], ['coral', 'Coral'], ['teal', 'Teal'], ['plum', 'Plum'], ['sand', 'Sand'], ['slate', 'Slate'],
+];
 const TONES: Record<string, string> = {
   sage: 'bg-[#dfe9dc] text-[#3f6343]',
   peach: 'bg-[#f6d3bd] text-[#7a3f1d]',
@@ -7,6 +10,12 @@ const TONES: Record<string, string> = {
   lilac: 'bg-[#e6dcf1] text-[#5a3f7d]',
   butter: 'bg-[#f5e6b4] text-[#6b5210]',
   rose: 'bg-[#f3d6dc] text-[#86354a]',
+  mint: 'bg-[#d3efe4] text-[#23664c]',
+  coral: 'bg-[#f8cfc6] text-[#8f3424]',
+  teal: 'bg-[#cfe6e8] text-[#1f5d63]',
+  plum: 'bg-[#e8d0e3] text-[#6d2c5f]',
+  sand: 'bg-[#ece1cf] text-[#6b5435]',
+  slate: 'bg-[#dde2e8] text-[#3d4a5a]',
 };
 const ORDER = CHILD_COLORS.map(([k]) => k);
 

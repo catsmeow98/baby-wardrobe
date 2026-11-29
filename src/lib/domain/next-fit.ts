@@ -12,3 +12,11 @@ export function nextFitFor(order: number, kids: readonly Kid[]): Kid | null {
   if (below.length) return below[0];
   return [...sized].sort((a, b) => a.from! - b.from!)[0] ?? null;
 }
+
+/** Everyone a size fits now (twins get both), else the one child who will grow into it next (see nextFitFor). */
+export function nextFitKids(order: number, kids: readonly Kid[]): Kid[] {
+  const now = kids.filter((k) => k.from !== null && k.from <= order && order <= (k.to ?? k.from));
+  if (now.length) return now;
+  const next = nextFitFor(order, kids);
+  return next ? [next] : [];
+}

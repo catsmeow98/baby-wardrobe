@@ -30,3 +30,20 @@ begin
   reset role;
 end $$;
 select 'CHILD COLOR OK';
+
+-- Migration 27: more colors, and purchases for several children.
+do $$
+declare c uuid; c2 uuid; s uuid;
+begin
+  perform t.as_user('S');
+  select id into c from public.children where name = 'Old app child';
+  update public.children set color = 'teal' where id = c;
+  perform t.ok((select color = 'teal' from public.children where id = c), 'a new color can be picked');
+  perform t.fails(format($q$update public.children set color = 'plaid' where id = %L$q$, c), 'still only listed colors', '23514');
+  insert into public.children (name) values ('Twin') returning id into c2;
+  insert into public.shopping_items (child_id, category_id, size_id, quantity_needed, for_child_ids)
+  values (c, t.cat('Pants'), t.size('3-6M'), 2, array[c, c2]) returning id into s;
+  perform t.ok((select for_child_ids = array[c, c2] from public.shopping_items where id = s), 'a line can be for two children');
+  reset role;
+end $$;
+select 'FOR CHILDREN OK';

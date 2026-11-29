@@ -69,7 +69,7 @@ export async function getContext() {
   }));
   const wearers = children.map((c) => ({ id: c.id, wears: (c.wears ?? 'any') as 'any' | 'girl' | 'boy' }));
   // Each child's color for their initials: the one picked, else by the order they were added (see Initial).
-  const COLORS = ['sage', 'peach', 'sky', 'lilac', 'butter', 'rose'];
+  const COLORS = ['sage', 'peach', 'sky', 'lilac', 'butter', 'rose', 'mint', 'coral', 'teal', 'plum', 'sand', 'slate'];
   const toneOf = new Map(children.map((c, n) => [c.id, c.color && COLORS.includes(c.color) ? c.color : COLORS[n % COLORS.length]]));
   const kids = children.map((c) => ({ id: c.id, name: c.name, from: sizesOf.get(c.id)?.from ?? null, to: sizesOf.get(c.id)?.to ?? null, wears: (c.wears ?? 'any') as 'any' | 'girl' | 'boy' }));
 

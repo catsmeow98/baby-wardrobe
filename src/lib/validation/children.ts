@@ -17,7 +17,7 @@ export const childSchema = z.object({
   /** Which clothes the child wears by gender. */
   wears: z.preprocess(emptyToUndefined, z.enum(['any', 'girl', 'boy'], { message: 'Choose what they wear from the list.' }).default('any')),
   /** Color for their initials. */
-  color: z.preprocess(emptyToUndefined, z.enum(['sage', 'peach', 'sky', 'lilac', 'butter', 'rose']).optional()),
+  color: z.preprocess(emptyToUndefined, z.enum(['sage', 'peach', 'sky', 'lilac', 'butter', 'rose', 'mint', 'coral', 'teal', 'plum', 'sand', 'slate']).optional()),
   /** A baby on the way: the due date, used until a birth date is set. */
   dueDate: z.preprocess(emptyToUndefined, z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Enter a valid due date.').optional()),
   currentSizeId: z.preprocess(emptyToUndefined, z.string().uuid('Choose a size from the list.').optional()),

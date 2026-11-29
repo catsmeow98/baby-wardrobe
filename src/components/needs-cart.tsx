@@ -41,8 +41,8 @@ export function NeedsCart({ childId, legacyIds = [], kids = [], forDefault = {},
   legacyIds?: string[];
   /** With several children: who a cart line can be for. */
   kids?: { id: string; initial: string; name: string; tone: number | string }[];
-  /** Who each size is for unless changed: whoever fits it next (by size id). */
-  forDefault?: Record<string, string>;
+  /** Who each size is for unless changed: everyone it fits now, else whoever grows into it next (by size id). */
+  forDefault?: Record<string, string[]>;
   /** Shop: −/+ fills the cart. Goals: the same list, every goal in it, and −/+ changes the goal. */
   mode?: 'shop' | 'goals';
   /** A size order to start on (grouped by size), such as from Home's progress by size. */
@@ -79,7 +79,7 @@ export function NeedsCart({ childId, legacyIds = [], kids = [], forDefault = {},
   const [cart, setCart] = useState<Cart>({});
   const [loaded, setLoaded] = useState(false);
   // Who each cart line is for, when changed from the default (kept on this device with the cart).
-  const [forMap, setForMap] = useState<Record<string, string>>({});
+  const [forMap, setForMap] = useState<Record<string, string[]>>({});
   const [open, setOpen] = useState<{ categoryId: string; sizeId: string; need: number; info?: CellInfo } | null>(null);
   const [showCart, setShowCart] = useState(false);
   // Counts for a panel opened without them (an extra with no goal): looked up when it opens.
@@ -108,7 +108,9 @@ export function NeedsCart({ childId, legacyIds = [], kids = [], forDefault = {},
       const old = legacyIds.map((id) => parseCart(window.localStorage.getItem(cartStorageKey(id))));
       setCart(mergeCarts(own, ...old));
       for (const id of legacyIds) window.localStorage.removeItem(cartStorageKey(id));
-      setForMap(JSON.parse(window.localStorage.getItem(`${cartStorageKey(childId)}:for`) ?? '{}'));
+      // One child per line before; several now.
+      const saved = JSON.parse(window.localStorage.getItem(`${cartStorageKey(childId)}:for`) ?? '{}') as Record<string, string | string[]>;
+      setForMap(Object.fromEntries(Object.entries(saved).map(([k, v]) => [k, Array.isArray(v) ? v : [v]])));
     } catch {
       // Storage can be unavailable (private mode); the cart then lasts as long as the page.
     }
@@ -132,12 +134,21 @@ export function NeedsCart({ childId, legacyIds = [], kids = [], forDefault = {},
       // See above.
     }
   }, [forMap, childId, loaded]);
-  const forOf = (categoryId: string, sizeId: string) => forMap[cartKey(categoryId, sizeId)] ?? forDefault[sizeId];
+  const forOf = (categoryId: string, sizeId: string): string[] => {
+    const picked = (forMap[cartKey(categoryId, sizeId)] ?? []).filter((id) => kids.some((k) => k.id === id));
+    return picked.length ? picked : (forDefault[sizeId] ?? []);
+  };
+  // Tap an initial to add or remove that child; a line is always for at least one.
+  const toggleFor = (categoryId: string, sizeId: string, id: string) => {
+    const now = forOf(categoryId, sizeId);
+    const next = now.includes(id) ? now.filter((x) => x !== id) : [...now, id];
+    if (next.length) setForMap((m) => ({ ...m, [cartKey(categoryId, sizeId)]: kids.map((k) => k.id).filter((x) => next.includes(x)) }));
+  };
 
   const inCart = (categoryId: string, sizeId: string) => cart[cartKey(categoryId, sizeId)] ?? 0;
   const set = (categoryId: string, sizeId: string, n: number) => setCart((c) => setInCart(c, cartKey(categoryId, sizeId), n));
   const needOf = (categoryId: string, sizeId: string) => list.find((g) => g.categoryId === categoryId && g.sizeId === sizeId)?.need ?? 0;
-  const lines = cartLines(cart).map((l) => ({ ...l, childId: kids.length > 1 ? forOf(l.categoryId, l.sizeId) : undefined }));
+  const lines = cartLines(cart).map((l) => ({ ...l, childIds: kids.length > 1 ? forOf(l.categoryId, l.sizeId) : undefined }));
   const pieces = cartPieces(cart);
 
   async function bought() {
@@ -396,9 +407,9 @@ export function NeedsCart({ childId, legacyIds = [], kids = [], forDefault = {},
                       <span className="mt-1 flex items-center gap-1 text-xs text-muted" role="group" aria-label={`Who the ${name(l.categoryId)} is for`}>
                         For
                         {kids.map((k) => {
-                          const on = l.childId === k.id;
+                          const on = l.childIds?.includes(k.id) ?? false;
                           return (
-                            <button key={k.id} type="button" aria-pressed={on} title={k.name} onClick={() => setForMap((m) => ({ ...m, [cartKey(l.categoryId, l.sizeId)]: k.id }))}
+                            <button key={k.id} type="button" aria-pressed={on} title={k.name} onClick={() => toggleFor(l.categoryId, l.sizeId, k.id)}
                               className={`rounded-full p-0.5 ${on ? 'ring-2 ring-accent' : 'opacity-50'}`}>
                               <Initial letter={k.initial} name={k.name} tone={k.tone} size="md" />
                             </button>

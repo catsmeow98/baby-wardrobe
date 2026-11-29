@@ -247,7 +247,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
                         <div className="flex flex-wrap gap-2">
                           {CHILD_COLORS.map(([v, l]) => (
                             <label key={v} className="flex cursor-pointer items-center gap-1.5 rounded-full border border-line px-2 py-1 text-sm has-[:checked]:border-accent has-[:checked]:ring-1 has-[:checked]:ring-accent">
-                              <input type="radio" name="color" value={v} defaultChecked={v === ['sage', 'peach', 'sky', 'lilac', 'butter', 'rose'][ctx.children.length % 6]} className="sr-only" /><Swatch tone={v} />{l}
+                              <input type="radio" name="color" value={v} defaultChecked={v === CHILD_COLORS[ctx.children.length % CHILD_COLORS.length][0]} className="sr-only" /><Swatch tone={v} />{l}
                             </label>
                           ))}
                         </div>
