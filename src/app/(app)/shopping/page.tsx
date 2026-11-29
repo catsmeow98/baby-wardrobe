@@ -169,7 +169,7 @@ export default async function ShoppingPage({ searchParams }: { searchParams: Pro
                   {h.kind === 'earlier'
                     ? <b>Earlier</b>
                     : <Link className="font-bold text-accent underline" href={`/shopping/history?${h.kind === 'order' ? 'o' : 't'}=${h.key.slice(2)}`}>{h.name ?? 'In store'}</Link>}{' '}
-                  <span className="text-sm text-muted">· {h.kind === 'order' ? 'order' : h.kind === 'store' ? 'in store' : 'list'} · <LocalTime iso={h.at} /></span>
+                  <span className="text-sm text-muted">· {h.kind === 'order' ? 'order' : h.kind === 'store' ? 'in store' : 'list'} · <LocalTime iso={h.at} /></span>{h.returned && <span className="text-sm font-bold text-bad"> · Returned</span>}
                 </p>
                 <p className="text-sm text-muted">
                   {h.lines.map((l, i) => {

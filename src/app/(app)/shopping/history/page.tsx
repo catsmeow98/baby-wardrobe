@@ -8,6 +8,8 @@ import { Pill } from '@/components/pill';
 import { sizeName } from '@/lib/db';
 import { loadHistory } from '@/lib/history-data';
 import { signedUrls } from '@/lib/photos';
+import { ReturnOrder } from '@/components/return-order';
+import { FormMessage } from '@/components/form-message';
 
 export const metadata: Metadata = { title: 'Shopping history' };
 
@@ -18,7 +20,7 @@ const isId = (v: string | undefined) => Boolean(v && /^[0-9a-f-]{36}$/i.test(v))
  * closet items that came from it, with their photos. Items are linked to their trip when a trip's photos are saved; older
  * ones were not, so they cannot be shown.
  */
-export default async function HistoryEntryPage({ searchParams }: { searchParams: Promise<{ o?: string; t?: string }> }) {
+export default async function HistoryEntryPage({ searchParams }: { searchParams: Promise<{ o?: string; t?: string; ok?: string; error?: string }> }) {
   const sp = await searchParams;
   const ctx = await getContext();
   if (!ctx.active) return <NoChild />;
@@ -71,8 +73,9 @@ export default async function HistoryEntryPage({ searchParams }: { searchParams:
       <Link href="/shopping" className="text-sm text-accent underline">← Shopping</Link>
       <div>
         <h1 className="font-display text-2xl font-bold">{entry.name ?? (entry.kind === 'store' ? 'In store' : 'Shopping')}</h1>
-        <p className="text-muted">{entry.kind === 'order' ? 'Order' : 'Bought in store'} · <LocalTime iso={entry.at} /></p>
+        <p className="text-muted">{entry.kind === 'order' ? 'Order' : 'Bought in store'} · <LocalTime iso={entry.at} />{entry.returned && <> · <b className="text-bad">Returned</b></>}</p>
       </div>
+      <FormMessage error={sp.error} message={sp.ok} />
 
       <section className="rounded-xl border border-line bg-surface p-4">
         <h2 className="font-display text-lg font-bold">What was bought</h2>
@@ -129,6 +132,17 @@ export default async function HistoryEntryPage({ searchParams }: { searchParams:
           </ul>
         )}
       </section>
+
+      {orderId && !entry.returned && (
+        <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-4">
+          <h2 className="font-display text-lg font-bold">Sent it back?</h2>
+          <ReturnOrder orderId={orderId} items={items.filter((i) => !i.needs_details).map((i) => {
+            const path = cover.get(i.id);
+            const from = sizeText(i.fit_from_size_id);
+            return { id: i.id, name: i.name, detail: `${ctx.catById.get(i.category_id)?.name ?? 'Item'}${from ? ` · ${from}` : ''}`, url: path ? urls.get(path) : undefined };
+          })} />
+        </section>
+      )}
     </>
   );
 }

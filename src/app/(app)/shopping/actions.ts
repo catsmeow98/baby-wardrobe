@@ -272,3 +272,26 @@ export async function receiveCart(lines: unknown, name?: unknown): Promise<{ sav
     ? { saved, trip: done }
     : { saved, trip: done, error: `${saved.length} of ${parsed.data.length} cart lines were saved. The rest are still in the cart; try again.` };
 }
+
+/**
+ * Returns an order after it arrived (everything on it counts as cancelled and it shows as Returned), or deletes it outright
+ * (mode "delete", for mistakes). Either way pieces still waiting for photos go, and the ticked closet items from the order
+ * are deleted.
+ */
+export async function returnOrder(formData: FormData) {
+  const id = uuid.safeParse(formData.get('orderId'));
+  const mode = formData.get('mode') === 'delete' ? 'delete' : 'return';
+  const page = id.success ? `/shopping/history?o=${id.data}` : '/shopping';
+  if (!id.success) return redirect(withParams('/shopping', { error: 'That order could not be found.' }));
+  const remove = formData.getAll('remove').map(String).filter((v) => uuid.safeParse(v).success);
+  if (mode === 'delete' && formData.get('confirm') !== 'yes') return redirect(withParams(page, { error: 'Tick the box to confirm deleting the order.' }));
+  const ctx = await getContext();
+  const { data, error } = await ctx.supabase.rpc('return_order', { p_order: id.data, p_remove: remove, p_delete: mode === 'delete' });
+  if (error) return redirect(withParams(page, { error: 'That order could not be changed. Try again.' }));
+  ['/shopping', '/closet', '/dashboard', '/goals'].forEach((p) => revalidatePath(p));
+  const n = Number(data ?? 0);
+  const removed = n ? ` ${n} item${n === 1 ? '' : 's'} removed from the closet.` : '';
+  return mode === 'delete'
+    ? redirect(withParams('/shopping', { ok: `Order deleted.${removed}` }))
+    : redirect(withParams(page, { ok: `Order marked returned.${removed}` }));
+}

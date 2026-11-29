@@ -9,6 +9,8 @@ export interface HistoryEntry {
   /** When it was ordered (orders) or bought (in store), or the day (earlier). ISO. */
   at: string;
   lines: HistoryLine[];
+  /** An order sent back (everything on it counts as cancelled). */
+  returned?: boolean;
 }
 
 type ItemRow = { id: string; category_id: string; size_id: string; quantity_ordered: number; quantity_received: number; quantity_needed: number; quantity_cancelled?: number; status: string; order_id: string | null; updated_at: string };
@@ -28,7 +30,7 @@ function add(lines: HistoryLine[], l: HistoryLine) {
  */
 export async function loadHistory(ctx: Ctx, childId: string, limit = 30): Promise<HistoryEntry[]> {
   const [{ data: orders }, { data: items }, { data: receipts }] = await Promise.all([
-    ctx.supabase.from('shopping_orders').select('id, name, ordered_at').eq('child_id', childId),
+    ctx.supabase.from('shopping_orders').select('*').eq('child_id', childId),
     ctx.supabase.from('shopping_items').select('id, category_id, size_id, quantity_ordered, quantity_received, quantity_needed, quantity_cancelled, status, order_id, updated_at').eq('child_id', childId),
     ctx.supabase.from('shopping_receipts').select('shopping_item_id, trip_id, trip_name, received_at, quantity_received'),
   ]);
@@ -39,7 +41,7 @@ export async function loadHistory(ctx: Ctx, childId: string, limit = 30): Promis
   const out: HistoryEntry[] = [];
 
   // Orders: done once nothing is still to arrive.
-  for (const o of (orders ?? []) as { id: string; name: string; ordered_at: string }[]) {
+  for (const o of (orders ?? []) as { id: string; name: string; ordered_at: string; returned_at?: string | null }[]) {
     const its = rows.filter((r) => r.order_id === o.id);
     if (!its.length || its.some((r) => r.status === 'ordered' || r.status === 'partially_received' || r.status === 'needed')) continue;
     const lines: HistoryLine[] = [];
@@ -51,7 +53,7 @@ export async function loadHistory(ctx: Ctx, childId: string, limit = 30): Promis
         cancelled: notBought + (r.status === 'cancelled' ? r.quantity_ordered - r.quantity_received : 0),
       });
     }
-    out.push({ key: `o:${o.id}`, kind: 'order', name: o.name, at: o.ordered_at, lines });
+    out.push({ key: `o:${o.id}`, kind: 'order', name: o.name, at: o.ordered_at, lines, returned: Boolean(o.returned_at) });
   }
 
   // In-store trips: received in a trip, not part of an order.
