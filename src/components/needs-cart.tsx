@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { ItemIcon } from '@/components/item-icon';
 import { Sheet } from '@/components/sheet';
+import { GoalStepper } from '@/components/goal-stepper';
 import { defaultOrderName } from '@/components/order-select';
 import { btnCls, btnGhostCls, inputCls } from '@/components/ui';
 import { MAX_IN_CART, cartKey, cartLines, cartPieces, cartStorageKey, leftToFind, parseCart, setInCart, type Cart } from '@/lib/cart';
@@ -11,7 +12,11 @@ import Link from 'next/link';
 import { closetPieces, markCartBought, receiveCart, type ClosetPiece } from '@/app/(app)/shopping/actions';
 
 /** One need: an item type in a size, with its goal and what is owned and coming. */
-export interface NeedsListRow { categoryId: string; sizeId: string; sizeOrder: number; sizeLabel: string; months?: string; goal: number; owned: number; incoming: number; need: number }
+export interface NeedsListRow {
+  categoryId: string; sizeId: string; sizeOrder: number; sizeLabel: string; months?: string; goal: number; owned: number; incoming: number; need: number;
+  /** Goals mode: false for an item type with no goal in this size (shown with Show all item types). */
+  tracked?: boolean;
+}
 export interface CellInfo { goal: number; owned: number; incoming: number }
 export interface TypeInfo { name: string; icon: string; group: string }
 
@@ -22,8 +27,12 @@ const GROUP_KEY = 'bw-needs-group';
  * how many are in the cart. A bar at the bottom shows the cart; Check out opens it, where everything can be marked bought
  * and received, or ordered. The cart is kept on this device only, one per child.
  */
-export function NeedsCart({ childId, list, types, sizeLabels, allSizes, currentSize }: {
+export function NeedsCart({ childId, list, types, sizeLabels, allSizes, currentSize, mode = 'shop', initialChip = '' }: {
   childId: string;
+  /** Shop: −/+ fills the cart. Goals: the same list, every goal in it, and −/+ changes the goal. */
+  mode?: 'shop' | 'goals';
+  /** A size order to start on (grouped by size), such as from Home's progress by size. */
+  initialChip?: string;
   list: NeedsListRow[];
   types: Record<string, TypeInfo>;
   /** Every size's label by id, for cart lines that are not needs. */
@@ -34,14 +43,14 @@ export function NeedsCart({ childId, list, types, sizeLabels, allSizes, currentS
 }) {
   // By size or by item, remembered on this device.
   const [group, setGroup] = useState<'size' | 'item'>('size');
-  const [chipPick, setChip] = useState<string>('');
+  const [chipPick, setChip] = useState<string>(initialChip);
   useEffect(() => {
     try {
-      if (window.localStorage.getItem(GROUP_KEY) === 'item') setGroup('item');
+      if (window.localStorage.getItem(GROUP_KEY) === 'item' && !initialChip) setGroup('item');
     } catch {
       // No storage: by size.
     }
-  }, []);
+  }, [initialChip]);
   const pickGroup = (g: 'size' | 'item') => {
     setGroup(g);
     setChip('');
@@ -153,6 +162,7 @@ export function NeedsCart({ childId, list, types, sizeLabels, allSizes, currentS
 
   const name = (categoryId: string) => types[categoryId]?.name ?? 'Item';
   const icon = (categoryId: string) => types[categoryId]?.icon ?? 'g_other';
+  const goals = mode === 'goals';
   // Chips: sizes (grouped by size) or item groups (grouped by item), only ones that have needs.
   const chips: { key: string; label: string }[] = group === 'size'
     ? [...new Map(list.map((g) => [String(g.sizeOrder), { key: String(g.sizeOrder), label: `${g.sizeLabel}${g.sizeOrder === currentSize ? ' · now' : ''}` }])).values()]
@@ -193,37 +203,46 @@ export function NeedsCart({ childId, list, types, sizeLabels, allSizes, currentS
         </div>
       )}
       {sections.length === 0 ? (
-        <p className="rounded-xl border border-dashed border-line p-6 text-center text-muted">{list.length ? 'Nothing needed here.' : 'Nothing is needed right now. Set goals to see what to buy.'}</p>
+        <p className="rounded-xl border border-dashed border-line p-6 text-center text-muted">{goals ? 'No goals here yet. Show all item types (in ⋯) to set some, or take the goal survey.' : list.length ? 'Nothing needed here.' : 'Nothing is needed right now. Set goals to see what to buy.'}</p>
       ) : sections.map((sec) => (
         <section key={sec.key} className="rounded-xl border border-line bg-surface px-4 pb-1 pt-3">
           <div className="flex items-center justify-between gap-2">
             <h2 className={group === 'size' ? 'text-xs font-semibold uppercase tracking-wide text-muted' : 'flex items-center gap-2 font-bold'}>
               {group === 'item' && <ItemIcon itemKey={icon(sec.key)} size={24} className="shrink-0 text-accent" />}{sec.title}
             </h2>
-            <span className="text-xs text-muted">need {sec.rows.reduce((t, g) => t + leftToFind(g.need, inCart(g.categoryId, g.sizeId)), 0)}</span>
+            <span className="text-xs text-muted">{goals ? `${sec.rows.reduce((t, g) => t + Math.min(g.owned, g.goal), 0)} of ${sec.rows.reduce((t, g) => t + (g.tracked === false ? 0 : g.goal), 0)} owned` : `need ${sec.rows.reduce((t, g) => t + leftToFind(g.need, inCart(g.categoryId, g.sizeId)), 0)}`}</span>
           </div>
           <ul className="mt-1">
             {sec.rows.map((g) => {
               const got = inCart(g.categoryId, g.sizeId);
               const rest = leftToFind(g.need, got);
               return (
-                <li key={cartKey(g.categoryId, g.sizeId)} className="flex min-h-16 items-center gap-3 border-t border-line py-2 first:border-t-0">
-                  <button type="button" className="flex min-w-0 flex-1 items-center gap-3 text-left"
+                <li key={cartKey(g.categoryId, g.sizeId)} className={`flex min-h-16 items-center gap-3 border-t border-line py-2 first:border-t-0 ${goals && (g.tracked === false || g.goal === 0) ? 'opacity-70 focus-within:opacity-100' : ''}`}>
+                  <button type="button" disabled={goals} className="flex min-w-0 flex-1 items-center gap-3 text-left disabled:cursor-default"
                     onClick={() => setOpen({ categoryId: g.categoryId, sizeId: g.sizeId, need: g.need, info: { goal: g.goal, owned: g.owned, incoming: g.incoming } })}>
                     {group === 'size' && <ItemIcon itemKey={icon(g.categoryId)} size={26} className="shrink-0 text-accent" />}
                     <span className="flex min-w-0 flex-col">
                       <b className="truncate text-sm">{group === 'size' ? name(g.categoryId) : g.sizeLabel}{group === 'item' && g.months && <span className="font-normal text-muted"> · {g.months}</span>}</b>
-                      <span className="text-xs text-muted">{g.owned} of {g.goal}{g.incoming ? ` · ${g.incoming} coming` : ''} · {rest === 0 ? <span className="text-good">covered</span> : `need ${rest}`}</span>
+                      {goals ? (
+                        <span className="text-xs text-muted">
+                          {g.owned} owned{g.incoming ? ` · ${g.incoming} coming` : ''}
+                          {g.tracked !== false && g.goal > 0 && (g.need > 0 ? <> · <b className="text-warn">need {g.need}</b></> : <> · <span className="text-good">covered</span></>)}
+                        </span>
+                      ) : (
+                        <span className="text-xs text-muted">{g.owned} of {g.goal}{g.incoming ? ` · ${g.incoming} coming` : ''} · {rest === 0 ? <span className="text-good">covered</span> : `need ${rest}`}</span>
+                      )}
                     </span>
                   </button>
-                  <CartStepper label={`${name(g.categoryId)} ${g.sizeLabel}`} n={got} onChange={(n) => set(g.categoryId, g.sizeId, n)} />
+                  {goals
+                    ? <GoalStepper key={`${g.categoryId}:${g.sizeId}`} categoryId={g.categoryId} sizeId={g.sizeId} target={g.tracked === false ? null : g.goal} label={`${name(g.categoryId)} ${g.sizeLabel}`} />
+                    : <CartStepper label={`${name(g.categoryId)} ${g.sizeLabel}`} n={got} onChange={(n) => set(g.categoryId, g.sizeId, n)} />}
                 </li>
               );
             })}
           </ul>
         </section>
       ))}
-      <button type="button" className="self-center text-sm text-accent underline" onClick={() => setAdding(true)}>+ Add something not on the list</button>
+      {!goals && <button type="button" className="self-center text-sm text-accent underline" onClick={() => setAdding(true)}>+ Add something not on the list</button>}
       {adding && (
         <Sheet onClose={() => setAdding(false)} label="Add something not on the list">
           <h2 className="font-display text-lg font-bold">Add something not on the list</h2>
@@ -232,9 +251,9 @@ export function NeedsCart({ childId, list, types, sizeLabels, allSizes, currentS
       )}
 
       {/* Room at the end of the page so the cart bar never covers the last lines. */}
-      {pieces > 0 && <div aria-hidden="true" className="h-16" />}
+      {pieces > 0 && !goals && <div aria-hidden="true" className="h-16" />}
       {/* The cart bar, above the phone's bottom navigation. */}
-      {pieces > 0 && !open && !showCart && (
+      {pieces > 0 && !goals && !open && !showCart && (
         <button type="button" onClick={() => setShowCart(true)}
           className="fixed inset-x-3 bottom-[calc(var(--nav-h,0px)+0.75rem)] z-30 mx-auto flex max-w-md items-center justify-between gap-3 rounded-2xl bg-ink py-2 pl-4 pr-2 text-left text-bg shadow-lg md:bottom-6">
           <span className="flex min-w-0 flex-col">

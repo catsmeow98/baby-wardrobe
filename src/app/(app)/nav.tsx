@@ -4,16 +4,15 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 
-/** [path, label, other paths that keep this tab highlighted]. The survey lives under Goals; item types and brands under Settings. */
+/** [path, label, other paths that keep this tab highlighted]. Goals and the survey live under Shopping; item types and brands under Settings. */
 type Entry = readonly [string, string, readonly string[]];
 const MAIN: readonly Entry[] = [
   ['/dashboard', 'Home', []],
   ['/closet', 'Closet', []],
-  ['/shopping', 'Shopping', []],
-  ['/goals', 'Goals', ['/survey']],
+  ['/shopping', 'Shopping', ['/goals', '/survey']],
+  ['/outfits', 'Outfits', []],
 ];
 const MORE: readonly Entry[] = [
-  ['/outfits', 'Outfits', []],
   ['/forecast', 'Forecast', []],
   ['/settings', 'Settings', ['/children', '/categories', '/brands']],
 ];
@@ -23,8 +22,8 @@ const isOn = (path: string, [href, , also]: Entry) => [href, ...also].some((p) =
 const ICONS: Record<string, string> = {
   Home: 'M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z',
   Closet: 'M8 3l4 3 4-3 5 4-3 3v11H6V10L3 7z',
-  Outfits: 'M4 6h16M4 12h16M4 18h16',
-  Goals: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zm0 5a4 4 0 1 0 0 8 4 4 0 0 0 0-8z',
+  Shopping: 'M5 8h14l-1 12a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1zM9 8V6a3 3 0 0 1 6 0v2',
+  Outfits: 'M9 3h6l1 4-2 1v2l4 11H6l4-11V8L8 7z',
   More: 'M5 12h.01M12 12h.01M19 12h.01',
 };
 

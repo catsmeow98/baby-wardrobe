@@ -6,7 +6,7 @@ import { FormMessage } from '@/components/form-message';
 import { NoChild } from '@/components/no-child';
 import { sizeName } from '@/lib/db';
 import type { GoalRow, ItemRow, ShoppingRow } from '@/lib/db';
-import { goalProgress } from '@/lib/domain';
+import { goalProgress, incomingFor, ownedFor } from '@/lib/domain';
 import { currentUrl } from '@/lib/back';
 import { NeedsCart } from '@/components/needs-cart';
 import { TripCard } from '@/components/trip-card';
@@ -19,18 +19,23 @@ import { ShowMoreList } from '@/components/show-more-list';
 import { loadTrips } from '@/lib/trips-data';
 import { iconForType } from '@/lib/item-icons';
 import { OrderMenu } from '@/components/order-menu';
+import { btnGhostCls, inputCls } from '@/components/ui';
+import { copyGoals } from '../goals/actions';
 
 export const metadata: Metadata = { title: 'Shopping' };
 
 type Tab = 'need' | 'orders' | 'history';
 
-export default async function ShoppingPage({ searchParams }: { searchParams: Promise<{ error?: string; ok?: string; trip?: string; tab?: string }> }) {
+export default async function ShoppingPage({ searchParams }: { searchParams: Promise<{ error?: string; ok?: string; trip?: string; tab?: string; mode?: string; all?: string; size?: string }> }) {
   const sp = await searchParams;
   const ctx = await getContext();
   if (!ctx.active) return <NoChild />;
   const child = ctx.active;
   const tab: Tab = sp.tab === 'orders' || sp.tab === 'history' ? sp.tab : 'need';
-  const here = currentUrl('/shopping', { tab: tab === 'need' ? undefined : tab });
+  // On Need: Shop (the cart) or Goals (the same list, every goal, −/+ changes the goal).
+  const mode = tab === 'need' && sp.mode === 'goals' ? 'goals' : 'shop';
+  const showAll = mode === 'goals' && sp.all === '1';
+  const here = currentUrl('/shopping', { tab: tab === 'need' ? undefined : tab, mode: mode === 'goals' ? 'goals' : undefined, all: showAll ? '1' : undefined });
 
   const [{ data: itemRows }, { data: goalRows }, { data: shopRows }, orders, months] = await Promise.all([
     ctx.supabase.from('inventory_items').select('*').eq('child_id', child.id),
@@ -43,7 +48,10 @@ export default async function ShoppingPage({ searchParams }: { searchParams: Pro
   // Just received (a Receive, or Bought & received in the cart): offer to add photos for that trip.
   const tripId = sp.trip && /^[0-9a-f-]{36}$/i.test(sp.trip) ? sp.trip : undefined;
   const justReceived = tripId ? (await loadTrips(ctx, child.id, tripId))[0] : undefined;
-  const progress = goalProgress(toGoals((goalRows ?? []) as GoalRow[], ctx), toInventory((itemRows ?? []) as ItemRow[], ctx), toShopping(shopRowsT, ctx));
+  const goals = toGoals((goalRows ?? []) as GoalRow[], ctx);
+  const inventory = toInventory((itemRows ?? []) as ItemRow[], ctx);
+  const shopping = toShopping(shopRowsT, ctx);
+  const progress = goalProgress(goals, inventory, shopping);
   const visibleIds = new Set(ctx.categories.map((c) => c.id));
   const gaps = progress
     .filter((p) => p.remaining > 0 && (ctx.currentSize === null || p.size >= ctx.currentSize) && visibleIds.has(p.categoryId))
@@ -64,6 +72,24 @@ export default async function ShoppingPage({ searchParams }: { searchParams: Pro
   const tabs: [Tab, string][] = [['need', `Need${needCount ? ` · ${needCount}` : ''}`], ['orders', `Orders${orders.length ? ` · ${orders.length}` : ''}`], ['history', 'History']];
   const allSizes = ctx.sizes.map((z) => ({ sizeId: z.id, label: sizeName(z) }));
   const types = ctx.categories.map((c) => ({ id: c.id, name: c.name, icon: iconForType(c) }));
+  const from = ctx.currentSize ?? 0;
+  const rowFor = (categoryId: string, order: number, target: number | null) => {
+    const z = ctx.sizeByOrder.get(order)!;
+    const owned = ownedFor(inventory, child.id, categoryId, order);
+    const incoming = incomingFor(shopping, child.id, categoryId, order);
+    return { categoryId, sizeId: z.id, sizeOrder: order, sizeLabel: sizeName(z), months: months[order], goal: target ?? 0, owned, incoming, need: Math.max(0, (target ?? 0) - owned - incoming), tracked: target !== null };
+  };
+  // Goals mode: every goal from the current size up; with Show all, every item type in those sizes (or the current and
+  // next size when there are no goals yet).
+  const goalSizes = [...new Set(goals.filter((g) => g.size >= from).map((g) => g.size))].sort((a, b) => a - b);
+  const allSizesShown = goalSizes.length ? goalSizes : [from, from + 1].filter((o) => ctx.sizeByOrder.has(o));
+  const goalList = mode !== 'goals' ? [] : showAll
+    ? allSizesShown.flatMap((o) => ctx.categories.map((c) => rowFor(c.id, o, goals.find((g) => g.categoryId === c.id && g.size === o)?.target ?? null)))
+    : goals.filter((g) => g.size >= from && visibleIds.has(g.categoryId))
+      .sort((a, b) => a.size - b.size || (ctx.catById.get(a.categoryId)?.sort_order ?? 0) - (ctx.catById.get(b.categoryId)?.sort_order ?? 0))
+      .map((g) => rowFor(g.categoryId, g.size, g.target));
+  const copyFrom = ctx.sizes.filter((z) => goals.some((g) => g.size === z.sort_order && g.target > 0));
+  const menuItem = 'rounded-lg px-3 py-2.5 hover:bg-accent-soft';
 
   return (
     <>
@@ -71,9 +97,32 @@ export default async function ShoppingPage({ searchParams }: { searchParams: Pro
         <h1 className="font-display text-2xl font-bold">Shopping</h1>
         <details className="relative">
           <summary className="flex size-10 cursor-pointer list-none items-center justify-center rounded-full border border-line bg-surface text-xl leading-none [&::-webkit-details-marker]:hidden" aria-label="More shopping options">⋯</summary>
-          <div className="absolute right-0 z-20 mt-2 flex w-64 flex-col gap-2 rounded-xl border border-line bg-surface p-3 shadow-lg">
-            <span className="text-sm text-muted">Everything still to buy, as text for a note or message.</span>
-            <CopyButton text={listText} label="Copy shopping list" />
+          <div className="absolute right-0 z-20 mt-2 flex w-72 flex-col gap-1 rounded-xl border border-line bg-surface p-2 text-sm shadow-lg">
+            {mode === 'goals' ? (
+              <>
+                <Link className={menuItem} href="/survey">{goals.length ? 'Retake goal survey' : 'Take goal survey'}</Link>
+                <Link className={menuItem} href={showAll ? '/shopping?mode=goals' : '/shopping?mode=goals&all=1'}>{showAll ? 'Show only item types with goals' : 'Show all item types'}</Link>
+                {copyFrom.length > 0 && (
+                  <form action={copyGoals} className="flex flex-col gap-2 border-t border-line px-3 pb-1 pt-3">
+                    <input type="hidden" name="back" value="/goals" />
+                    <span className="font-semibold">Copy goals</span>
+                    <label className="flex items-center justify-between gap-2">From
+                      <select className={`${inputCls} w-36`} name="fromSizeId" defaultValue={copyFrom[0].id}>{copyFrom.map((z) => <option key={z.id} value={z.id}>{sizeName(z)}</option>)}</select>
+                    </label>
+                    <label className="flex items-center justify-between gap-2">Into
+                      <select className={`${inputCls} w-36`} name="sizeId" defaultValue={(ctx.sizes.find((z) => z.sort_order > copyFrom[copyFrom.length - 1].sort_order) ?? ctx.sizes[ctx.sizes.length - 1]).id}>{ctx.sizes.map((z) => <option key={z.id} value={z.id}>{sizeName(z)}</option>)}</select>
+                    </label>
+                    <button className={btnGhostCls} type="submit">Copy</button>
+                    <span className="text-xs text-muted">Only fills item types the size has no goal for.</span>
+                  </form>
+                )}
+              </>
+            ) : (
+              <div className="flex flex-col gap-2 p-1">
+                <span className="text-muted">Everything still to buy, as text for a note or message.</span>
+                <CopyButton text={listText} label="Copy shopping list" />
+              </div>
+            )}
           </div>
         </details>
       </div>
@@ -90,13 +139,25 @@ export default async function ShoppingPage({ searchParams }: { searchParams: Pro
       </nav>
 
       {tab === 'need' && (
+        <div className="flex items-center justify-between gap-3">
+          <div role="group" aria-label="Shop or edit goals" className="inline-grid w-48 grid-cols-2 gap-1 rounded-xl border border-line bg-surface p-1 text-sm font-bold">
+            <Link href="/shopping" aria-current={mode === 'shop' ? 'true' : undefined} className={`flex h-8 items-center justify-center rounded-lg ${mode === 'shop' ? 'bg-accent text-accent-ink' : 'text-muted'}`}>🛒 Shop</Link>
+            <Link href="/shopping?mode=goals" aria-current={mode === 'goals' ? 'true' : undefined} className={`flex h-8 items-center justify-center rounded-lg ${mode === 'goals' ? 'bg-hi text-hi-ink' : 'text-muted'}`}>◎ Goals</Link>
+          </div>
+          {mode === 'goals' && <span className="text-xs text-muted">Changes save as you tap</span>}
+        </div>
+      )}
+      {tab === 'need' && (
         <NeedsCart
+          key={mode + (showAll ? '-all' : '')}
+          mode={mode}
+          initialChip={sp.size && /^\d+$/.test(sp.size) ? sp.size : ''}
           childId={child.id}
           currentSize={ctx.currentSize}
           types={Object.fromEntries(ctx.categories.map((c) => [c.id, { name: c.name, icon: iconForType(c), group: c.grp }]))}
           sizeLabels={Object.fromEntries(ctx.sizes.map((z) => [z.id, months[z.sort_order] ? `${sizeName(z)} · ${months[z.sort_order]}` : sizeName(z)]))}
           allSizes={allSizes}
-          list={gaps.flatMap((g) => {
+          list={mode === 'goals' ? goalList : gaps.flatMap((g) => {
             const z = ctx.sizeByOrder.get(g.size);
             return z ? [{ categoryId: g.categoryId, sizeId: z.id, sizeOrder: g.size, sizeLabel: sizeName(z), months: months[g.size], goal: g.target, owned: g.owned, incoming: g.incoming, need: g.remaining }] : [];
           })}

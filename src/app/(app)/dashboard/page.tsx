@@ -90,7 +90,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
       {items.length === 0 && (
         <div className="rounded-xl border border-dashed border-line p-6 text-center">
           <p className="mb-3 text-muted">The closet is empty. Add what {child.name} already has, then set goals.</p>
-          <Link className={btnGhostCls} href="/goals">Set goals</Link>
+          <Link className={btnGhostCls} href="/shopping?mode=goals">Set goals</Link>
         </div>
       )}
 
@@ -151,7 +151,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
                 <div className="h-2 rounded-full bg-accent-ink/25"><div className="h-2 rounded-full bg-accent-ink" style={{ width: `${Math.min(100, comp.percent ?? 0)}%` }} /></div>
               </div>
             ) : (
-              <Link className="text-sm underline" href="/goals">Set goals for {sizeName(curSize)}</Link>
+              <Link className="text-sm underline" href="/shopping?mode=goals">Set goals for {sizeName(curSize)}</Link>
             )}
             {!f && <Link className="text-xs underline opacity-90" href="/forecast">Add a measurement to see when the next size comes</Link>}
           </>
@@ -163,7 +163,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
       <section className={`${cardCls} px-4 pb-1 pt-3`}>
         <div className="flex items-baseline justify-between">
           <h2 className={headCls}>Biggest gaps</h2>
-          <Link className="text-sm text-accent underline" href="/goals">All goals</Link>
+          <Link className="text-sm text-accent underline" href="/shopping?mode=goals">All goals</Link>
         </div>
         {gaps.length === 0 ? (
           <p className="py-4 text-center text-sm text-muted">{progress.length ? 'Every goal is covered.' : 'No goals yet. Set some on Goals, or take the goal survey there.'}</p>
@@ -195,7 +195,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
               const p = sizeProgress(progress, child.id, order);
               return (
                 <li key={order} className="contents">
-                  <Link href={`/goals?size=${order}`} className="flex flex-col leading-tight">
+                  <Link href={`/shopping?mode=goals&size=${order}`} className="flex flex-col leading-tight">
                     <b>{z ? sizeName(z) : ''}</b>
                     {months[order] && <span className="text-xs text-muted">{months[order]}</span>}
                   </Link>
