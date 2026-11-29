@@ -295,3 +295,27 @@ export async function returnOrder(formData: FormData) {
     ? redirect(withParams('/shopping', { ok: `Order deleted.${removed}` }))
     : redirect(withParams(page, { ok: `Order marked returned.${removed}` }));
 }
+
+const editLineSchema = z.union([
+  z.object({ item: uuid, qty: z.number().int().min(0).max(999) }),
+  z.object({ categoryId: uuid, sizeId: uuid, qty: z.number().int().min(1).max(999) }),
+]);
+
+/**
+ * Edits an order after it was placed: its name, how many of each item (not below what arrived; 0 takes an item off when none
+ * of it arrived), and new items. All or nothing. Taking every item off deletes the order.
+ */
+export async function editOrder(orderId: unknown, name: unknown, lines: unknown): Promise<{ error?: string }> {
+  const id = uuid.safeParse(orderId);
+  const n = orderNameSchema.safeParse(name);
+  const ls = z.array(editLineSchema).max(100).safeParse(lines);
+  if (!id.success) return { error: 'That order could not be found.' };
+  if (!n.success) return { error: 'Give the order a name (up to 80 characters).' };
+  if (!ls.success) return { error: 'Use whole numbers from 0 to 999.' };
+  const ctx = await getContext();
+  const payload = ls.data.map((l) => ('item' in l ? { item: l.item, qty: l.qty } : { category_id: l.categoryId, size_id: l.sizeId, qty: l.qty }));
+  const { error } = await ctx.supabase.rpc('edit_order', { p_order: id.data, p_name: n.data, p_lines: payload });
+  if (error) return { error: message(error, 'We could not save those changes.') };
+  refresh();
+  return {};
+}
