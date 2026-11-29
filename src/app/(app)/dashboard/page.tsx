@@ -1,16 +1,15 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import type { ReactNode } from 'react';
 import { getContext, toGoals, toInventory, toShopping } from '@/lib/context';
 import { NoChild } from '@/components/no-child';
 import { SetupBanner } from '@/components/setup-banner';
-import { Pill } from '@/components/pill';
-import { ProgressBar } from '@/components/progress-bar';
 import { btnCls, btnGhostCls } from '@/components/ui';
 import { FormMessage } from '@/components/form-message';
-import { FIT_LABELS, sizeName } from '@/lib/db';
+import { sizeName } from '@/lib/db';
 import { loadSizeMonths } from '@/lib/size-months';
 import type { GoalRow, ItemRow, ShoppingRow } from '@/lib/db';
-import { KEPT_STATUSES, countFitting, fitStateFor, goalProgress, sizeProgress, transition, type FitState } from '@/lib/domain';
+import { KEPT_STATUSES, goalProgress, sizeProgress, transition } from '@/lib/domain';
 import { forecastFor, loadMeasurements } from '@/lib/forecast-data';
 import { TypeIcon } from '@/components/item-icon';
 import { TripCard } from '@/components/trip-card';
@@ -19,29 +18,37 @@ import { ReceiveOrder } from '@/components/receive-order';
 import { LocalTime } from '@/components/local-time';
 import { loadOpenOrders } from '@/lib/orders-data';
 import { iconForType } from '@/lib/item-icons';
+import { AddToCart } from '@/components/add-to-cart';
 
-export const metadata: Metadata = { title: 'Dashboard' };
+export const metadata: Metadata = { title: 'Home' };
 
-function Stat({ label, value, note }: { label: string; value: React.ReactNode; note: string }) {
+const monthOf = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', year: 'numeric', timeZone: 'UTC' });
+const cardCls = 'rounded-xl border border-line bg-surface';
+const headCls = 'text-xs font-semibold uppercase tracking-wide text-muted';
+
+/** One To do row: an icon, what it is, and the one thing to do about it. */
+function TodoRow({ icon, tone, title, note, action }: { icon: ReactNode; tone: 'warn' | 'accent' | 'muted'; title: ReactNode; note: ReactNode; action: ReactNode }) {
+  const toneCls = tone === 'warn' ? 'bg-warn-soft text-warn' : tone === 'accent' ? 'bg-accent-soft text-accent' : 'bg-line text-muted';
   return (
-    <div className="flex flex-col gap-0.5 rounded-xl border border-line bg-surface p-4">
-      <span className="text-xs font-medium uppercase tracking-wide text-muted">{label}</span>
-      <span className="font-display text-3xl font-bold tabular-nums">{value}</span>
-      <span className="text-sm text-muted">{note}</span>
-    </div>
+    <li className="flex min-h-14 items-center gap-3 border-t border-line py-2 first:border-t-0">
+      <span aria-hidden="true" className={`flex size-9 shrink-0 items-center justify-center rounded-lg ${toneCls}`}>{icon}</span>
+      <span className="flex min-w-0 flex-1 flex-col"><b className="truncate text-sm">{title}</b><span className="text-xs text-muted">{note}</span></span>
+      <span className="shrink-0">{action}</span>
+    </li>
   );
 }
 
-const monthOf = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', year: 'numeric', timeZone: 'UTC' });
-const FIT_ORDER: FitState[] = ['fits', 'notyet', 'outgrown', 'unknown'];
+const box = <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M3 7l9-4 9 4-9 4zM3 7v10l9 4 9-4V7M12 11v10" /></svg>;
+const camera = <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M4 8h3l2-3h6l2 3h3v11H4z" /><circle cx="12" cy="13" r="3.5" /></svg>;
+const ruler = <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M3 16 16 3l5 5L8 21zM7 12l2 2M10 9l2 2M13 6l2 2" /></svg>;
 
-export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ trip?: string; ok?: string; error?: string }> }) {
+export default async function HomePage({ searchParams }: { searchParams: Promise<{ trip?: string; ok?: string; error?: string }> }) {
   const sp = await searchParams;
   const ctx = await getContext();
   if (!ctx.active) return <><SetupBanner ctx={ctx} /><NoChild /></>;
   const child = ctx.active;
   const [trips, orders, months] = await Promise.all([loadTrips(ctx, child.id), loadOpenOrders(ctx, child.id), loadSizeMonths(ctx)]);
-  // Just received an order from here: offer photos for it (Later leaves it in the list below).
+  // Just received an order from here: offer photos for it (Later leaves it in To do).
   const justReceived = sp.trip ? trips.find((t) => t.id === sp.trip) : undefined;
   const typeName = (id: string) => ctx.catById.get(id)?.name ?? 'Item';
   const sizeOf = (id: string) => { const z = ctx.sizeById.get(id); return z ? sizeName(z) : ''; };
@@ -52,186 +59,126 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     ctx.supabase.from('inventory_photos').select('inventory_item_id'),
   ]);
   const rawItems = (itemRows ?? []) as ItemRow[];
-  // Items with no photo (not counting ones still waiting on a shopping trip, which have their own list).
   const pictured = new Set(((photoRows ?? []) as { inventory_item_id: string }[]).map((p) => p.inventory_item_id));
   const noPhoto = rawItems.filter((r) => !r.needs_details && !pictured.has(r.id));
   const items = toInventory(rawItems, ctx);
-  const shopRowsT = (shopRows ?? []) as ShoppingRow[];
-  const progress = goalProgress(toGoals((goalRows ?? []) as GoalRow[], ctx), items, toShopping(shopRowsT, ctx));
+  const progress = goalProgress(toGoals((goalRows ?? []) as GoalRow[], ctx), items, toShopping((shopRows ?? []) as ShoppingRow[], ctx));
+  const noFit = items.filter((i) => KEPT_STATUSES.includes(i.status) && i.fitFrom === null && !i.fitOverride).length;
 
   const cur = ctx.currentSize;
-  // The top of the current size range (the same as cur for a single size): the next size is the one above it.
   const curTo = ctx.currentSizeTo;
-  const active = items.filter((i) => i.status === 'active');
-  const fitsNow = active.filter((i) => fitStateFor(i, cur, curTo) === 'fits').reduce((s, i) => s + i.quantity, 0);
-  const upcoming = active.filter((i) => fitStateFor(i, cur, curTo) === 'notyet').reduce((s, i) => s + i.quantity, 0);
-  const nextOrder = curTo === null || curTo + 1 >= ctx.sizes.length ? null : curTo + 1;
-  const nextSize = nextOrder === null ? null : ctx.sizeByOrder.get(nextOrder);
   const curSize = cur === null ? null : ctx.sizeByOrder.get(cur);
   const comp = cur === null ? null : sizeProgress(progress, child.id, cur);
-  // Next size: pieces that fit it (overlapping ranges count, so a 6-12M and a 9-18M piece both count toward 9-12M) and goal completion.
-  const nextFit = nextOrder === null ? null : countFitting(items, nextOrder);
-  const nextComp = nextOrder === null ? null : sizeProgress(progress, child.id, nextOrder);
-  const gaps = progress.filter((p) => p.remaining > 0 && (cur === null || p.size >= cur)).sort((a, b) => b.remaining - a.remaining);
-  const openNeeds = gaps.length + shopRowsT.filter((s) => s.status === 'needed').length;
-
-  // Fit breakdown across everything being kept (active or stored), by number of pieces.
-  const kept = items.filter((i) => KEPT_STATUSES.includes(i.status));
-  const byFit = new Map<FitState, number>();
-  for (const i of kept) byFit.set(fitStateFor(i, cur, curTo), (byFit.get(fitStateFor(i, cur, curTo)) ?? 0) + i.quantity);
-  const unknownFit = items.filter((i) => KEPT_STATUSES.includes(i.status) && i.fitFrom === null && !i.fitOverride).length;
-  const unusable = items.filter((i) => i.condition === 'unusable' && KEPT_STATUSES.includes(i.status)).length;
-
-  // Progress for each size that has goals.
-  const goalSizes = [...new Set(progress.filter((p) => p.target > 0).map((p) => p.size))].sort((a, b) => a - b);
-
-  // Orders on the way.
-  const onTheWay = shopRowsT.filter((s) => s.status === 'ordered' || s.status === 'partially_received');
-  const arriving = onTheWay.reduce((t, s) => t + Math.max(0, s.quantity_ordered - s.quantity_received), 0);
-
-  // Next size from the forecast, on the standard chart.
+  const nextOrder = curTo === null || curTo + 1 >= ctx.sizes.length ? null : curTo + 1;
   const f = child.birth_date && child.growth_reference ? forecastFor(ctx, await loadMeasurements(ctx, child.id), 12) : null;
   const t = f ? transition(f, 0) : null;
-  const projected = t?.next ? ctx.sizeByOrder.get(t.next.size) : null;
+  const nextSize = t?.next ? ctx.sizeByOrder.get(t.next.size) : nextOrder === null ? null : ctx.sizeByOrder.get(nextOrder);
+  // Biggest gaps: the current size first, then the sizes after it.
+  const gaps = progress.filter((p) => p.remaining > 0 && (cur === null || p.size >= cur)).sort((a, b) => a.size - b.size || b.remaining - a.remaining).slice(0, 5);
+  const goalSizes = [...new Set(progress.filter((p) => p.target > 0 && (cur === null || p.size >= cur)).map((p) => p.size))].sort((a, b) => a - b);
+  const todo = orders.length + trips.filter((x) => x.id !== justReceived?.id).length + (noPhoto.length ? 1 : 0) + (noFit ? 1 : 0);
 
   return (
     <>
       <SetupBanner ctx={ctx} />
-      <div>
+      <div className="flex items-end justify-between gap-3">
         <h1 className="font-display text-2xl font-bold">{child.name}&apos;s wardrobe</h1>
-        <p className="text-muted">
-          {curSize
-            ? `${curTo !== null && curTo !== cur ? `Sizes ${sizeName(curSize)} to ${sizeName(ctx.sizeByOrder.get(curTo) ?? curSize)}` : `Size ${sizeName(curSize)}`} now.${nextSize ? ` Next size up is ${sizeName(nextSize)}.` : ''}`
-            : 'No current size set.'}
-          {cur === null && <> <Link className="text-accent underline" href="/settings?s=children">Set a size</Link> to see fit and goal progress.</>}
-        </p>
+        <Link className={btnCls} href="/closet/bulk?back=%2Fdashboard">+ Add items</Link>
       </div>
-
-      <div className="flex flex-wrap gap-2">
-        <Link className={btnCls} href="/closet/bulk?back=%2Fdashboard">Add items</Link>
-        <Link className={btnGhostCls} href="/survey">Goal survey</Link>
-        <Link className={btnGhostCls} href="/goals">Set goals</Link>
-      </div>
+      <FormMessage error={sp.error} message={sp.ok} />
 
       {items.length === 0 && (
         <div className="rounded-xl border border-dashed border-line p-6 text-center">
-          <p className="mb-3 text-muted">Your closet is empty. Add what {child.name} already has, then set goals.</p>
-          <Link className={btnGhostCls} href="/closet/bulk?back=%2Fdashboard">Add items</Link>
+          <p className="mb-3 text-muted">The closet is empty. Add what {child.name} already has, then set goals.</p>
+          <Link className={btnGhostCls} href="/goals">Set goals</Link>
         </div>
       )}
 
+      {justReceived && <TripCard trip={justReceived} typeName={typeName} sizeName={sizeOf} back="/dashboard" prompt laterHref="/dashboard" />}
 
-      {orders.length > 0 && (
-        <section className="flex flex-col gap-2">
-          <h2 className="font-display text-lg font-bold">Orders on the way</h2>
-          {orders.map((o) => (
-            <div key={o.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface p-4">
-              <div>
-                <b>{o.name}</b> <span className="text-sm text-muted">· ordered <LocalTime iso={o.orderedAt} /></span>
-                <p className="text-sm text-muted">{o.outstanding} piece{o.outstanding === 1 ? '' : 's'} to come: {o.lines.filter((l) => l.ordered > l.received).map((l) => typeName(l.categoryId)).join(', ')}</p>
-              </div>
-              <ReceiveOrder orderId={o.id} name={o.name} returnTo="/dashboard"
-                lines={o.lines.filter((l) => l.ordered > l.received && ['ordered', 'partially_received'].includes(l.status)).map((l) => {
-                  const z = ctx.sizeById.get(l.sizeId);
-                  return { item: l.item, typeName: typeName(l.categoryId), sizeLabel: z ? sizeName(z) : '', icon: iconForType(ctx.catById.get(l.categoryId)), outstanding: l.ordered - l.received };
-                })} />
-            </div>
-          ))}
+      {todo > 0 && (
+        <section className={`${cardCls} px-4 pb-1 pt-3`}>
+          <h2 className={headCls}>To do</h2>
+          <ul className="mt-1">
+            {orders.map((o) => (
+              <TodoRow key={o.id} icon={box} tone="warn" title={o.name}
+                note={<>Ordered <LocalTime iso={o.orderedAt} /> · {o.outstanding} piece{o.outstanding === 1 ? '' : 's'} on the way</>}
+                action={<ReceiveOrder orderId={o.id} name={o.name} returnTo="/dashboard"
+                  lines={o.lines.filter((l) => l.ordered > l.received && ['ordered', 'partially_received'].includes(l.status)).map((l) => {
+                    const z = ctx.sizeById.get(l.sizeId);
+                    return { item: l.item, typeName: typeName(l.categoryId), sizeLabel: z ? sizeName(z) : '', icon: iconForType(ctx.catById.get(l.categoryId)), outstanding: l.ordered - l.received };
+                  })} />} />
+            ))}
+            {trips.filter((x) => x.id !== justReceived?.id).slice(0, 4).map((x) => (
+              <TodoRow key={x.id} icon={camera} tone="accent" title={x.name ?? 'Shopping trip'}
+                note={`${x.pieces} piece${x.pieces === 1 ? '' : 's'} need${x.pieces === 1 ? 's' : ''} photos`}
+                action={<Link className="text-sm font-semibold text-accent" href={`/closet/bulk?trip=${x.id}&back=%2Fdashboard`}>Add photos</Link>} />
+            ))}
+            {noPhoto.length > 0 && (
+              <TodoRow icon={camera} tone="muted" title={`${noPhoto.length} item${noPhoto.length === 1 ? '' : 's'} without a photo`}
+                note={noPhoto.slice(0, 3).map((r) => typeName(r.category_id)).join(', ') + (noPhoto.length > 3 ? ', and more' : '')}
+                action={<Link className="text-sm font-semibold text-accent" href="/closet/add-photos?back=%2Fdashboard">Add photos</Link>} />
+            )}
+            {noFit > 0 && (
+              <TodoRow icon={ruler} tone="muted" title={`${noFit} item${noFit === 1 ? '' : 's'} with no size`}
+                note="They don't count toward goals yet"
+                action={<Link className="text-sm font-semibold text-accent" href="/closet?fit=unknown">Review</Link>} />
+            )}
+          </ul>
         </section>
       )}
 
-      <FormMessage error={sp.error} message={sp.ok} />
-      {noPhoto.length > 0 && (
-        <section className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface p-4">
-          <div>
-            <h2 className="font-display text-lg font-bold">Items missing photos</h2>
-            <p className="text-sm text-muted">{noPhoto.length} item{noPhoto.length === 1 ? ' has' : 's have'} no photo: {noPhoto.slice(0, 3).map((r) => ctx.catById.get(r.category_id)?.name ?? 'Item').join(', ')}{noPhoto.length > 3 ? ', and more' : ''}.</p>
-          </div>
-          <Link className={btnCls} href="/closet/add-photos?back=%2Fdashboard">Add photos</Link>
-        </section>
-      )}
-
-      {trips.length > 0 && (
-        <section className="flex flex-col gap-2">
-          <h2 className="font-display text-lg font-bold">Shopping trips needing photos</h2>
-          {/* The trip just received comes first, highlighted with Add photos now / Later; Later leaves it here like the rest. */}
-          {justReceived && <TripCard trip={justReceived} typeName={typeName} sizeName={sizeOf} back="/dashboard" prompt laterHref="/dashboard" />}
-          {trips.filter((t) => t.id !== justReceived?.id).slice(0, justReceived ? 4 : 5).map((t) => <TripCard key={t.id} trip={t} typeName={typeName} sizeName={sizeOf} back="/dashboard" />)}
-          {trips.length > 5 && <p className="text-sm text-muted">And {trips.length - 5} more.</p>}
-        </section>
-      )}
-
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        <Stat label="Fits now" value={cur === null ? '–' : fitsNow} note="pieces in active use" />
-        <Stat label={curSize ? `${curSize.label} goals` : 'Goals'} value={comp?.percent == null ? 'None' : `${comp.percent}%`}
-          note={comp && comp.goalTotal ? `${comp.ownedTowardGoal} of ${comp.goalTotal} target pieces` : 'Set goals to track this size'} />
-        {nextSize && nextFit !== null && nextComp && (
+      <section className="flex flex-col gap-3 rounded-xl bg-accent p-4 text-accent-ink">
+        {curSize ? (
           <>
-            <Stat label={`${nextSize.label} closet`} value={nextFit} note="pieces that fit next size, including overlaps" />
-            <Stat label={`${nextSize.label} goals`} value={nextComp.percent == null ? 'None' : `${nextComp.percent}%`}
-              note={nextComp.goalTotal ? `${nextComp.ownedTowardGoal} of ${nextComp.goalTotal} target pieces` : 'Set goals to track next size'} />
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex flex-col">
+                <span className="text-xs uppercase tracking-wide opacity-80">Now</span>
+                <b className="font-display text-3xl">{sizeName(curSize)}</b>
+                {months[cur!] && <span className="text-sm opacity-85">Worn about {months[cur!]}</span>}
+              </div>
+              {nextSize && (
+                <div className="flex flex-col text-right">
+                  <span className="text-xs uppercase tracking-wide opacity-80">Next</span>
+                  <b className="text-lg">{sizeName(nextSize)}</b>
+                  <span className="text-sm opacity-85">{t?.next ? `around ${monthOf(t.next.date)}` : months[nextSize.sort_order] ? `about ${months[nextSize.sort_order]}` : ''}</span>
+                </div>
+              )}
+            </div>
+            {comp && comp.goalTotal > 0 ? (
+              <div className="flex flex-col gap-1.5">
+                <div className="flex justify-between text-sm"><span>{comp.ownedTowardGoal} of {comp.goalTotal} goal pieces in {sizeName(curSize)}</span><b>{comp.percent ?? 0}%</b></div>
+                <div className="h-2 rounded-full bg-white/25"><div className="h-2 rounded-full bg-white" style={{ width: `${Math.min(100, comp.percent ?? 0)}%` }} /></div>
+              </div>
+            ) : (
+              <Link className="text-sm underline" href="/goals">Set goals for {sizeName(curSize)}</Link>
+            )}
+            {!f && <Link className="text-xs underline opacity-90" href="/forecast">Add a measurement to see when the next size comes</Link>}
           </>
+        ) : (
+          <p>No current size yet. <Link className="underline" href="/settings?s=children">Set {child.name}&apos;s size</Link> to see fit and goals.</p>
         )}
-        <Stat label="Not yet" value={cur === null ? '–' : upcoming} note="pieces for larger sizes" />
-        <Stat label="Open needs" value={openNeeds} note={`${gaps.length} goal gaps`} />
-      </div>
+      </section>
 
-      <div className="grid gap-3 lg:grid-cols-2">
-        <section className="rounded-xl border border-line bg-surface p-4">
-          <h2 className="mb-1 font-display text-lg font-bold">Next size</h2>
-          {t && f ? (
-            <>
-              <p>
-                {projected && t.next
-                  ? <>{child.name} is likely to move into <b>{sizeName(projected)}</b> around <b>{monthOf(t.next.date)}</b>.</>
-                  : <>{child.name} is likely to stay in the current size through {monthOf(t.end)}.</>}
-              </p>
-              <p className="mt-1 text-sm text-muted">An estimate on the standard chart. <Link className="text-accent underline" href="/forecast">See the forecast</Link></p>
-            </>
-          ) : (
-            <p className="text-sm text-muted">
-              Add a birth date, a growth reference and a measurement to see when {child.name} is likely to need the next size.{' '}
-              <Link className="text-accent underline" href="/forecast">Open the forecast</Link>
-            </p>
-          )}
-        </section>
-
-        <section className="rounded-xl border border-line bg-surface p-4">
-          <h2 className="mb-1 font-display text-lg font-bold">On the way</h2>
-          {onTheWay.length === 0 ? (
-            <p className="text-sm text-muted">No open orders. <Link className="text-accent underline" href="/shopping">Open the shopping list</Link></p>
-          ) : (
-            <>
-              <p><b className="tabular-nums">{arriving}</b> piece{arriving === 1 ? '' : 's'} across {onTheWay.length} order{onTheWay.length === 1 ? '' : 's'} still to arrive.</p>
-              <ul className="mt-1 text-sm text-muted">
-                {onTheWay.slice(0, 4).map((s) => (
-                  <li key={s.id}>{Math.max(0, s.quantity_ordered - s.quantity_received)} × {ctx.catById.get(s.category_id)?.name} in {sizeName(ctx.sizeById.get(s.size_id) ?? { label: '' , alias: null })}</li>
-                ))}
-              </ul>
-              <Link className="mt-1 inline-block text-sm text-accent underline" href="/shopping">Record a delivery</Link>
-            </>
-          )}
-        </section>
-      </div>
-
-      <section className="rounded-xl border border-line bg-surface p-4">
-        <div className="mb-2 flex items-baseline justify-between">
-          <h2 className="font-display text-lg font-bold">Largest gaps</h2>
-          <Link className="text-sm text-accent underline" href="/shopping">Open shopping list</Link>
+      <section className={`${cardCls} px-4 pb-1 pt-3`}>
+        <div className="flex items-baseline justify-between">
+          <h2 className={headCls}>Biggest gaps</h2>
+          <Link className="text-sm text-accent underline" href="/goals">All goals</Link>
         </div>
         {gaps.length === 0 ? (
-          <p className="py-4 text-center text-muted">{progress.length ? 'Every goal is covered.' : 'No goals yet. Set some on the Goals page or take the goal survey.'}</p>
+          <p className="py-4 text-center text-sm text-muted">{progress.length ? 'Every goal is covered.' : 'No goals yet. Set some on Goals, or take the goal survey there.'}</p>
         ) : (
-          <ul>
-            {gaps.slice(0, 6).map((g) => {
-              const s = ctx.sizeByOrder.get(g.size);
+          <ul className="mt-1">
+            {gaps.map((g) => {
+              const z = ctx.sizeByOrder.get(g.size);
               return (
-                <li key={`${g.categoryId}-${g.size}`} className="grid grid-cols-[1fr_auto] items-center gap-2 border-t border-line py-2.5 first:border-t-0">
-                  <div className="flex flex-col gap-1.5">
-                    <span className="flex items-center gap-1.5"><TypeIcon type={ctx.catById.get(g.categoryId)} size={22} className="shrink-0 text-accent" /><span><b>{ctx.catById.get(g.categoryId)?.name}</b> <span className="text-sm text-muted">in {s ? sizeName(s) : ''}</span></span></span>
-                    <ProgressBar owned={g.owned} incoming={g.incoming} goal={g.target} />
-                  </div>
-                  <span className="text-right"><b className="font-display text-xl tabular-nums">{g.remaining}</b><span className="block text-xs text-muted">to buy</span></span>
+                <li key={`${g.categoryId}-${g.size}`} className="flex min-h-14 items-center gap-3 border-t border-line py-2 first:border-t-0">
+                  <TypeIcon type={ctx.catById.get(g.categoryId)} size={24} className="shrink-0 text-accent" />
+                  <span className="flex min-w-0 flex-1 flex-col">
+                    <span className="truncate text-sm">{typeName(g.categoryId)} <span className="text-muted">{z ? sizeName(z) : ''}</span></span>
+                    <span className="text-xs text-muted">{g.owned}{g.incoming ? ` + ${g.incoming} coming` : ''} of {g.target} · need {g.remaining}</span>
+                  </span>
+                  {z && <AddToCart childId={child.id} categoryId={g.categoryId} sizeId={z.id} qty={g.remaining} />}
                 </li>
               );
             })}
@@ -240,51 +187,24 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       </section>
 
       {goalSizes.length > 0 && (
-        <section className="rounded-xl border border-line bg-surface p-4">
-          <h2 className="mb-2 font-display text-lg font-bold">Progress by size</h2>
-          <ul>
+        <section className={`${cardCls} flex flex-col gap-2.5 p-4`}>
+          <h2 className={headCls}>Progress by size</h2>
+          <ul className="grid grid-cols-[6rem_1fr_2.5rem] items-center gap-x-3 gap-y-2.5 text-sm">
             {goalSizes.map((order) => {
-              const s = ctx.sizeByOrder.get(order);
+              const z = ctx.sizeByOrder.get(order);
               const p = sizeProgress(progress, child.id, order);
               return (
-                <li key={order} className="grid grid-cols-[6.5rem_1fr_3rem] items-center gap-3 border-t border-line py-2 first:border-t-0">
-                  <span className="flex flex-col">
-                    <Link className="text-accent underline" href={`/goals?size=${order}`}>{s ? sizeName(s) : ''}{order === cur ? ' (now)' : ''}</Link>
+                <li key={order} className="contents">
+                  <Link href={`/goals?size=${order}`} className="flex flex-col leading-tight">
+                    <b>{z ? sizeName(z) : ''}</b>
                     {months[order] && <span className="text-xs text-muted">{months[order]}</span>}
-                  </span>
-                  <ProgressBar owned={p.ownedTowardGoal} incoming={0} goal={p.goalTotal} />
-                  <span className="text-right text-sm tabular-nums">{p.percent ?? 0}%</span>
+                  </Link>
+                  <span className="h-2 rounded-full bg-line"><span className="block h-2 rounded-full bg-accent" style={{ width: `${Math.min(100, p.percent ?? 0)}%` }} /></span>
+                  <span className="text-right tabular-nums">{p.percent ?? 0}%</span>
                 </li>
               );
             })}
           </ul>
-        </section>
-      )}
-
-      {kept.length > 0 && (
-        <section className="rounded-xl border border-line bg-surface p-4">
-          <h2 className="mb-2 font-display text-lg font-bold">Closet by fit</h2>
-          <div className="flex flex-wrap gap-2">
-            {FIT_ORDER.filter((k) => byFit.get(k)).map((k) => (
-              <Pill key={k} tone={k}>{FIT_LABELS[k]}: {byFit.get(k)}</Pill>
-            ))}
-          </div>
-          {(unknownFit > 0 || unusable > 0) && (
-            <ul className="mt-3 text-sm">
-              {unknownFit > 0 && (
-                <li>
-                  <b>{unknownFit}</b> item{unknownFit === 1 ? ' has' : 's have'} no fit range, so {unknownFit === 1 ? 'it does' : 'they do'} not count toward goals.{' '}
-                  <Link className="text-accent underline" href="/closet?fit=unknown">Review</Link>
-                </li>
-              )}
-              {unusable > 0 && (
-                <li>
-                  <b>{unusable}</b> item{unusable === 1 ? ' is' : 's are'} marked unusable but still in your closet.{' '}
-                  <Link className="text-accent underline" href="/closet">Review</Link>
-                </li>
-              )}
-            </ul>
-          )}
         </section>
       )}
     </>

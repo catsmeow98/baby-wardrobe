@@ -66,3 +66,24 @@ export async function copyGoals(formData: FormData) {
   revalidatePath('/shopping');
   return back();
 }
+
+/**
+ * Sets one goal from a −/+ stepper on the Goals page, without leaving the page. A null target stops tracking that item type for
+ * the size. Returns an error message, or nothing when saved.
+ */
+export async function setGoal(categoryId: string, sizeId: string, target: number | null): Promise<string | undefined> {
+  const ids = z.object({ c: z.string().uuid(), s: z.string().uuid() }).safeParse({ c: categoryId, s: sizeId });
+  if (!ids.success) return 'That goal could not be found.';
+  const n = target === null ? null : z.number().int().min(0).max(99).safeParse(target);
+  if (n && !n.success) return 'Use a whole number from 0 to 99.';
+  const ctx = await getContext();
+  if (!ctx.active) return 'Add a child first.';
+  if (!ctx.catById.has(categoryId) || ctx.orderOf.get(sizeId) === undefined) return 'That goal could not be found.';
+  const { error } = n
+    ? await ctx.supabase.from('wardrobe_goals').upsert({ child_id: ctx.active.id, category_id: categoryId, size_id: sizeId, target_quantity: n.data }, { onConflict: 'child_id,category_id,size_id' })
+    : await ctx.supabase.from('wardrobe_goals').delete().eq('child_id', ctx.active.id).eq('size_id', sizeId).eq('category_id', categoryId);
+  if (error) return 'We could not save that goal. Try again.';
+  revalidatePath('/goals');
+  revalidatePath('/dashboard');
+  revalidatePath('/shopping');
+}
