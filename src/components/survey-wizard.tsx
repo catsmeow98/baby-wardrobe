@@ -3,8 +3,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
-  CHANGES, FREQ, FREQ_KEYS, MONTH_NAMES, PJ_CHANGE, SPARE, SURVEY_SIZES, answersToParams, allTogether, cloneStage, defaultSizes, displaySize, laterSizes, monthClass, normalizeGroups, sizeWindow, suggestGear, typicalFor,
-  type Answers, type ChangesKey, type Combo, type Freq, type Occasion, type PickOption, type PjKey, type SizeWindow, type SpareKey, type StageAnswers, type MonthClass,
+  CHANGES, FREQ, FREQ_KEYS, MONTH_NAMES, PJ_CHANGE, SPARE, SURVEY_SIZES, answersToParams, COLD_PAIR, allTogether, copyPart, weekCover, defaultSizes, displaySize, laterSizes, monthClass, normalizeGroups, sizeWindow, suggestGear, typicalFor,
+  type Answers, type ChangesKey, type Combo, type Freq, type Occasion, type PickOption, type PjKey, type SizeWindow, type SpareKey, type StageAnswers, type Swap, type MonthClass,
 } from '@/lib/domain';
 import { buildSteps, nextSizeStart, previousSize, sizeStepId, startStepId } from '@/lib/survey-flow';
 import { saveSurveyDraft } from '@/app/(app)/survey/actions';
@@ -186,13 +186,7 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
     }
     const newLead = Math.min(...gs[i]);
     const next = normalizeGroups(gs, a.sizes);
-    // This question's part of a size's answers.
-    const take = (to: StageAnswers, from: StageAnswers): StageAnswers => {
-      const c = cloneStage(to);
-      c[occ] = cloneStage(from)[occ];
-      if (occ === 'sleep') c.pj = from.pj;
-      return c;
-    };
+    const take = (to: StageAnswers, from: StageAnswers): StageAnswers => copyPart(to, from, occ);
     setA((cur) => {
       const stages = { ...cur.stages };
       if (laterMove) stages[laterMove[1]] = take(stages[laterMove[1]], cur.stages[laterMove[0]]);
@@ -334,6 +328,10 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
     const st = a.stages[size];
     const list = st[occ];
     const w = winOf(size);
+    const cover = weekCover(list);
+    const swaps = st.swaps?.[occ] ?? [];
+    const setSwaps = (fn: (l: Swap[]) => Swap[]) => patchStage(size, (x) => ({ ...x, swaps: { ...x.swaps, [occ]: fn(x.swaps?.[occ] ?? []) } }));
+    const pieceKeys: string[] = [...new Set<string>(list.flatMap((x) => x.cats))];
     if (picking && picking.occ === occ && list[picking.index]) {
       const combo = list[picking.index];
       const toggle = (k: string) =>
@@ -355,6 +353,7 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
       body = (
         <Screen title={title} why={OCC_WHY[occ]}>
           <p className="text-base font-bold text-ink">{sizeLine(size, occ)}</p>
+          <p className="text-sm text-muted">Answer for <b className="text-ink">warm weather</b>. Below, swap pieces for cooler months, and the counts follow the months each size is worn.</p>
           {round && a.sizes.length > 1 && (
             <div className="flex flex-col gap-2 rounded-xl bg-accent-soft px-3 py-2 text-sm">
               <p>{round.length === a.sizes.length ? 'This answer is for every size.' : 'This answer is for the sizes ticked here.'} Untick a size that is different and you&apos;ll answer this again for it next, before moving on. Each size&apos;s typical outfits fill in unless you change them.</p>
@@ -395,9 +394,51 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
               </li>
             ))}
           </ul>
+          {occ !== 'dressy' && list.length > 0 && !cover.fits && (
+            <p role="status" className="rounded-xl bg-warn-soft px-3 py-2 text-sm text-warn">
+              These add up to {cover.lo === cover.hi ? cover.lo : `${cover.lo} to ${cover.hi}`} days a week, {cover.hi < 7 ? 'not a full week. Add a combination or make one more often.' : 'more than a week. Make one less often; for now the counts are scaled down to 7 days.'}
+            </p>
+          )}
           {list.length < MAX_COMBOS && (
             <div>
               <button type="button" className={btnGhostCls} onClick={() => { setCombos(size, occ, (l) => [...l, { cats: [], freq: l.length ? '3-4' : '7' }]); setPicking({ occ, index: list.length }); }}>Add a combination</button>
+            </div>
+          )}
+          {list.some((x) => x.cats.length > 0) && (
+            <div className="flex flex-col gap-2 rounded-xl border border-line bg-surface p-3">
+              <p className="font-semibold text-ink">Swap items in cold weather?</p>
+              <p className="text-sm text-muted">For cool and cold months, such as a long-sleeve bodysuit in place of a short-sleeve one. Leave a piece as it is if it&apos;s worn all year.</p>
+              <ul className="flex flex-col gap-2">
+                {pieceKeys.map((k) => {
+                  const w = swaps.find((y) => y.from === k);
+                  const pair = COLD_PAIR[k as keyof typeof COLD_PAIR];
+                  return (
+                    <li key={k} className="flex flex-wrap items-center gap-2 text-sm">
+                      <span className="flex items-center gap-1"><ItemIcon itemKey={k} group={groups[k]} size={20} />{labels[k] ?? 'Item'}</span>
+                      <span aria-hidden>→</span>
+                      <select aria-label={`${labels[k] ?? 'Item'} in cold weather`} className={`${inputCls} w-auto`} value={w ? (w.to ?? '-') : ''}
+                        onChange={(e) => setSwaps((l) => [...l.filter((y) => y.from !== k), ...(e.target.value === '' ? [] : [{ from: k, to: e.target.value === '-' ? null : e.target.value }])])}>
+                        <option value="">Same in cold weather</option>
+                        {pair && labels[pair] && <option value={pair}>{labels[pair]}</option>}
+                        <option value="-">Leave off</option>
+                        {options.filter((o) => o.key !== k && o.key !== pair).map((o) => <option key={o.key} value={o.key}>{o.name}</option>)}
+                      </select>
+                    </li>
+                  );
+                })}
+                {swaps.filter((y) => !y.from && y.to).map((y) => (
+                  <li key={`add-${y.to}`} className="flex flex-wrap items-center gap-2 text-sm">
+                    <span className="flex items-center gap-1">+ <ItemIcon itemKey={y.to!} group={groups[y.to!]} size={20} />{labels[y.to!] ?? 'Item'} in cold weather</span>
+                    <button type="button" className="text-bad underline" onClick={() => setSwaps((l) => l.filter((z) => !(z.from === null && z.to === y.to)))}>Remove</button>
+                  </li>
+                ))}
+              </ul>
+              <label className="flex flex-wrap items-center gap-2 text-sm">Add a piece in cold weather
+                <select className={`${inputCls} w-auto`} value="" onChange={(e) => e.target.value && setSwaps((l) => [...l, { from: null, to: e.target.value }])}>
+                  <option value="">Choose…</option>
+                  {options.filter((o) => !pieceKeys.includes(o.key) && !swaps.some((y) => !y.from && y.to === o.key)).map((o) => <option key={o.key} value={o.key}>{o.name}</option>)}
+                </select>
+              </label>
             </div>
           )}
           {occ === 'sleep' && (
@@ -415,13 +456,8 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
       extra = copyFrom !== null && (
         <button type="button" className={btnGhostCls}
           onClick={() => {
-            const from = cloneStage(a.stages[copyFrom]);
-            patchStage(size, (x) => {
-              const copy = cloneStage(x);
-              copy[occ] = from[occ];
-              if (occ === 'sleep') copy.pj = from.pj;
-              return copy;
-            });
+            const from = a.stages[copyFrom];
+            patchStage(size, (x) => copyPart(x, from, occ));
           }}>
           Same as {prevRound ? prevRound.map(displaySize).join(', ') : displaySize(copyFrom)}
         </button>

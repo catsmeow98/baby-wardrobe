@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   CATEGORY_NAMES, CAT_KEYS, FREQ_KEYS, SURVEY_SIZES, answersToParams, comboToString, defaultAnswers, defaultSizes, defaultStages, gearQty, monthClass, parseAnswers,
-  parseCombo, laterSizes, effectiveStages, normalizeGroups, typicalFor, seasonForSize, seasonOfMonth, sizeWindow, suggest, suggestAll, suggestGear, type Answers, type Combo, type Freq,
+  parseCombo, laterSizes, weekCover, effectiveStages, normalizeGroups, typicalFor, seasonForSize, seasonOfMonth, sizeWindow, suggest, suggestAll, suggestGear, type Answers, type Combo, type Freq,
 } from './survey';
 
 const base = (): Answers => defaultAnswers(0);
@@ -11,6 +11,7 @@ const qOf = (a: Answers, size: number, key: string, season: 'spring' | 'summer' 
 const combo = (freq: Freq, ...cats: string[]): Combo => ({ cats, freq });
 const only = (a: Answers, size: number, occ: 'sleep' | 'day' | 'dressy', combos: Combo[]) => {
   a.stages[size][occ] = combos;
+  a.stages[size].swaps = { ...a.stages[size].swaps, [occ]: [] }; // no cold swaps unless a test adds them
   return a;
 };
 const CUSTOM = '123e4567-e89b-42d3-a456-426614174000';
@@ -413,4 +414,45 @@ test('toddler sizes have windows in years, up to 5T', () => {
   assert.equal(sizeWindow(0, 8).age, 'Age 2½ to 3 years');
   assert.equal(sizeWindow(0, 10).age, 'Age 4 to 5 years');
   assert.equal(sizeWindow(0, 10).months, 'All year');
+});
+
+test('cold swaps: each weather version gets a full rotation when worn 2 months or more (less, part of one), shared pieces count once', () => {
+  // Born in May: 3-6M is Aug to Oct (warm, mild, cool without a location). 9-12M (size 4) is Feb to Apr: cold, cool, cool.
+  const a = only(base(), 2, 'day', [combo('7', 'sbs', 'pants')]);
+  a.birthMonth = 4;
+  a.stages[2].swaps = { day: [{ from: 'sbs', to: 'lsb' }] };
+  const plain = only(base(), 2, 'day', [combo('7', 'sbs', 'pants')]);
+  plain.birthMonth = 4;
+  const n = qOf(plain, 2, 'sbs');
+  assert.equal(qOf(a, 2, 'pants'), n); // worn in both, so one rotation
+  assert.equal(qOf(a, 2, 'sbs'), Math.ceil(n * 0.75)); // 1½ warm months: three quarters of a rotation
+  assert.equal(qOf(a, 2, 'lsb'), Math.ceil(n * 0.75)); // 1½ cool months
+  const b = only(base(), 4, 'day', [combo('7', 'sbs', 'pants')]);
+  b.birthMonth = 4;
+  b.stages[4].swaps = { day: [{ from: 'sbs', to: 'lsb' }, { from: null, to: 'socks' }] };
+  assert.equal(qOf(b, 4, 'sbs'), 0); // no warm months
+  assert.equal(qOf(b, 4, 'lsb'), qOf(b, 4, 'pants'));
+  assert.equal(qOf(b, 4, 'socks'), qOf(b, 4, 'pants')); // added in cold weather
+});
+
+test('cold swaps survive the address, and older surveys have none', () => {
+  const a = defaultAnswers(0, [2]);
+  a.stages[2].swaps = { day: [{ from: 'sbs', to: 'lsb' }, { from: 'socks', to: null }, { from: null, to: 'hat' }] };
+  const p = answersToParams(a);
+  const back = parseAnswers((k) => p.get(k), (k) => p.getAll(k));
+  assert.deepEqual(back.stages[2].swaps?.day, a.stages[2].swaps.day);
+  p.delete('z2_day_cold');
+  assert.deepEqual(parseAnswers((k) => p.get(k), (k) => p.getAll(k)).stages[2].swaps?.day, []);
+});
+
+test('weekCover flags days that do not make a week', () => {
+  assert.equal(weekCover([combo('1-2', 'sbs'), combo('3-4', 'top')]).fits, false); // 4 to 6 days
+  assert.deepEqual([weekCover([combo('1-2', 'sbs'), combo('3-4', 'top')]).lo, weekCover([combo('1-2', 'sbs'), combo('3-4', 'top')]).hi], [4, 6]);
+  assert.equal(weekCover([combo('3-4', 'sbs'), combo('3-4', 'top')]).fits, true);
+  assert.equal(weekCover([combo('7', 'sbs'), combo('1-2', 'top')]).fits, false); // 8 to 9
+  assert.equal(weekCover([combo('7', 'sbs'), combo('lt1', 'top')]).fits, true);
+});
+
+test('typical day answers make a week for every size', () => {
+  for (const s of [0, 2, 4, 7]) assert.equal(weekCover(typicalFor(s).day).fits, true);
 });

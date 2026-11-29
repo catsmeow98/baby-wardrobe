@@ -163,6 +163,15 @@ export type PjKey = keyof typeof PJ_CHANGE;
 
 export const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
+/**
+ * A change for colder weather, on one outfit question: from is swapped for to. No from adds to; no to leaves from off.
+ * Combinations are answered for warm weather, and the swaps give the cool and cold months' version.
+ */
+export interface Swap {
+  from: ItemKey | null;
+  to: ItemKey | null;
+}
+
 export interface StageAnswers {
   sleep: Combo[];
   day: Combo[];
@@ -171,6 +180,8 @@ export interface StageAnswers {
   pj: PjKey;
   /** Outerwear and seasonal pieces baby will wear in this size. */
   gear: ItemKey[];
+  /** Cold-weather swaps for each outfit question. */
+  swaps?: Partial<Record<Occasion, Swap[]>>;
 }
 export interface Answers {
   laundry: number; // days between loads, 1 to 14
@@ -199,33 +210,80 @@ export const cloneStage = (x: StageAnswers): StageAnswers => ({
   dressy: x.dressy.map((y) => ({ cats: [...y.cats], freq: y.freq })),
   pj: x.pj,
   gear: [...x.gear],
+  swaps: Object.fromEntries(Object.entries(x.swaps ?? {}).map(([k, v]) => [k, (v ?? []).map((w) => ({ ...w }))])),
 });
 
-/** Typical routines, used as the starting point for each size and as a fallback when a section is left empty. */
+/** One outfit question's part of a size's answers: its combinations, its cold swaps, and for sleep the pajama changes. */
+export const partText = (st: StageAnswers, occ: Occasion): string =>
+  JSON.stringify([st[occ], st.swaps?.[occ] ?? [], occ === 'sleep' ? st.pj : null]);
+
+/** to, with from's answers for one outfit question. */
+export function copyPart(to: StageAnswers, from: StageAnswers, occ: Occasion): StageAnswers {
+  const c = cloneStage(to);
+  const f = cloneStage(from);
+  c[occ] = f[occ];
+  c.swaps = { ...c.swaps, [occ]: f.swaps?.[occ] ?? [] };
+  if (occ === 'sleep') c.pj = f.pj;
+  return c;
+}
+
+/** A combination's pieces in cold weather, after the swaps. */
+export function coldPieces(cats: readonly ItemKey[], swaps: readonly Swap[] = []): ItemKey[] {
+  let out = [...cats];
+  for (const w of swaps) {
+    if (w.from && out.includes(w.from)) out = w.to ? out.map((k) => (k === w.from ? w.to! : k)) : out.filter((k) => k !== w.from);
+    else if (!w.from && w.to) out.push(w.to);
+  }
+  return [...new Set(out)];
+}
+
+/** The usual cold-weather version of a piece, offered first when swapping. */
+export const COLD_PAIR: Partial<Record<CatKey, CatKey>> = {
+  sbs: 'lsb', top: 'lst', shorts: 'pants', skirt: 'leggings', dress: 'ldress', sovr: 'lovr', footless: 'footy', gown: 'footy', sunhat: 'hat',
+};
+
+/** The days a week a set of combinations covers, as a range, from each how-often range (less than once a week is 0 to 1). */
+const FREQ_RANGE: Record<Freq, [number, number]> = { lt1: [0, 1], '1-2': [1, 2], '3-4': [3, 4], '5-6': [5, 6], '7': [7, 7] };
+export function weekCover(combos: readonly Combo[]): { lo: number; hi: number; fits: boolean } {
+  const lo = combos.reduce((t, x) => t + FREQ_RANGE[x.freq][0], 0);
+  const hi = combos.reduce((t, x) => t + FREQ_RANGE[x.freq][1], 0);
+  return { lo, hi, fits: lo <= 7 && hi >= 7 };
+}
+
+const sw = (from: CatKey | null, to: CatKey | null): Swap => ({ from, to });
+
+/**
+ * Typical routines, used as the starting point for each size and as a fallback when a section is left empty. Combinations
+ * are for warm weather; the swaps are the usual changes for cool and cold months. Each question's days add up to a week.
+ */
 const TYPICAL: readonly StageAnswers[] = [
   { // newborn and 0-3M
     sleep: [c('7', 'footy', 'swaddle')],
-    day: [c('7', 'sbs', 'pants', 'socks'), c('3-4', 'footy')],
+    day: [c('3-4', 'sbs', 'pants', 'socks'), c('3-4', 'footy')],
     dressy: [c('1-2', 'romper')],
     pj: 'daily', gear: [],
+    swaps: { day: [sw('sbs', 'lsb')] },
   },
   { // 3-9M
     sleep: [c('7', 'footy', 'sack')],
-    day: [c('7', 'sbs', 'pants', 'socks'), c('3-4', 'top', 'pants')],
+    day: [c('3-4', 'sbs', 'pants', 'socks'), c('3-4', 'top', 'pants')],
     dressy: [c('1-2', 'romper')],
     pj: 'daily', gear: [],
+    swaps: { day: [sw('sbs', 'lsb'), sw('top', 'lst')] },
   },
   { // 9-18M
     sleep: [c('7', 'footless', 'sack')],
-    day: [c('7', 'top', 'pants', 'socks'), c('3-4', 'sbs', 'pants')],
+    day: [c('5-6', 'top', 'pants', 'socks'), c('1-2', 'sbs', 'pants')],
     dressy: [c('1-2', 'romper')],
     pj: 'daily', gear: [],
+    swaps: { day: [sw('top', 'lst'), sw('sbs', 'lsb')] },
   },
   { // 18M and up: toddlers
     sleep: [c('7', 'pjs')],
-    day: [c('7', 'top', 'pants', 'socks')],
+    day: [c('7', 'top', 'shorts', 'socks')],
     dressy: [c('1-2', 'dress')],
     pj: 'daily', gear: [],
+    swaps: { day: [sw('top', 'lst'), sw('shorts', 'pants')], dressy: [sw('dress', 'ldress')] },
   },
 ];
 export const typicalFor = (size: number): StageAnswers => cloneStage(TYPICAL[size <= 1 ? 0 : size <= 3 ? 1 : size <= 5 ? 2 : 3]);
@@ -243,14 +301,8 @@ export function effectiveStages(a: Answers): Record<number, StageAnswers> {
   for (const occ of OUTFIT_OCCASIONS) {
     for (const g of normalizeGroups(a.groups[occ] ?? [], a.sizes)) {
       const lead = g[0];
-      // What this question covers: the combinations, and for sleep how often pajamas are changed.
-      const part = (st: StageAnswers) => JSON.stringify(occ === 'sleep' ? [st.sleep, st.pj] : st[occ]);
-      const changed = part(a.stages[lead]) !== part(typicalFor(lead));
-      for (const size of g.slice(1)) {
-        const from = changed ? cloneStage(a.stages[lead]) : typicalFor(size);
-        out[size][occ] = from[occ];
-        if (occ === 'sleep') out[size].pj = from.pj;
-      }
+      const changed = partText(a.stages[lead], occ) !== partText(typicalFor(lead), occ);
+      for (const size of g.slice(1)) out[size] = copyPart(out[size], changed ? a.stages[lead] : typicalFor(size), occ);
     }
   }
   return out;
@@ -448,32 +500,60 @@ export function suggest(a: Answers, size: number, season: Season, window?: SizeW
     return combos.map((x) => ({ x, days: (FREQ[x.freq].days / denom) * 7 }));
   };
 
+  const st = a.stages[size] ?? defaults;
+
+  // Weather: combinations are for warm months, swaps give the cool and cold months' version. A mild month counts half to each.
+  // A version worn for 2 months or more (or the whole size) needs a full rotation, because the laundry gap is the same in any
+  // weather; a version worn for less gets part of one.
+  const coldM = classes.filter((x) => x === 'cold' || x === 'cool').length + 0.5 * classes.filter((x) => x === 'mild').length;
+  const warmM = classes.length - coldM;
+  const full = Math.min(2, classes.length);
+  const share = (m: number) => (m <= 0 ? 0 : m >= full ? 1 : m / full);
+  const monthsText = (m: number) => `${Math.floor(m)}${m % 1 ? '½' : ''}`.replace(/^0½/, '½');
+  /** Each piece of a combination with the share of a full rotation it needs, and when it is worn. */
+  const pieces = (x: Combo, occ: Occasion): { cat: string; f: number; when: string }[] => {
+    const swaps = st.swaps?.[occ] ?? [];
+    if (!swaps.length) return x.cats.map((cat) => ({ cat, f: 1, when: '' }));
+    const cold = coldPieces(x.cats, swaps);
+    const all = [...new Set([...x.cats, ...cold])];
+    return all.map((cat) => {
+      const w = x.cats.includes(cat);
+      const k = cold.includes(cat);
+      if (w && k) return { cat, f: 1, when: '' };
+      return w
+        ? { cat, f: share(warmM), when: ` in warm weather, ${monthsText(warmM)} month${warmM === 1 ? '' : 's'}` }
+        : { cat, f: share(coldM), when: ` in cool or cold weather, ${monthsText(coldM)} month${coldM === 1 ? '' : 's'}` };
+    });
+  };
+
   /** Shares a total number of outfits across combinations by the days per week each is worn, and adds each piece. */
-  const place = (combos: Combo[], total: number, label: string) => {
+  const place = (combos: Combo[], total: number, label: string, occ: Occasion) => {
     for (const { x, days } of scaled(combos)) {
       const n = Math.max(1, Math.ceil((total * days) / 7));
-      for (const cat of x.cats) {
-        const m = CAPPED.includes(cat) ? Math.min(n, CAP) : n;
-        add(cat, m, `${m} for ${label} (${comboText(x, labels)}, ${FREQ[x.freq].label.toLowerCase()}).`);
+      for (const { cat, f, when } of pieces(x, occ)) {
+        if (f <= 0) continue;
+        const k = Math.ceil(n * f);
+        const m = CAPPED.includes(cat) ? Math.min(k, CAP) : k;
+        add(cat, m, `${m} for ${label} (${comboText(x, labels)}, ${FREQ[x.freq].label.toLowerCase()}${when}).`);
       }
     }
   };
-
-  const st = a.stages[size] ?? defaults;
   const sleepCombos = st.sleep.length ? st.sleep : (notes.push('No sleep combinations were chosen for this size, so typical ones were used.'), defaults.sleep);
   const dayCombos = st.day.length ? st.day : (notes.push('No daytime combinations were chosen for this size, so typical ones were used.'), defaults.day);
 
   const dayOutfits = Math.ceil(L * changes) + spare;
-  place(dayCombos, dayOutfits, `${dayOutfits} daytime outfits`);
+  place(dayCombos, dayOutfits, `${dayOutfits} daytime outfits`, 'day');
 
   // Pajamas: the nights worn between laundry loads, divided by nights per set, plus a set in the wash for anything worn often.
   const perSet = PJ_CHANGE[st.pj].days;
   for (const { x, days } of scaled(sleepCombos)) {
     const nights = (L * days) / 7;
     const sets = Math.max(1, Math.ceil(nights / perSet)) + (days >= 3.5 ? 1 : 0);
-    for (const cat of x.cats) {
-      const m = CAPPED.includes(cat) ? Math.min(sets, CAP) : sets;
-      add(cat, m, `${m} for sleep (${comboText(x, labels)}, ${FREQ[x.freq].label.toLowerCase()}): ${Math.max(1, Math.ceil(nights / perSet))} to wear between loads${days >= 3.5 ? ', plus 1 in the wash' : ''}.`);
+    for (const { cat, f, when } of pieces(x, 'sleep')) {
+      if (f <= 0) continue;
+      const k = Math.ceil(sets * f);
+      const m = CAPPED.includes(cat) ? Math.min(k, CAP) : k;
+      add(cat, m, `${m} for sleep (${comboText(x, labels)}, ${FREQ[x.freq].label.toLowerCase()}${when}): ${Math.max(1, Math.ceil(nights / perSet))} to wear between loads${days >= 3.5 ? ', plus 1 in the wash' : ''}.`);
     }
   }
 
@@ -481,7 +561,7 @@ export function suggest(a: Answers, size: number, season: Season, window?: SizeW
   const dressyFactor = 1 + (changes - 1) * 0.5;
   for (const { x, days } of scaled(st.dressy)) {
     const n = Math.max(1, Math.ceil(((days * L) / 7) * dressyFactor));
-    for (const cat of x.cats) add(cat, n, `${n} for dressy outfits (${comboText(x, labels)}, ${FREQ[x.freq].label.toLowerCase()}).`);
+    for (const { cat, f, when } of pieces(x, 'dressy')) if (f > 0) add(cat, Math.ceil(n * f), `${Math.ceil(n * f)} for dressy outfits (${comboText(x, labels)}, ${FREQ[x.freq].label.toLowerCase()}${when}).`);
   }
 
   // Outerwear and seasonal clothing: sized from how many months of this size's window the piece is in season. A chosen piece is at least 1.
@@ -563,6 +643,15 @@ export function parseCombo(s: string): Combo | null {
 export const stageKey = (size: number, occasion: Occasion): string => `z${size}_${occasion}`;
 export const pjKey = (size: number): string => `z${size}_pj`;
 export const gearKey = (size: number): string => `z${size}_gear`;
+export const swapKey = (size: number, occasion: Occasion): string => `z${size}_${occasion}_cold`;
+const swapToString = (w: Swap): string => `${w.from ?? '+'}~${w.to ?? '-'}`;
+function parseSwap(s: string): Swap | null {
+  const [f, t] = s.split('~');
+  const from = f === '+' ? null : f;
+  const to = t === '-' ? null : t;
+  if ((from !== null && !isItemKey(from)) || (to !== null && !isItemKey(to)) || (from === null && to === null) || from === to) return null;
+  return { from, to };
+}
 
 export function answersToParams(a: Answers): URLSearchParams {
   const p = new URLSearchParams({
@@ -578,6 +667,7 @@ export function answersToParams(a: Answers): URLSearchParams {
   if (a.groups !== undefined) for (const occ of OUTFIT_OCCASIONS) for (const g of normalizeGroups(a.groups[occ] ?? [], a.sizes)) p.append(`grp_${occ}`, g.join('.'));
   for (const size of a.sizes) {
     for (const [occ] of OCCASIONS) for (const x of a.stages[size][occ]) if (x.cats.length) p.append(stageKey(size, occ), comboToString(x));
+    for (const [occ] of OCCASIONS) for (const w of a.stages[size].swaps?.[occ] ?? []) p.append(swapKey(size, occ), swapToString(w));
     p.append(pjKey(size), a.stages[size].pj);
     for (const k of a.stages[size].gear) p.append(gearKey(size), k);
   }
@@ -626,6 +716,8 @@ export function parseAnswers(get: (k: string) => string | null, getAll: (k: stri
           .map(parseCombo)
           .filter((x): x is Combo => x !== null);
       }
+      // Cold-weather swaps. A survey saved before swaps has none, so its outfits are counted all year as before.
+      stages[size].swaps = Object.fromEntries(OCCASIONS.map(([occ]) => [occ, getAll(swapKey(size, occ)).slice(0, MAX_PIECES * 2).map(parseSwap).filter((x): x is Swap => x !== null)]));
       const pj = get(pjKey(size));
       stages[size].pj = (pjKeys as string[]).includes(pj ?? '') ? (pj as PjKey) : legacyPj;
       stages[size].gear = [...new Set(getAll(gearKey(size)))].filter(isItemKey).slice(0, MAX_GEAR);
