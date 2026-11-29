@@ -6,7 +6,7 @@ import { CopyButton } from '@/components/copy-button';
 import { FormMessage } from '@/components/form-message';
 import { NoChild } from '@/components/no-child';
 import { sizeName } from '@/lib/db';
-import { canWear, countsTowardSize, incomingFor, nextFitKids } from '@/lib/domain';
+import { canWear, countsTowardSize, incomingFor, nextFitKids, poolTotals, type GoalProgress } from '@/lib/domain';
 import { Initial } from '@/components/initial';
 import { currentUrl } from '@/lib/back';
 import { NeedsCart } from '@/components/needs-cart';
@@ -65,15 +65,18 @@ export default async function ShoppingPage({ searchParams }: { searchParams: Pro
   // Each child's goals from their own current size up.
   const live = h.progress.filter((p) => visibleIds.has(p.categoryId) && p.size >= (ctx.sizesOf.get(p.childId)?.from ?? 0) && (!kidF || p.childId === kidF.id));
   const kidOrder = new Map(ctx.children.map((c, i) => [c.id, i]));
-  const pooled = new Map<string, { categoryId: string; size: number; target: number; owned: number; incoming: number; remaining: number; split: { initial: string; name: string; n: number; tone: string }[] }>();
-  for (const p of live) {
-    const k = `${p.categoryId}|${p.size}`;
-    const x = pooled.get(k) ?? { categoryId: p.categoryId, size: p.size, target: 0, owned: 0, incoming: 0, remaining: 0, split: [] as { initial: string; name: string; n: number; tone: string }[] };
-    x.target += p.target; x.owned += p.owned; x.incoming += p.incoming; x.remaining += p.remaining;
-    const name = ctx.children.find((c) => c.id === p.childId)?.name ?? '';
+  // One line per item type and size. Children in the size at the same time add up; at different times the closet only has
+  // to cover the biggest need (see poolTotals).
+  const byLine = new Map<string, GoalProgress[]>();
+  for (const p of live) byLine.set(`${p.categoryId}|${p.size}`, [...(byLine.get(`${p.categoryId}|${p.size}`) ?? []), p]);
+  const pooled = new Map<string, { categoryId: string; size: number; target: number; owned: number; incoming: number; remaining: number; shared: boolean; split: { initial: string; name: string; n: number; tone: string }[] }>();
+  for (const [k, rows] of byLine) {
+    const t = poolTotals(rows);
     // Whose need it is, by initial, when there is more than one child.
-    if (ctx.children.length > 1 && p.remaining > 0) x.split.push({ initial: initialOf(name), name, n: p.remaining, tone: ctx.toneOf.get(p.childId) ?? 'sage' });
-    pooled.set(k, x);
+    const split = ctx.children.length > 1
+      ? rows.filter((p) => p.remaining > 0).map((p) => { const name = ctx.children.find((c) => c.id === p.childId)?.name ?? ''; return { initial: initialOf(name), name, n: p.remaining, tone: ctx.toneOf.get(p.childId) ?? 'sage' }; })
+      : [];
+    pooled.set(k, { categoryId: rows[0].categoryId, size: rows[0].size, ...t, split });
   }
   const gaps = [...pooled.values()].filter((p) => p.remaining > 0).sort((a, b) => a.size - b.size || b.remaining - a.remaining);
   // Shop also lists goals that are covered, folded away under each section (see NeedsCart).
@@ -110,7 +113,7 @@ export default async function ShoppingPage({ searchParams }: { searchParams: Pro
       const owned = share ? share.owned : inventory.filter((i) => i.categoryId === categoryId && countsTowardSize(i, order) && canWear(wears, i.gender)).reduce((t, i) => t + i.quantity, 0);
       const incoming = share ? share.incoming : incomingFor(h.shopping.map((x) => ({ ...x, childId: kid.id })), kid.id, categoryId, order);
       const need = Math.max(0, (target ?? 0) - owned - incoming);
-      return { categoryId, sizeId: z.id, sizeOrder: order, sizeLabel: sizeName(z), months: months[order], goal: target ?? 0, owned, incoming, need, tracked: target !== null, who,
+      return { categoryId, sizeId: z.id, sizeOrder: order, sizeLabel: sizeName(z), months: many ? undefined : months[order], goal: target ?? 0, owned, incoming, need, tracked: target !== null, who,
         split: who && need > 0 ? [{ initial: who.initial, name: who.name, n: need, tone: who.tone }] : undefined };
     };
     const sizes = [...new Set(theirs.filter((g) => g.size >= from).map((g) => g.size))].sort((a, b) => a - b);
@@ -119,27 +122,35 @@ export default async function ShoppingPage({ searchParams }: { searchParams: Pro
       ? shownSizes.flatMap((o) => ctx.categories.map((c) => rowFor(c.id, o, theirs.find((g) => g.categoryId === c.id && g.size === o)?.target ?? null)))
       : theirs.filter((g) => g.size >= from && visibleIds.has(g.categoryId)).map((g) => rowFor(g.categoryId, g.size, g.target));
   });
-  // One line per item type and size, as in Shop. When the children's goals there match, one "Goal each" stepper sets them
-  // all; when they differ, the line shows each child's goal and opens a stepper per child.
+  // With several children: one line per item type and size, showing the household's goal (the biggest need among children
+  // who wear the size at different times, the sum for children in it at the same time). Tapping it opens a stepper for every
+  // child who has not outgrown the size, even at zero.
   type Who = { id: string; initial: string; name: string; tone: number | string };
-  type GoalRow_ = (typeof goalRows)[number] & { twins?: Who[]; members?: { who: Who; goal: number; tracked: boolean }[] };
+  type GoalRow_ = (typeof goalRows)[number] & { members?: { who: Who; goal: number; tracked: boolean; months?: string }[]; shared?: boolean };
+  const whoOf = (id: string): Who => { const c = ctx.children.find((x) => x.id === id)!; return { id, initial: initialOf(c.name), name: c.name, tone: ctx.toneOf.get(id) ?? 0 }; };
+  const notPast = (id: string, order: number) => (ctx.sizesOf.get(id)?.from ?? 0) <= order;
   const merged: GoalRow_[] = [];
   for (const r of goalRows) {
-    const m = !kidF && many && r.who ? merged.find((x) => x.categoryId === r.categoryId && x.sizeOrder === r.sizeOrder) : undefined;
-    if (!m) { merged.push({ ...r, members: r.who ? [{ who: r.who, goal: r.goal, tracked: r.tracked }] : undefined }); continue; }
-    m.members = [...(m.members ?? []), { who: r.who!, goal: r.goal, tracked: r.tracked }];
-    m.owned += r.owned; m.incoming += r.incoming; m.need += r.need;
-    m.split = [...(m.split ?? []), ...(r.split ?? [])];
-  }
-  for (const m of merged) {
-    if (!m.members || m.members.length < 2) continue;
-    const same = m.members.every((x) => x.goal === m.members![0].goal && x.tracked === m.members![0].tracked);
-    m.who = undefined;
-    if (same) m.twins = m.members.map((x) => x.who);
-    // Different goals: tracked if anyone has one; the line's goal is the largest (only used to tell zero lines apart).
-    else { m.tracked = m.members.some((x) => x.tracked); m.goal = Math.max(...m.members.map((x) => x.goal)); }
+    if (kidF || !many || !r.who) { merged.push(r); continue; }
+    if (merged.some((x) => x.categoryId === r.categoryId && x.sizeOrder === r.sizeOrder)) continue;
+    const rows = h.progress.filter((p) => p.categoryId === r.categoryId && p.size === r.sizeOrder && notPast(p.childId, r.sizeOrder));
+    const t = poolTotals(rows);
+    const ownedAny = goalRows.filter((x) => x.categoryId === r.categoryId && x.sizeOrder === r.sizeOrder).reduce((m, x) => Math.max(m, x.owned), 0);
+    const members = ctx.children.filter((c) => notPast(c.id, r.sizeOrder)).map((c) => {
+      const g = h.goals.find((x) => x.childId === c.id && x.categoryId === r.categoryId && x.size === r.sizeOrder);
+      return { who: whoOf(c.id), goal: g?.target ?? 0, tracked: g !== undefined, months: h.spans.get(c.id)?.[r.sizeOrder]?.label };
+    });
+    merged.push({
+      ...r, who: undefined, members, shared: t.shared,
+      goal: t.target, tracked: members.some((m) => m.tracked), owned: rows.length ? t.owned : ownedAny, incoming: t.incoming, need: t.remaining,
+      split: rows.filter((p) => p.remaining > 0).map((p) => { const w = whoOf(p.childId); return { initial: w.initial, name: w.name, n: p.remaining, tone: w.tone }; }),
+    });
   }
   const goalList = merged.sort((a, b) => a.sizeOrder - b.sizeOrder || (ctx.catById.get(a.categoryId)?.sort_order ?? 0) - (ctx.catById.get(b.categoryId)?.sort_order ?? 0) || (kidOrder.get(a.who?.id ?? '') ?? 0) - (kidOrder.get(b.who?.id ?? '') ?? 0));
+  // Each child's expected months in each size they have not outgrown, for labelling sizes when there are several children.
+  const monthsBy: Record<number, { who: Who; label: string }[]> = many
+    ? Object.fromEntries(ctx.sizes.map((z) => [z.sort_order, ctx.children.filter((c) => (!kidF || c.id === kidF.id) && notPast(c.id, z.sort_order) && h.spans.get(c.id)?.[z.sort_order]).map((c) => ({ who: whoOf(c.id), label: h.spans.get(c.id)![z.sort_order].label }))]))
+    : {};
   const copyFrom = ctx.sizes.filter((z) => goals.some((g) => g.size === z.sort_order && g.target > 0));
   const menuItem = 'rounded-lg px-3 py-2.5 hover:bg-accent-soft';
 
@@ -223,11 +234,12 @@ export default async function ShoppingPage({ searchParams }: { searchParams: Pro
           forDefault={many ? Object.fromEntries(ctx.sizes.map((z) => [z.id, nextFitKids(z.sort_order, ctx.kids).map((k) => k.id)])) : {}}
           currentSize={ctx.currentSize}
           types={Object.fromEntries(ctx.categories.map((c) => [c.id, { name: c.name, icon: iconForType(c), group: c.grp }]))}
-          sizeLabels={Object.fromEntries(ctx.sizes.map((z) => [z.id, months[z.sort_order] ? `${sizeName(z)} · ${months[z.sort_order]}` : sizeName(z)]))}
+          sizeLabels={Object.fromEntries(ctx.sizes.map((z) => [z.id, !many && months[z.sort_order] ? `${sizeName(z)} · ${months[z.sort_order]}` : sizeName(z)]))}
+          monthsBy={monthsBy}
           allSizes={allSizes}
           list={mode === 'goals' ? goalList : [...gaps, ...covered].flatMap((g) => {
             const z = ctx.sizeByOrder.get(g.size);
-            return z ? [{ categoryId: g.categoryId, sizeId: z.id, sizeOrder: g.size, sizeLabel: sizeName(z), months: months[g.size], goal: g.target, owned: g.owned, incoming: g.incoming, need: g.remaining, split: g.split }] : [];
+            return z ? [{ categoryId: g.categoryId, sizeId: z.id, sizeOrder: g.size, sizeLabel: sizeName(z), months: many ? undefined : months[g.size], goal: g.target, owned: g.owned, incoming: g.incoming, need: g.remaining, split: g.split, shared: g.shared }] : [];
           })}
         />
       )}

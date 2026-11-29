@@ -1,5 +1,6 @@
 import type { Ctx } from '@/lib/context';
-import { forecastWindows, sizeWindow } from '@/lib/domain';
+import type { MeasurementRow } from '@/lib/db';
+import { forecastWindows, sizeSpans, sizeWindow, type SizeSpan } from '@/lib/domain';
 import { forecastFor, loadMeasurements, todayIso } from '@/lib/forecast-data';
 
 /**
@@ -21,6 +22,27 @@ export async function loadSizeMonths(ctx: Ctx, child: Ctx['active'] = ctx.active
     if (current !== null && o < current) continue;
     const short = windows[o]?.short ?? (birthMonth !== null ? sizeWindow(birthMonth, o).short : undefined);
     if (short) out[o] = short;
+  }
+  return out;
+}
+
+/**
+ * When every child is expected to wear each size from their current one up (see sizeSpans), with one measurements query
+ * for the household. Used to tell which children share a size at the same time and to label sizes with each child's months.
+ */
+export async function loadSizeSpans(ctx: Ctx): Promise<Map<string, Record<number, SizeSpan>>> {
+  const ids = ctx.children.map((c) => c.id);
+  const out = new Map<string, Record<number, SizeSpan>>();
+  if (!ids.length) return out;
+  const { data } = await ctx.supabase.from('measurements').select('id, child_id, measured_on, length_in').in('child_id', ids).order('measured_on');
+  const rows = (data ?? []) as MeasurementRow[];
+  const orders = ctx.sizes.map((s) => s.sort_order);
+  const today = todayIso();
+  for (const child of ctx.children) {
+    const m = rows.filter((r) => r.child_id === child.id).map((r) => ({ id: r.id, date: r.measured_on, lengthIn: Number(r.length_in) }));
+    let f = null;
+    try { f = forecastFor(ctx, m, 60, child); } catch { f = null; }
+    out.set(child.id, sizeSpans({ forecast: f, today, current: ctx.sizesOf.get(child.id)?.from ?? null, born: child.birth_date ?? child.due_date ?? null, orders }));
   }
   return out;
 }

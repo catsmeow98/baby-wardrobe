@@ -1,5 +1,6 @@
 import { countsTowardSize } from './fit';
 import type { Goal, GoalProgress, InventoryItem, ShoppingItem } from './types';
+import { spansOverlap, type SizeSpan } from './windows';
 
 /** Which items a child wears by gender: everything, or girl's (or boy's) and neutral ones. */
 export type Wears = 'any' | 'girl' | 'boy';
@@ -9,17 +10,26 @@ export interface Wearer { id: string; wears: Wears }
 export const canWear = (wears: Wears | undefined, gender: string | null | undefined): boolean =>
   !wears || wears === 'any' || !gender || gender === 'neutral' || gender === wears;
 
+/** Each child's size spans (see sizeSpans) and current size, for telling who wears a size at the same time. */
+export interface HouseholdTiming {
+  spans: ReadonlyMap<string, Readonly<Record<number, SizeSpan>>>;
+  from: ReadonlyMap<string, number | null>;
+}
+
 /**
- * Goal progress for a household sharing one closet. Each child keeps their own goals, so two children in the same size need
- * twice as many pieces; any piece counts for whichever of them can wear it (by gender), but only once. Pieces that only one
- * child can wear go to that child first; the rest go to whoever is furthest from their goal. Pieces on order count the same
- * way, after the closet. With one child this is the same as counting everything that fits.
+ * Goal progress for a household sharing one closet. Children who wear a size at the same time (twins, close siblings) share
+ * it: each keeps their own goal, so together they need the sum, and any piece counts for whichever of them can wear it (by
+ * gender), but only once. Pieces that only one child can wear go to that child first; the rest go to whoever is furthest
+ * from their goal. Children who wear the size at different times hand pieces down, so each of them counts the whole closet.
+ * Each goal's pool names the children it is shared with. A child past a size has no need in it. With one child (or no
+ * timing) this is the same as counting everything that fits for everyone in the size at once.
  */
 export function householdProgress(
   goals: readonly Goal[],
   items: readonly InventoryItem[],
   shopping: readonly ShoppingItem[],
   wearers: readonly Wearer[],
+  timing?: HouseholdTiming,
 ): GoalProgress[] {
   const wearsOf = new Map(wearers.map((w) => [w.id, w.wears]));
   const groups = new Map<string, Goal[]>();
@@ -28,8 +38,24 @@ export function householdProgress(
     groups.set(k, [...(groups.get(k) ?? []), g]);
   }
   const out = new Map<Goal, GoalProgress>();
-  for (const gs of groups.values()) {
+  const past = (g: Goal) => { const f = timing?.from.get(g.childId); return f !== undefined && f !== null && g.size < f; };
+  const pools: Goal[][] = [];
+  for (const all of groups.values()) {
+    for (const g of all) if (past(g)) out.set(g, { ...g, owned: 0, incoming: 0, remaining: 0, pool: 'past' });
+    // Children in this size at the same time, joined into pools (a chain of overlaps is one pool).
+    const live = all.filter((g) => !past(g));
+    const mine: Goal[][] = [];
+    for (const g of live) {
+      const touching = mine.filter((p) => p.some((x) => spansOverlap(timing?.spans.get(x.childId)?.[g.size], timing?.spans.get(g.childId)?.[g.size])));
+      const joined = [g, ...touching.flat()];
+      for (const p of touching) mine.splice(mine.indexOf(p), 1);
+      mine.push(joined);
+    }
+    pools.push(...mine);
+  }
+  for (const gs of pools) {
     const { categoryId, size } = gs[0];
+    const pool = gs.map((g) => g.childId).sort().join(',');
     const owned = new Map(gs.map((g) => [g.childId, 0]));
     const incoming = new Map(gs.map((g) => [g.childId, 0]));
     const targetOf = new Map(gs.map((g) => [g.childId, g.target]));
@@ -55,7 +81,7 @@ export function householdProgress(
     for (const g of gs) {
       const o = owned.get(g.childId) ?? 0;
       const inc = incoming.get(g.childId) ?? 0;
-      out.set(g, { ...g, owned: o, incoming: inc, remaining: Math.max(0, g.target - o - inc) });
+      out.set(g, { ...g, owned: o, incoming: inc, remaining: Math.max(0, g.target - o - inc), pool });
     }
   }
   return goals.map((g) => out.get(g)!);
@@ -128,4 +154,22 @@ export function householdFit(i: InventoryItem, kids: readonly Kid[]): HouseholdF
   }
   if (w.past.length) return { kind: 'outgrown', kids: [] };
   return { kind: kids.some((k) => k.from !== null) ? 'style' : 'unknown', kids: [] };
+}
+
+/**
+ * One item type and size for the whole household: the pool that needs the most (pools wear the size at different times, so
+ * the closet only has to cover the biggest). Within a pool the children's goals add up.
+ */
+export function poolTotals(rows: readonly GoalProgress[]): { target: number; owned: number; incoming: number; remaining: number; shared: boolean } {
+  const by = new Map<string, { target: number; owned: number; incoming: number; remaining: number }>();
+  for (const r of rows) {
+    if (r.pool === 'past') continue;
+    const k = r.pool ?? 'all';
+    const x = by.get(k) ?? { target: 0, owned: 0, incoming: 0, remaining: 0 };
+    x.target += r.target; x.owned += r.owned; x.incoming += r.incoming; x.remaining += r.remaining;
+    by.set(k, x);
+  }
+  const list = [...by.values()];
+  const max = (f: (x: (typeof list)[number]) => number) => (list.length ? Math.max(...list.map(f)) : 0);
+  return { target: max((x) => x.target), owned: max((x) => x.owned), incoming: max((x) => x.incoming), remaining: max((x) => x.remaining), shared: list.length > 1 };
 }

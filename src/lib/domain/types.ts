@@ -40,4 +40,6 @@ export interface GoalProgress extends Goal {
   owned: number;
   incoming: number;
   remaining: number;
+  /** Who shares this size's pieces at the same time (sorted child ids), or 'past' for a size the child has outgrown. */
+  pool?: string;
 }

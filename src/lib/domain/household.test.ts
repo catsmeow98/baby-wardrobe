@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { canWear, handDowns, householdFit, householdProgress, whoCanWear } from './household';
+import { canWear, handDowns, householdFit, householdProgress, poolTotals, whoCanWear, type HouseholdTiming } from './household';
+import { sizeSpans, spanLabel, spansOverlap } from './windows';
 import { goalProgress } from './goals';
 import type { InventoryItem, ShoppingItem } from './types';
 
@@ -41,7 +42,7 @@ test('one child: the same as before', () => {
   const goals = [{ childId: 'J', categoryId: 'pants', size: 3, target: 2 }, { childId: 'J', categoryId: 'pants', size: 4, target: 5 }];
   const items = [item('a', 'girl', 3, 'pants', 3, 4), item('b', null, 1, 'pants', 4, 4)].map((i) => ({ ...i, childId: 'J' }));
   const shop: ShoppingItem[] = [{ id: 's', childId: 'J', categoryId: 'pants', size: 4, needed: 1, ordered: 1, received: 0, status: 'ordered' }];
-  assert.deepEqual(householdProgress(goals, items, shop, [{ id: 'J', wears: 'any' }]), goalProgress(goals, items, shop));
+  assert.deepEqual(householdProgress(goals, items, shop, [{ id: 'J', wears: 'any' }]).map(({ pool: _, ...r }) => r), goalProgress(goals, items, shop));
 });
 
 test('hand-downs: outgrown by the older child, ahead for the younger one', () => {
@@ -66,4 +67,37 @@ test('household fit: fits, between kids, ahead, outgrown, style', () => {
   assert.equal(householdFit(item('c', 'girl', 1, 'pants', 3, 3), kids).kind, 'outgrown', 'Dean will not wear it, Juniper is past it');
   assert.equal(householdFit(item('d', null, 1, 'pants', 7, 7), kids).kind, 'ahead');
   assert.equal(householdFit(item('e', 'girl', 1, 'pants', 1, 1), [kids[1]]).kind, 'style');
+});
+
+test('siblings in a size at different times share the closet: the household needs the larger goal', () => {
+  const goals = [{ childId: 'J', categoryId: 'pants', size: 8, target: 6 }, { childId: 'D', categoryId: 'pants', size: 8, target: 4 }];
+  const items = [item('a', null, 3, 'pants', 8, 8)];
+  const w = [{ id: 'J', wears: 'any' as const }, { id: 'D', wears: 'any' as const }];
+  const apart: HouseholdTiming = {
+    spans: new Map([['J', { 8: { start: '2027-01-01', end: '2027-07-01', label: '' } }], ['D', { 8: { start: '2029-01-01', end: '2029-07-01', label: '' } }]]),
+    from: new Map([['J', 7], ['D', 4]]),
+  };
+  const p = householdProgress(goals, items, [], w, apart);
+  assert.deepEqual(p.map((x) => x.owned), [3, 3]); // each counts the whole closet
+  assert.deepEqual(poolTotals(p), { target: 6, owned: 3, incoming: 0, remaining: 3, shared: true });
+  // At the same time (twins): goals add up and pieces are split.
+  const together: HouseholdTiming = { spans: new Map([['J', apart.spans.get('J')!], ['D', apart.spans.get('J')!]]), from: apart.from };
+  const q = householdProgress(goals, items, [], w, together);
+  assert.equal(q[0].owned + q[1].owned, 3);
+  assert.deepEqual(poolTotals(q), { target: 10, owned: 3, incoming: 0, remaining: 7, shared: false });
+  // Past the size: no need.
+  const past = householdProgress(goals, items, [], w, { spans: apart.spans, from: new Map([['J', 9], ['D', 4]]) });
+  assert.equal(past[0].remaining, 0);
+  assert.deepEqual(poolTotals(past), { target: 4, owned: 3, incoming: 0, remaining: 1, shared: false });
+});
+
+test('size spans: forecast-free from the birth date, current size starts now, labels carry the year', () => {
+  const s = sizeSpans({ forecast: null, today: '2026-11-29', current: 7, born: '2024-10-15', orders: [6, 7, 8] });
+  assert.equal(s[6], undefined);
+  assert.equal(s[7].start, '2026-11-29');
+  assert.equal(s[8].start, '2027-04-15');
+  assert.equal(s[7].label, 'Now–Apr ’27');
+  assert.equal(spanLabel('2027-11-01', '2028-02-01', false), 'Nov ’27–Jan ’28');
+  assert.equal(spansOverlap(s[8], { start: '2027-08-01', end: '2027-09-01', label: '' }), true);
+  assert.equal(spansOverlap(s[8], { start: '2029-08-01', end: '2029-09-01', label: '' }), false);
 });

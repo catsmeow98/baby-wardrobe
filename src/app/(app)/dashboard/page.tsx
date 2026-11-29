@@ -8,7 +8,7 @@ import { btnCls, btnGhostCls } from '@/components/ui';
 import { FormMessage } from '@/components/form-message';
 import { sizeName } from '@/lib/db';
 import { loadSizeMonths } from '@/lib/size-months';
-import { KEPT_STATUSES, SURVEY_SIZES, canWear, handDowns, sizeProgress, transition, type GoalProgress } from '@/lib/domain';
+import { KEPT_STATUSES, SURVEY_SIZES, canWear, poolTotals, handDowns, sizeProgress, transition, type GoalProgress } from '@/lib/domain';
 import { forecastFor, loadMeasurements } from '@/lib/forecast-data';
 import { TypeIcon } from '@/components/item-icon';
 import { TripCard } from '@/components/trip-card';
@@ -100,13 +100,13 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   const source: GoalProgress[] = ctx.everyone ? h.progress : progress;
   type Gap = { categoryId: string; size: number; target: number; owned: number; incoming: number; remaining: number; split: { id: string; n: number }[] };
   const bucket = (pick: (p: GoalProgress) => boolean) => {
+    // Children in a size at the same time add up; at different times the closet covers the biggest need (see poolTotals).
+    const lines = new Map<string, GoalProgress[]>();
+    for (const p of source.filter(pick)) lines.set(`${p.categoryId}|${p.size}`, [...(lines.get(`${p.categoryId}|${p.size}`) ?? []), p]);
     const pooled = new Map<string, Gap>();
-    for (const p of source.filter(pick)) {
-      const k = `${p.categoryId}|${p.size}`;
-      const x: Gap = pooled.get(k) ?? { categoryId: p.categoryId, size: p.size, target: 0, owned: 0, incoming: 0, remaining: 0, split: [] };
-      x.target += p.target; x.owned += p.owned; x.incoming += p.incoming; x.remaining += p.remaining;
-      if (p.remaining > 0) x.split.push({ id: p.childId, n: p.remaining });
-      pooled.set(k, x);
+    for (const [k, rows] of lines) {
+      const t = poolTotals(rows);
+      pooled.set(k, { categoryId: rows[0].categoryId, size: rows[0].size, target: t.target, owned: t.owned, incoming: t.incoming, remaining: t.remaining, split: rows.filter((p) => p.remaining > 0).map((p) => ({ id: p.childId, n: p.remaining })) });
     }
     const all = [...pooled.values()].filter((g) => g.remaining > 0).sort((x, y) => y.remaining - x.remaining || x.size - y.size);
     const target = [...pooled.values()].reduce((t, g) => t + g.target, 0);

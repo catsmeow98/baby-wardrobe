@@ -54,3 +54,67 @@ export function forecastWindows(
   }
   return out;
 }
+
+/** When a child is expected to wear a size: start and end dates (end is when the next size starts) and a short label. */
+export interface SizeSpan {
+  start: string;
+  end: string;
+  /** "Now–Feb ’27", "Mar–Aug ’28", "Dec ’27–Jan ’28". */
+  label: string;
+}
+
+const addMonths = (iso: string, n: number) => {
+  const d = new Date(Date.UTC(yearOf(iso), monthIndex(iso) + Math.round(n), Number(iso.slice(8, 10)) || 1));
+  return d.toISOString().slice(0, 10);
+};
+const yy = (iso: string) => `’${String(yearOf(iso)).slice(2)}`;
+
+export function spanLabel(start: string, end: string, isNow: boolean): string {
+  const last = end > start ? dayBefore(end) : start;
+  const a = isNow ? 'Now' : SHORT[monthIndex(start)];
+  const b = SHORT[monthIndex(last)];
+  if (!isNow && total(last) === total(start)) return `${a} ${yy(start)}`;
+  if (isNow || yearOf(start) === yearOf(last)) return `${a}–${b} ${yy(last)}`;
+  return `${a} ${yy(start)}–${b} ${yy(last)}`;
+}
+
+/**
+ * When a child is expected to wear each size from their current one up: from the size forecast where it reaches, else from
+ * the birth (or due) date and typical ages, else from the current size and typical ages counted from today. The current
+ * size starts today. Sizes behind the current one are left out.
+ */
+export function sizeSpans(o: { forecast: Forecast | null; today: string; current: number | null; born: string | null; orders: readonly number[] }): Record<number, SizeSpan> {
+  const out: Record<number, SizeSpan> = {};
+  const age = (s: number) => sizeWindow(0, s);
+  for (const s of o.orders) {
+    if (o.current !== null && s < o.current) continue;
+    const isNow = s === o.current;
+    const { startAge, endAge } = age(s);
+    let start: string | null = null;
+    let end: string | null = null;
+    if (o.forecast) {
+      start = isNow ? o.today : dateAtSize(o.forecast, 0, s);
+      if (start) end = dateAtSize(o.forecast, 0, s + 1) ?? addMonths(start, Math.max(1, endAge - startAge));
+    }
+    if (!start && o.born) {
+      start = addMonths(o.born, startAge);
+      end = addMonths(o.born, endAge);
+    }
+    if (!start && o.current !== null) {
+      // No dates: halfway through the current size today, typical ages after that.
+      const cur = age(o.current);
+      const mid = (cur.startAge + cur.endAge) / 2;
+      start = isNow ? o.today : addMonths(o.today, startAge - mid);
+      end = addMonths(o.today, endAge - mid);
+    }
+    if (!start || !end) continue;
+    if (isNow) start = o.today;
+    if (end <= start) end = addMonths(start, 1);
+    out[s] = { start, end, label: spanLabel(start, end, isNow) };
+  }
+  return out;
+}
+
+/** Whether two children wear a size at the same time (at least part of a month in common). Unknown counts as yes. */
+export const spansOverlap = (a: SizeSpan | undefined, b: SizeSpan | undefined): boolean =>
+  !a || !b || (a.start < b.end && b.start < a.end);
