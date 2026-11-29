@@ -3,19 +3,21 @@ export const CHILD_COLORS: [string, string][] = [
   ['sage', 'Sage'], ['peach', 'Peach'], ['sky', 'Sky'], ['lilac', 'Lilac'], ['butter', 'Butter'], ['rose', 'Rose'],
   ['mint', 'Mint'], ['coral', 'Coral'], ['teal', 'Teal'], ['plum', 'Plum'], ['sand', 'Sand'], ['slate', 'Slate'],
 ];
+// Solid fills with a white letter (each at least 4.9:1), ringed in the surface color so a dot stays distinct on white
+// chips, the cream page, a selected (sage) chip and in dark mode.
 const TONES: Record<string, string> = {
-  sage: 'bg-[#dfe9dc] text-[#3f6343]',
-  peach: 'bg-[#f6d3bd] text-[#7a3f1d]',
-  sky: 'bg-[#d8e6f3] text-[#2c5a82]',
-  lilac: 'bg-[#e6dcf1] text-[#5a3f7d]',
-  butter: 'bg-[#f5e6b4] text-[#6b5210]',
-  rose: 'bg-[#f3d6dc] text-[#86354a]',
-  mint: 'bg-[#d3efe4] text-[#23664c]',
-  coral: 'bg-[#f8cfc6] text-[#8f3424]',
-  teal: 'bg-[#cfe6e8] text-[#1f5d63]',
-  plum: 'bg-[#e8d0e3] text-[#6d2c5f]',
-  sand: 'bg-[#ece1cf] text-[#6b5435]',
-  slate: 'bg-[#dde2e8] text-[#3d4a5a]',
+  sage: 'bg-[#527a55]',
+  peach: 'bg-[#b3552a]',
+  sky: 'bg-[#2f6fa8]',
+  lilac: 'bg-[#7a5aab]',
+  butter: 'bg-[#876609]',
+  rose: 'bg-[#b8435f]',
+  mint: 'bg-[#1f7f5c]',
+  coral: 'bg-[#c2432d]',
+  teal: 'bg-[#1d727c]',
+  plum: 'bg-[#8e3d80]',
+  sand: 'bg-[#836644]',
+  slate: 'bg-[#4d5d72]',
 };
 const ORDER = CHILD_COLORS.map(([k]) => k);
 
@@ -27,7 +29,7 @@ export const toneKey = (tone: number | string | null | undefined): string =>
 export function Initial({ letter, name, tone = 0, size = 'sm' }: { letter: string; name: string; tone?: number | string; size?: 'sm' | 'md' }) {
   return (
     <span title={name} aria-label={name}
-      className={`inline-flex shrink-0 items-center justify-center rounded-full font-extrabold ${TONES[toneKey(tone)]} ${size === 'sm' ? 'size-4 text-[9px]' : 'size-5 text-[11px]'}`}>
+      className={`inline-flex shrink-0 items-center justify-center rounded-full font-extrabold text-white ring-2 ring-surface ${TONES[toneKey(tone)]} ${size === 'sm' ? 'size-4 text-[9px]' : 'size-5 text-[11px]'}`}>
       {letter}
     </span>
   );
@@ -35,5 +37,5 @@ export function Initial({ letter, name, tone = 0, size = 'sm' }: { letter: strin
 
 /** A color swatch, for picking a child's color. */
 export function Swatch({ tone }: { tone: string }) {
-  return <span aria-hidden="true" className={`inline-block size-5 rounded-full ${TONES[toneKey(tone)]}`} />;
+  return <span aria-hidden="true" className={`inline-block size-5 rounded-full ring-2 ring-surface ${TONES[toneKey(tone)]}`} />;
 }
