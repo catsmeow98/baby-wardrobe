@@ -61,9 +61,9 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   const items = h.items;
   const progress = h.progress.filter((p) => p.childId === child.id);
   // Hand-downs, when there is more than one child.
-  const hd = ctx.kids.length > 1 ? handDowns(items, ctx.kids) : { store: new Map<string, typeof items>(), unpack: new Map<string, typeof items>() };
+  const hd: ReturnType<typeof handDowns> = ctx.kids.length > 1 ? handDowns(items, ctx.kids) : { store: new Map(), unpack: new Map() };
   const nameOfKid = (id: string) => ctx.children.find((c) => c.id === id)?.name ?? '';
-  const sizesText = (list: typeof items) => [...new Set<number>(list.map((i) => i.fitTo).filter((o): o is number => o !== null))].sort((a, b) => a - b).map((o) => ctx.sizeByOrder.get(o)?.label).filter(Boolean).join(', ');
+  const sizesText = (list: readonly { fitTo: number | null }[]) => [...new Set<number>(list.map((i) => i.fitTo).filter((o): o is number => o !== null))].sort((a, b) => a - b).map((o) => ctx.sizeByOrder.get(o)?.label).filter(Boolean).join(', ');
   const handDownGroups: HandDownGroup[] = [
     ...[...hd.store.entries()].map(([kid, list]) => ({
       key: `store:${kid}`, childId: kid, mode: 'store' as const, ids: list.map((i) => i.id),
