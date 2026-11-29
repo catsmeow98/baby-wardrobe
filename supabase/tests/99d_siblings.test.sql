@@ -17,3 +17,16 @@ begin
   reset role;
 end $$;
 select 'SIBLINGS OK';
+
+-- Migration 26: a color per child.
+do $$
+declare c uuid;
+begin
+  perform t.as_user('S');
+  select id into c from public.children where name = 'Old app child';
+  perform t.ok((select color is null from public.children where id = c), 'no color until one is picked');
+  update public.children set color = 'sky' where id = c;
+  perform t.fails(format($q$update public.children set color = 'plaid' where id = %L$q$, c), 'only listed colors', '23514');
+  reset role;
+end $$;
+select 'CHILD COLOR OK';

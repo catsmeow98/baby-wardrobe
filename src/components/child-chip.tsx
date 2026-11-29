@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { setActiveChild } from '@/app/(app)/actions';
 import { Initial } from '@/components/initial';
 
-export interface ChipChild { id: string; name: string; tone: number; size: string | null }
+export interface ChipChild { id: string; name: string; tone: number | string; size: string | null }
 
 /**
  * The header's child picker, "Juniper · 6–9M ▾" or "Everyone ▾": tap it to switch to Everyone or one child, or to change

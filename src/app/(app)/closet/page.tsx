@@ -66,7 +66,6 @@ export default async function ClosetPage({ searchParams }: { searchParams: Promi
   const fitKid = whoKid ?? ctx.kids.find((k) => k.id === ctx.active!.id);
   const fitFrom = fitKid?.from ?? null;
   const fitTo = fitKid?.to ?? null;
-  const kidTone = new Map(ctx.children.map((c, n) => [c.id, n]));
   const genderOf = new Map(rows.map((r) => [r.id, r.gender]));
   const colorOf = new Map(rows.map((r) => [r.id, r.color]));
   const fits = listOf(sp.fit).filter((v): v is FitState => v in FIT_LABELS);
@@ -203,7 +202,7 @@ export default async function ClosetPage({ searchParams }: { searchParams: Promi
           <Link href={link({ who: ['fits'] })} aria-current={view === 'fits' ? 'true' : undefined} className={chipCls(view === 'fits')}>Fits someone</Link>
           {ctx.kids.map((k) => (
             <Link key={k.id} href={link({ who: [k.id] })} aria-current={whoKid?.id === k.id ? 'true' : undefined} className={chipCls(whoKid?.id === k.id)}>
-              <Initial letter={initialOf(k.name)} name={k.name} tone={kidTone.get(k.id) ?? 0} size="md" />{k.name}
+              <Initial letter={initialOf(k.name)} name={k.name} tone={ctx.toneOf.get(k.id) ?? 0} size="md" />{k.name}
             </Link>
           ))}
         </nav>
@@ -295,7 +294,7 @@ export default async function ClosetPage({ searchParams }: { searchParams: Promi
                       <Pill tone={hf.kind === 'fits' ? 'fits' : hf.kind === 'between' || hf.kind === 'ahead' ? 'notyet' : hf.kind === 'outgrown' ? 'outgrown' : 'unknown'}>
                         <span className="inline-flex items-center gap-1">
                           {{ fits: 'Fits', between: 'Between kids · next', ahead: 'Next for', outgrown: 'Outgrown by all', style: 'Nobody’s style', unknown: 'Size unknown' }[hf.kind]}
-                          {hf.kids.slice(0, hf.kind === 'fits' ? 4 : 1).map((k) => <Initial key={k.id} letter={initialOf(k.name)} name={k.name} tone={kidTone.get(k.id) ?? 0} />)}
+                          {hf.kids.slice(0, hf.kind === 'fits' ? 4 : 1).map((k) => <Initial key={k.id} letter={initialOf(k.name)} name={k.name} tone={ctx.toneOf.get(k.id) ?? 0} />)}
                         </span>
                       </Pill>
                     ) : view === 'kid' && many ? null : <Pill tone={state}>{FIT_LABELS[state]}</Pill>}

@@ -6,7 +6,8 @@ import { CopyButton } from '@/components/copy-button';
 import { FormMessage } from '@/components/form-message';
 import { NoChild } from '@/components/no-child';
 import { sizeName } from '@/lib/db';
-import { canWear, countsTowardSize, incomingFor } from '@/lib/domain';
+import { canWear, countsTowardSize, incomingFor, nextFitFor } from '@/lib/domain';
+import { Initial } from '@/components/initial';
 import { currentUrl } from '@/lib/back';
 import { NeedsCart } from '@/components/needs-cart';
 import { TripCard } from '@/components/trip-card';
@@ -49,15 +50,15 @@ export default async function ShoppingPage({ searchParams }: { searchParams: Pro
   const visibleIds = new Set(ctx.categories.map((c) => c.id));
   // Each child's goals from their own current size up.
   const live = h.progress.filter((p) => visibleIds.has(p.categoryId) && p.size >= (ctx.sizesOf.get(p.childId)?.from ?? 0));
-  const kidIndex = new Map(ctx.children.map((c, i) => [c.id, i]));
-  const pooled = new Map<string, { categoryId: string; size: number; target: number; owned: number; incoming: number; remaining: number; split: { initial: string; name: string; n: number; tone: number }[] }>();
+  const kidOrder = new Map(ctx.children.map((c, i) => [c.id, i]));
+  const pooled = new Map<string, { categoryId: string; size: number; target: number; owned: number; incoming: number; remaining: number; split: { initial: string; name: string; n: number; tone: string }[] }>();
   for (const p of live) {
     const k = `${p.categoryId}|${p.size}`;
-    const x = pooled.get(k) ?? { categoryId: p.categoryId, size: p.size, target: 0, owned: 0, incoming: 0, remaining: 0, split: [] as { initial: string; name: string; n: number; tone: number }[] };
+    const x = pooled.get(k) ?? { categoryId: p.categoryId, size: p.size, target: 0, owned: 0, incoming: 0, remaining: 0, split: [] as { initial: string; name: string; n: number; tone: string }[] };
     x.target += p.target; x.owned += p.owned; x.incoming += p.incoming; x.remaining += p.remaining;
     const name = ctx.children.find((c) => c.id === p.childId)?.name ?? '';
     // Whose need it is, by initial, when there is more than one child.
-    if (ctx.children.length > 1 && p.remaining > 0) x.split.push({ initial: initialOf(name), name, n: p.remaining, tone: kidIndex.get(p.childId) ?? 0 });
+    if (ctx.children.length > 1 && p.remaining > 0) x.split.push({ initial: initialOf(name), name, n: p.remaining, tone: ctx.toneOf.get(p.childId) ?? 'sage' });
     pooled.set(k, x);
   }
   const gaps = [...pooled.values()].filter((p) => p.remaining > 0).sort((a, b) => a.size - b.size || b.remaining - a.remaining);
@@ -81,11 +82,11 @@ export default async function ShoppingPage({ searchParams }: { searchParams: Pro
   // child's own size up. With Show all, every item type in those sizes (or the current and next size when there are none).
   const goalKids = ctx.everyone ? ctx.children : [child];
   const many = ctx.children.length > 1;
-  const goalList = mode !== 'goals' ? [] : goalKids.flatMap((kid) => {
+  const goalRows = mode !== 'goals' ? [] : goalKids.flatMap((kid) => {
     const from = ctx.sizesOf.get(kid.id)?.from ?? 0;
     const wears = ctx.kids.find((k) => k.id === kid.id)?.wears ?? 'any';
     const theirs = h.goals.filter((g) => g.childId === kid.id);
-    const who = ctx.everyone ? { id: kid.id, initial: initialOf(kid.name), name: kid.name, tone: kidIndex.get(kid.id) ?? 0 } : undefined;
+    const who = ctx.everyone ? { id: kid.id, initial: initialOf(kid.name), name: kid.name, tone: ctx.toneOf.get(kid.id) ?? 0 } : undefined;
     const rowFor = (categoryId: string, order: number, target: number | null) => {
       const z = ctx.sizeByOrder.get(order)!;
       // A goal's share of the shared closet; for an item type with no goal, everything this child could wear.
@@ -99,7 +100,18 @@ export default async function ShoppingPage({ searchParams }: { searchParams: Pro
     return showAll
       ? shownSizes.flatMap((o) => ctx.categories.map((c) => rowFor(c.id, o, theirs.find((g) => g.categoryId === c.id && g.size === o)?.target ?? null)))
       : theirs.filter((g) => g.size >= from && visibleIds.has(g.categoryId)).map((g) => rowFor(g.categoryId, g.size, g.target));
-  }).sort((a, b) => a.sizeOrder - b.sizeOrder || (ctx.catById.get(a.categoryId)?.sort_order ?? 0) - (ctx.catById.get(b.categoryId)?.sort_order ?? 0) || (a.who?.tone ?? 0) - (b.who?.tone ?? 0));
+  });
+  // Children in the same size range with the same goal (or none) share one row and one stepper: twins, or siblings in step.
+  const sameRange = (a: string, b: string) => { const x = ctx.sizesOf.get(a); const y = ctx.sizesOf.get(b); return x?.from === y?.from && x?.to === y?.to; };
+  type GoalRow_ = (typeof goalRows)[number] & { twins?: { id: string; initial: string; name: string; tone: number | string }[] };
+  const merged: GoalRow_[] = [];
+  for (const r of goalRows) {
+    const twin = ctx.everyone && r.who ? merged.find((m) => m.who && m.categoryId === r.categoryId && m.sizeOrder === r.sizeOrder && m.tracked === r.tracked && m.goal === r.goal && sameRange(m.who.id, r.who!.id)) : undefined;
+    if (!twin) { merged.push({ ...r }); continue; }
+    twin.twins = [...(twin.twins ?? [twin.who!]), r.who!];
+    twin.owned += r.owned; twin.incoming += r.incoming; twin.need += r.need;
+  }
+  const goalList = merged.sort((a, b) => a.sizeOrder - b.sizeOrder || (ctx.catById.get(a.categoryId)?.sort_order ?? 0) - (ctx.catById.get(b.categoryId)?.sort_order ?? 0) || (kidOrder.get(a.who?.id ?? '') ?? 0) - (kidOrder.get(b.who?.id ?? '') ?? 0));
   const copyFrom = ctx.sizes.filter((z) => goals.some((g) => g.size === z.sort_order && g.target > 0));
   const menuItem = 'rounded-lg px-3 py-2.5 hover:bg-accent-soft';
 
@@ -166,6 +178,8 @@ export default async function ShoppingPage({ searchParams }: { searchParams: Pro
           initialChip={sp.size && /^\d+$/.test(sp.size) ? sp.size : ''}
           childId={ctx.user.id}
           legacyIds={ctx.children.map((c) => c.id)}
+          kids={many ? ctx.children.map((c) => ({ id: c.id, initial: initialOf(c.name), name: c.name, tone: ctx.toneOf.get(c.id) ?? 'sage' })) : []}
+          forDefault={many ? Object.fromEntries(ctx.sizes.flatMap((z) => { const k = nextFitFor(z.sort_order, ctx.kids); return k ? [[z.id, k.id]] : []; })) : {}}
           currentSize={ctx.currentSize}
           types={Object.fromEntries(ctx.categories.map((c) => [c.id, { name: c.name, icon: iconForType(c), group: c.grp }]))}
           sizeLabels={Object.fromEntries(ctx.sizes.map((z) => [z.id, months[z.sort_order] ? `${sizeName(z)} · ${months[z.sort_order]}` : sizeName(z)]))}
@@ -193,7 +207,18 @@ export default async function ShoppingPage({ searchParams }: { searchParams: Pro
                 lines={o.lines.map((l) => ({ item: l.item, categoryId: l.categoryId, typeName: typeName(l.categoryId), sizeLabel: sizeOf(l.sizeId), icon: iconForType(ctx.catById.get(l.categoryId)), ordered: l.ordered, received: l.received }))} />
             </div>
             <div className="h-1.5 rounded-full bg-line"><div className="h-1.5 rounded-full bg-accent" style={{ width: `${total ? Math.round((got / total) * 100) : 0}%` }} /></div>
-            <p className="text-sm text-muted">{o.lines.map((l) => `${typeName(l.categoryId)} ${sizeOf(l.sizeId)}${l.ordered > 1 ? ` ×${l.ordered}` : ''}`).join(' · ')}</p>
+            <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm text-muted">
+              {o.lines.map((l, i) => {
+                const kid = many ? ctx.children.find((c) => c.id === l.childId) : undefined;
+                return (
+                  <span key={l.item} className="inline-flex items-center gap-1">
+                    {i > 0 && <span aria-hidden="true">·</span>}
+                    {kid && <Initial letter={initialOf(kid.name)} name={kid.name} tone={ctx.toneOf.get(kid.id)} />}
+                    {typeName(l.categoryId)} {sizeOf(l.sizeId)}{l.ordered > 1 ? ` ×${l.ordered}` : ''}
+                  </span>
+                );
+              })}
+            </p>
             <ReceiveOrder orderId={o.id} name={o.name} returnTo={here} wide
               lines={o.lines.filter((l) => l.ordered > l.received && ['ordered', 'partially_received'].includes(l.status)).map((l) => ({
                 item: l.item, typeName: typeName(l.categoryId), sizeLabel: sizeOf(l.sizeId), icon: iconForType(ctx.catById.get(l.categoryId)), outstanding: l.ordered - l.received,

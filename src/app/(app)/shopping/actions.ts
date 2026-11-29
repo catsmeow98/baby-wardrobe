@@ -122,7 +122,8 @@ export async function cancelOrderRest(formData: FormData) {
   return back(undefined, 'The rest of that order is cancelled.');
 }
 
-const cartLineSchema = z.object({ categoryId: uuid, sizeId: uuid, qty: z.number().int().min(1).max(99) });
+/** A cart line; childId is who it is for (default: whoever fits that size next). */
+const cartLineSchema = z.object({ categoryId: uuid, sizeId: uuid, qty: z.number().int().min(1).max(99), childId: uuid.optional() });
 
 /**
  * "Mark bought" for the in-store cart: each line goes on the shopping list as ordered (the same path as Order on a gap), so it
@@ -131,14 +132,14 @@ const cartLineSchema = z.object({ categoryId: uuid, sizeId: uuid, qty: z.number(
 export async function markCartBought(lines: unknown, name?: unknown): Promise<{ saved: string[]; error?: string }> {
   const parsed = z.array(cartLineSchema).min(1).max(100).safeParse(lines);
   if (!parsed.success) return { saved: [], error: 'The cart could not be read. Try again.' };
-  const res = await placeOrder(name, parsed.data.map((l) => ({ categoryId: l.categoryId, sizeId: l.sizeId, qty: l.qty, notes: 'From the store cart' })));
+  const res = await placeOrder(name, parsed.data.map((l) => ({ categoryId: l.categoryId, sizeId: l.sizeId, qty: l.qty, notes: 'From the store cart', childId: l.childId })));
   return res.ok ? { saved: parsed.data.map((l) => `${l.categoryId}|${l.sizeId}`) } : { saved: [], error: res.error };
 }
 
 const orderNameSchema = z.string().trim().min(1).max(80);
 const orderLineSchema = z.union([
   z.object({ item: uuid, qty: z.number().int().min(1).max(999) }),
-  z.object({ categoryId: uuid, sizeId: uuid, qty: z.number().int().min(1).max(999), notes: z.string().max(200).optional() }),
+  z.object({ categoryId: uuid, sizeId: uuid, qty: z.number().int().min(1).max(999), notes: z.string().max(200).optional(), childId: uuid.optional() }),
 ]);
 
 /**
@@ -153,8 +154,14 @@ export async function placeOrder(name: unknown, lines: unknown): Promise<{ ok: b
   const ctx = await getContext();
   if (!ctx.active) return { ok: false, error: 'Add a child first.' };
   const payload = ls.data.map((l) => ('item' in l ? { item: l.item, qty: l.qty } : { category_id: l.categoryId, size_id: l.sizeId, qty: l.qty, notes: l.notes ?? 'From goals' }));
-  const { error } = await ctx.supabase.rpc('place_order', { p_child: ctx.active.id, p_name: n.data, p_lines: payload });
+  const { data: orderId, error } = await ctx.supabase.rpc('place_order', { p_child: ctx.active.id, p_name: n.data, p_lines: payload });
   if (error) return { ok: false, error: message(error, 'We could not place that order.') };
+  // Who each new line is for, when it is not the picked child (the order itself is the household's).
+  const kids = new Set(ctx.children.map((c) => c.id));
+  for (const l of ls.data) {
+    if ('item' in l || !l.childId || l.childId === ctx.active.id || !kids.has(l.childId)) continue;
+    await ctx.supabase.from('shopping_items').update({ child_id: l.childId }).eq('order_id', orderId as string).eq('category_id', l.categoryId).eq('size_id', l.sizeId);
+  }
   refresh();
   return { ok: true };
 }
@@ -251,7 +258,7 @@ export async function receiveCart(lines: unknown, name?: unknown): Promise<{ sav
     if (!known.has(l.sizeId) || !ctx.catById.has(l.categoryId)) continue;
     const { data, error } = await ctx.supabase
       .from('shopping_items')
-      .insert({ child_id: ctx.active.id, category_id: l.categoryId, size_id: l.sizeId, quantity_needed: l.qty, notes: 'Bought in store' })
+      .insert({ child_id: l.childId && ctx.children.some((c) => c.id === l.childId) ? l.childId : ctx.active.id, category_id: l.categoryId, size_id: l.sizeId, quantity_needed: l.qty, notes: 'Bought in store' })
       .select('id')
       .single();
     if (error || !data) break;

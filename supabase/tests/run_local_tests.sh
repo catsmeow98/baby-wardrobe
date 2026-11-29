@@ -30,7 +30,7 @@ DB2="bw_upgrade_$$"
 psql -v ON_ERROR_STOP=1 -q -d postgres -c "create database $DB2"
 trap 'psql -q -d postgres -c "drop database if exists $DB" >/dev/null; psql -q -d postgres -c "drop database if exists $DB2" >/dev/null' EXIT
 psql -v ON_ERROR_STOP=1 -q -d "$DB2" -f tests/00_supabase_stub.sql
-for f in migrations/*.sql; do case "$f" in *000012*|*000013*|*000014*|*000015*|*000016*|*000017*|*000018*|*000019*|*000020*|*000021*|*000022*|*000023*|*000024*|*000025*) ;; *) psql -v ON_ERROR_STOP=1 -q -d "$DB2" -f "$f" ;; esac; done
+for f in migrations/*.sql; do case "$f" in *000012*|*000013*|*000014*|*000015*|*000016*|*000017*|*000018*|*000019*|*000020*|*000021*|*000022*|*000023*|*000024*|*000025*|*000026*) ;; *) psql -v ON_ERROR_STOP=1 -q -d "$DB2" -f "$f" ;; esac; done
 psql -v ON_ERROR_STOP=1 -q -d "$DB2" -f tests/80_upgrade_12.test.sql
 
 # Migration 17 on top of the upgraded database, twice (it must be safe to re-run).
@@ -43,4 +43,5 @@ for n in 1 2; do psql -v ON_ERROR_STOP=1 -q -d "$DB2" -f migrations/202601010000
 for n in 1 2; do psql -v ON_ERROR_STOP=1 -q -d "$DB2" -f migrations/20260101000023_return_orders.sql; done
 for n in 1 2; do psql -v ON_ERROR_STOP=1 -q -d "$DB2" -f migrations/20260101000024_edit_orders.sql; done
 for n in 1 2; do psql -v ON_ERROR_STOP=1 -q -d "$DB2" -f migrations/20260101000025_siblings.sql; done
-echo "migrations 17 to 25 applied twice on the upgraded database"
+for n in 1 2; do psql -v ON_ERROR_STOP=1 -q -d "$DB2" -f migrations/20260101000026_child_color.sql; done
+echo "migrations 17 to 26 applied twice on the upgraded database"

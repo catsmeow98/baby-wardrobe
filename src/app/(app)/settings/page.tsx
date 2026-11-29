@@ -9,6 +9,7 @@ import { WEARS, sizeName } from '@/lib/db';
 import { copySiblingGoals, createChild, deleteChild, updateChild } from '../children/actions';
 import { searchPlaces, type Place } from '@/lib/weather';
 import { activeItems, doneWith } from '@/lib/outgrown';
+import { CHILD_COLORS, Initial, Swatch } from '@/components/initial';
 import { clearLocation, cleanupPhotos, deleteAccount, deleteTag, markOutgrown, renameTag, saveLocation, savePhotoSettings } from './actions';
 import { loadTags } from '@/lib/tags';
 import { ColorBackfill } from '@/components/color-backfill';
@@ -151,7 +152,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
               return (
                 <li key={c.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface p-4">
                   <div>
-                    <p className="font-bold">{c.name}</p>
+                    <p className="flex items-center gap-2 font-bold"><Initial letter={c.name.charAt(0).toUpperCase()} name={c.name} tone={ctx.toneOf.get(c.id)} size="md" />{c.name}</p>
                     <p className="text-sm text-muted">
                       {size ? (sizeTo && sizeTo.id !== size.id ? `Sizes ${sizeName(size)} to ${sizeName(sizeTo)}` : `Size ${sizeName(size)}`) : 'Size not set'}
                       {c.birth_date ? ` · born ${c.birth_date}` : c.due_date ? ` · due ${c.due_date}` : ''}
@@ -182,6 +183,15 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
                         <label className={labelCls}>Birth date<input className={inputCls} type="date" name="birthDate" defaultValue={c.birth_date ?? ''} /></label>
                         <label className={labelCls}>Due date (not born yet)<input className={inputCls} type="date" name="dueDate" defaultValue={c.due_date ?? ''} /></label>
                       </div>
+<fieldset className="flex flex-col gap-1.5"><legend className="text-sm font-medium">Color</legend>
+                        <div className="flex flex-wrap gap-2">
+                          {CHILD_COLORS.map(([v, l]) => (
+                            <label key={v} className="flex cursor-pointer items-center gap-1.5 rounded-full border border-line px-2 py-1 text-sm has-[:checked]:border-accent has-[:checked]:ring-1 has-[:checked]:ring-accent">
+                              <input type="radio" name="color" value={v} defaultChecked={(ctx.toneOf.get(c.id) ?? 'sage') === v} className="sr-only" /><Swatch tone={v} />{l}
+                            </label>
+                          ))}
+                        </div>
+                      </fieldset>
                       <label className={labelCls}>Wears
                         <select className={inputCls} name="wears" defaultValue={c.wears ?? 'any'}>{WEARS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
                         <span className="text-xs">Clothes count toward goals for any child who can wear them.</span>
@@ -233,6 +243,15 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
               <input className={inputCls} type="date" name="dueDate" />
               <span className="text-xs">For a baby on the way: starts them in Newborn and plans sizes from the due date.</span>
             </label>
+<fieldset className="flex flex-col gap-1.5"><legend className="text-sm font-medium">Color</legend>
+                        <div className="flex flex-wrap gap-2">
+                          {CHILD_COLORS.map(([v, l]) => (
+                            <label key={v} className="flex cursor-pointer items-center gap-1.5 rounded-full border border-line px-2 py-1 text-sm has-[:checked]:border-accent has-[:checked]:ring-1 has-[:checked]:ring-accent">
+                              <input type="radio" name="color" value={v} defaultChecked={v === ['sage', 'peach', 'sky', 'lilac', 'butter', 'rose'][ctx.children.length % 6]} className="sr-only" /><Swatch tone={v} />{l}
+                            </label>
+                          ))}
+                        </div>
+                      </fieldset>
             <label className={labelCls}>
               Wears
               <select className={inputCls} name="wears" defaultValue="any">{WEARS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>

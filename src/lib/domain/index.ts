@@ -10,3 +10,4 @@ export * from './tagrange';
 export * from './windows';
 export * from './climate';
 export * from './household';
+export * from './next-fit';

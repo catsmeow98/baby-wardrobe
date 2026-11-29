@@ -68,6 +68,9 @@ export async function getContext() {
     return [c.id, { from, to }] as const;
   }));
   const wearers = children.map((c) => ({ id: c.id, wears: (c.wears ?? 'any') as 'any' | 'girl' | 'boy' }));
+  // Each child's color for their initials: the one picked, else by the order they were added (see Initial).
+  const COLORS = ['sage', 'peach', 'sky', 'lilac', 'butter', 'rose'];
+  const toneOf = new Map(children.map((c, n) => [c.id, c.color && COLORS.includes(c.color) ? c.color : COLORS[n % COLORS.length]]));
   const kids = children.map((c) => ({ id: c.id, name: c.name, from: sizesOf.get(c.id)?.from ?? null, to: sizesOf.get(c.id)?.to ?? null, wears: (c.wears ?? 'any') as 'any' | 'girl' | 'boy' }));
 
   // Account settings. Without a row (or before migration 11 is run) the defaults apply: remove backgrounds, no location.
@@ -79,7 +82,7 @@ export async function getContext() {
     setupDismissedAt: s?.setup_dismissed_at ?? null,
   };
 
-  return { supabase, user, settings, children, active, sizes, categories, allCategories, groups, allGroups, orderOf, sizeById, sizeByOrder, catById, currentSize, currentSizeTo, sizesOf, wearers, kids, everyone };
+  return { supabase, user, settings, children, active, sizes, categories, allCategories, groups, allGroups, orderOf, sizeById, sizeByOrder, catById, currentSize, currentSizeTo, sizesOf, wearers, kids, everyone, toneOf };
 }
 export interface Settings {
   /** Remove the background from photos as they are added. */

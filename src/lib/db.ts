@@ -16,6 +16,8 @@ export interface ChildRow { id: string; name: string; birth_date: string | null;
   wears?: 'any' | 'girl' | 'boy';
   /** A baby on the way: the due date, until a birth date is set (migration 25). */
   due_date?: string | null;
+  /** Color for their initials (migration 26). */
+  color?: string | null;
 }
 export interface MeasurementRow { id: string; child_id: string; measured_on: string; length_in: number | string }
 export interface BrandRow { id: string; name: string; owner_id: string | null; size_offset: number | string }

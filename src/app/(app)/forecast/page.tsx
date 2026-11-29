@@ -43,7 +43,7 @@ export default async function ForecastPage({ searchParams }: { searchParams: Pro
             const nowName = t ? nameOfOrder(ctx, t.now) : from !== null ? nameOfOrder(ctx, from) : null;
             return (
               <section key={c.id} className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-4">
-                <span className="flex items-center gap-2 font-bold"><Initial letter={initialOf(c.name)} name={c.name} tone={n} size="md" />{c.name}</span>
+                <span className="flex items-center gap-2 font-bold"><Initial letter={initialOf(c.name)} name={c.name} tone={ctx.toneOf.get(c.id)} size="md" />{c.name}</span>
                 <div className="flex justify-between gap-3">
                   <span className="flex flex-col"><span className="text-xs uppercase tracking-wide text-muted">{!c.birth_date && c.due_date ? `Due ${day(c.due_date)}` : 'Now'}</span><b className="font-display text-2xl">{nowName ?? '–'}</b>{f && <span className="text-xs text-muted">{f.percentile}th percentile</span>}</span>
                   {t && <span className="flex flex-col text-right"><span className="text-xs uppercase tracking-wide text-muted">Next</span>{t.next ? <><b>{nameOfOrder(ctx, t.next.size)}</b><span className="text-xs text-muted">around {month(t.next.date)}</span></> : <><b>{nameOfOrder(ctx, t.now)}</b><span className="text-xs text-muted">through {month(t.end)}</span></>}</span>}

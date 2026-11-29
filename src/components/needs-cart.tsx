@@ -18,9 +18,11 @@ export interface NeedsListRow {
   /** Goals mode: false for an item type with no goal in this size (shown with Show all item types). */
   tracked?: boolean;
   /** Shop, with several children in this size: what each still needs, by initial. */
-  split?: { initial: string; name: string; n: number; tone: number }[];
+  split?: { initial: string; name: string; n: number; tone: number | string }[];
   /** Goals mode with Everyone: whose goal this row is. */
-  who?: { id: string; initial: string; name: string; tone: number };
+  who?: { id: string; initial: string; name: string; tone: number | string };
+  /** Goals mode with Everyone: children in the same size with the same goal, set together. */
+  twins?: { id: string; initial: string; name: string; tone: number | string }[];
 }
 export interface CellInfo { goal: number; owned: number; incoming: number }
 export interface TypeInfo { name: string; icon: string; group: string }
@@ -32,11 +34,15 @@ const GROUP_KEY = 'bw-needs-group';
  * how many are in the cart. A bar at the bottom shows the cart; Check out opens it, where everything can be marked bought
  * and received, or ordered. The cart is kept on this device only, one per child.
  */
-export function NeedsCart({ childId, legacyIds = [], list, types, sizeLabels, allSizes, currentSize, mode = 'shop', initialChip = '' }: {
+export function NeedsCart({ childId, legacyIds = [], kids = [], forDefault = {}, list, types, sizeLabels, allSizes, currentSize, mode = 'shop', initialChip = '' }: {
   /** Whose cart: the household's (the account id). */
   childId: string;
   /** Older per-child carts on this device, merged into this one the first time. */
   legacyIds?: string[];
+  /** With several children: who a cart line can be for. */
+  kids?: { id: string; initial: string; name: string; tone: number | string }[];
+  /** Who each size is for unless changed: whoever fits it next (by size id). */
+  forDefault?: Record<string, string>;
   /** Shop: −/+ fills the cart. Goals: the same list, every goal in it, and −/+ changes the goal. */
   mode?: 'shop' | 'goals';
   /** A size order to start on (grouped by size), such as from Home's progress by size. */
@@ -72,6 +78,8 @@ export function NeedsCart({ childId, legacyIds = [], list, types, sizeLabels, al
   const router = useRouter();
   const [cart, setCart] = useState<Cart>({});
   const [loaded, setLoaded] = useState(false);
+  // Who each cart line is for, when changed from the default (kept on this device with the cart).
+  const [forMap, setForMap] = useState<Record<string, string>>({});
   const [open, setOpen] = useState<{ categoryId: string; sizeId: string; need: number; info?: CellInfo } | null>(null);
   const [showCart, setShowCart] = useState(false);
   // Counts for a panel opened without them (an extra with no goal): looked up when it opens.
@@ -100,6 +108,7 @@ export function NeedsCart({ childId, legacyIds = [], list, types, sizeLabels, al
       const old = legacyIds.map((id) => parseCart(window.localStorage.getItem(cartStorageKey(id))));
       setCart(mergeCarts(own, ...old));
       for (const id of legacyIds) window.localStorage.removeItem(cartStorageKey(id));
+      setForMap(JSON.parse(window.localStorage.getItem(`${cartStorageKey(childId)}:for`) ?? '{}'));
     } catch {
       // Storage can be unavailable (private mode); the cart then lasts as long as the page.
     }
@@ -115,11 +124,20 @@ export function NeedsCart({ childId, legacyIds = [], list, types, sizeLabels, al
       // See above.
     }
   }, [cart, childId, loaded]);
+  useEffect(() => {
+    if (!loaded) return;
+    try {
+      window.localStorage.setItem(`${cartStorageKey(childId)}:for`, JSON.stringify(forMap));
+    } catch {
+      // See above.
+    }
+  }, [forMap, childId, loaded]);
+  const forOf = (categoryId: string, sizeId: string) => forMap[cartKey(categoryId, sizeId)] ?? forDefault[sizeId];
 
   const inCart = (categoryId: string, sizeId: string) => cart[cartKey(categoryId, sizeId)] ?? 0;
   const set = (categoryId: string, sizeId: string, n: number) => setCart((c) => setInCart(c, cartKey(categoryId, sizeId), n));
   const needOf = (categoryId: string, sizeId: string) => list.find((g) => g.categoryId === categoryId && g.sizeId === sizeId)?.need ?? 0;
-  const lines = cartLines(cart);
+  const lines = cartLines(cart).map((l) => ({ ...l, childId: kids.length > 1 ? forOf(l.categoryId, l.sizeId) : undefined }));
   const pieces = cartPieces(cart);
 
   async function bought() {
@@ -221,23 +239,25 @@ export function NeedsCart({ childId, legacyIds = [], list, types, sizeLabels, al
             <h2 className={group === 'size' ? 'text-xs font-semibold uppercase tracking-wide text-muted' : 'flex items-center gap-2 font-bold'}>
               {group === 'item' && <ItemIcon itemKey={icon(sec.key)} size={24} className="shrink-0 text-accent" />}{sec.title}
             </h2>
-            <span className="text-xs text-muted">{goals ? `${sec.rows.reduce((t, g) => t + Math.min(g.owned, g.goal), 0)} of ${sec.rows.reduce((t, g) => t + (g.tracked === false ? 0 : g.goal), 0)} owned` : `need ${sec.rows.reduce((t, g) => t + leftToFind(g.need, inCart(g.categoryId, g.sizeId)), 0)}`}</span>
+            <span className="text-xs text-muted">{goals ? `${sec.rows.reduce((t, g) => t + Math.min(g.owned, g.goal * (g.twins?.length ?? 1)), 0)} of ${sec.rows.reduce((t, g) => t + (g.tracked === false ? 0 : g.goal * (g.twins?.length ?? 1)), 0)} owned` : `need ${sec.rows.reduce((t, g) => t + leftToFind(g.need, inCart(g.categoryId, g.sizeId)), 0)}`}</span>
           </div>
           <ul className="mt-1">
             {sec.rows.map((g) => {
               const got = inCart(g.categoryId, g.sizeId);
               const rest = leftToFind(g.need, got);
               return (
-                <li key={cartKey(g.categoryId, g.sizeId) + (g.who?.id ?? '')} className={`flex min-h-16 items-center gap-3 border-t border-line py-2 first:border-t-0 ${goals && (g.tracked === false || g.goal === 0) ? 'opacity-70 focus-within:opacity-100' : ''}`}>
+                <li key={cartKey(g.categoryId, g.sizeId) + (g.who?.id ?? '') + (g.twins?.map((t) => t.id).join() ?? '')} className={`flex min-h-16 items-center gap-3 border-t border-line py-2 first:border-t-0 ${goals && (g.tracked === false || g.goal === 0) ? 'opacity-70 focus-within:opacity-100' : ''}`}>
                   <button type="button" disabled={goals} className="flex min-w-0 flex-1 items-center gap-3 text-left disabled:cursor-default"
                     onClick={() => setOpen({ categoryId: g.categoryId, sizeId: g.sizeId, need: g.need, info: { goal: g.goal, owned: g.owned, incoming: g.incoming } })}>
                     {group === 'size' && <ItemIcon itemKey={icon(g.categoryId)} size={26} className="shrink-0 text-accent" />}
-                    {g.who && <Initial letter={g.who.initial} name={g.who.name} tone={g.who.tone} size="md" />}
+                    {g.twins ? (
+                      <span className="flex shrink-0 -space-x-1">{g.twins.map((t) => <Initial key={t.id} letter={t.initial} name={t.name} tone={t.tone} size="md" />)}</span>
+                    ) : g.who && <Initial letter={g.who.initial} name={g.who.name} tone={g.who.tone} size="md" />}
                     <span className="flex min-w-0 flex-col">
                       <b className="truncate text-sm">{group === 'size' ? name(g.categoryId) : g.sizeLabel}{group === 'item' && g.months && <span className="font-normal text-muted"> · {g.months}</span>}</b>
                       {goals ? (
                         <span className="text-xs text-muted">
-                          {g.owned} owned{g.incoming ? ` · ${g.incoming} coming` : ''}
+                          {g.owned} owned{g.incoming ? ` · ${g.incoming} coming` : ''}{g.twins ? ` for ${g.twins.length}` : ''}
                           {g.tracked !== false && g.goal > 0 && (g.need > 0 ? <> · <b className="text-warn">need {g.need}</b></> : <> · <span className="text-good">covered</span></>)}
                         </span>
                       ) : (
@@ -253,7 +273,7 @@ export function NeedsCart({ childId, legacyIds = [], list, types, sizeLabels, al
                     </span>
                   </button>
                   {goals
-                    ? <GoalStepper key={`${g.categoryId}:${g.sizeId}:${g.who?.id ?? ''}`} childId={g.who?.id} categoryId={g.categoryId} sizeId={g.sizeId} target={g.tracked === false ? null : g.goal} label={`${g.who ? `${g.who.name}’s ` : ''}${name(g.categoryId)} ${g.sizeLabel}`} />
+                    ? <GoalStepper key={`${g.categoryId}:${g.sizeId}:${g.who?.id ?? ''}:${g.twins?.map((t) => t.id).join() ?? ''}`} childId={g.who?.id} childIds={g.twins?.map((t) => t.id)} categoryId={g.categoryId} sizeId={g.sizeId} target={g.tracked === false ? null : g.goal} label={`${g.who ? `${g.who.name}’s ` : ''}${name(g.categoryId)} ${g.sizeLabel}`} />
                     : <CartStepper label={`${name(g.categoryId)} ${g.sizeLabel}`} n={got} onChange={(n) => set(g.categoryId, g.sizeId, n)} />}
                 </li>
               );
@@ -372,6 +392,20 @@ export function NeedsCart({ childId, legacyIds = [], list, types, sizeLabels, al
                   <span className="min-w-0 flex-1">
                     <b className="block truncate">{name(l.categoryId)}</b>
                     <span className="text-xs text-muted">{sizeLabels[l.sizeId] ?? ''}{need ? ` · need ${need}` : ''}</span>
+                    {kids.length > 1 && (
+                      <span className="mt-1 flex items-center gap-1 text-xs text-muted" role="group" aria-label={`Who the ${name(l.categoryId)} is for`}>
+                        For
+                        {kids.map((k) => {
+                          const on = l.childId === k.id;
+                          return (
+                            <button key={k.id} type="button" aria-pressed={on} title={k.name} onClick={() => setForMap((m) => ({ ...m, [cartKey(l.categoryId, l.sizeId)]: k.id }))}
+                              className={`rounded-full p-0.5 ${on ? 'ring-2 ring-accent' : 'opacity-50'}`}>
+                              <Initial letter={k.initial} name={k.name} tone={k.tone} size="md" />
+                            </button>
+                          );
+                        })}
+                      </span>
+                    )}
                   </span>
                   <button type="button" className="flex size-9 items-center justify-center rounded-full border border-line" aria-label="One fewer" onClick={() => set(l.categoryId, l.sizeId, l.qty - 1)}>−</button>
                   <b className="w-6 text-center tabular-nums">{l.qty}</b>

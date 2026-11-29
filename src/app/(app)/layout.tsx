@@ -24,7 +24,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           {ctx.active && (
             <ChildChip everyone={ctx.everyone} activeId={ctx.active.id}
               kids={ctx.children.map((c, n) => ({
-                id: c.id, name: c.name, tone: n,
+                id: c.id, name: c.name, tone: ctx.toneOf.get(c.id) ?? n,
                 size: !c.birth_date && c.due_date
                   ? `due ${new Date(`${c.due_date}T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', timeZone: 'UTC' })}`
                   : (() => { const o = ctx.sizesOf.get(c.id)?.from; return o === null || o === undefined ? null : (ctx.sizeByOrder.get(o)?.label ?? null); })(),

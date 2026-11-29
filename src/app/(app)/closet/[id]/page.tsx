@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { z } from 'zod';
 import Link from 'next/link';
-import { getContext } from '@/lib/context';
+import { getContext, toInventory } from '@/lib/context';
 import { withCurrent } from '@/lib/categories';
 import { FormMessage } from '@/components/form-message';
 import type { ItemRow, SizeLabelRow } from '@/lib/db';
@@ -11,6 +11,10 @@ import { ItemPhoto } from '@/components/item-photo';
 import { TypeIcon } from '@/components/item-icon';
 import { MAX_PHOTOS_PER_ITEM, signedUrls } from '@/lib/photos';
 import { ItemForm } from '../item-form';
+import { householdFit, whoCanWear } from '@/lib/domain';
+import { HandDownButton } from '@/components/hand-down';
+import { Initial } from '@/components/initial';
+import { initialOf } from '@/lib/household-data';
 import { deletePhoto } from '../photo-actions';
 import { deleteItem, saveItem } from '../actions';
 import { safeBack } from '@/lib/back';
@@ -55,6 +59,11 @@ export default async function EditItemPage({
   const outfitLinks = ((inOutfits ?? []) as unknown as { outfits: { id: string; name: string } | null }[]).flatMap((r) => (r.outfits ? [r.outfits] : []));
   const trip = item.needs_details ? await tripOfItem(ctx, item.id) : null;
   const brandName = brandList.find((b) => b.id === item.brand_id)?.name ?? '';
+  // Several children: who wears it now or next, and hand it down from here.
+  const inv = ctx.children.length > 1 ? toInventory([item], ctx)[0] : null;
+  const hf = inv ? householdFit(inv, ctx.kids) : null;
+  const w = inv ? whoCanWear(inv, ctx.kids) : null;
+  const kidLabel = (ids: { id: string; name: string }[]) => ids.map((k) => k.name).join(' and ');
   return (
     <>
       <p className="text-sm"><Link className="text-accent underline" href={back}>← Back to closet</Link></p>
@@ -71,6 +80,30 @@ export default async function EditItemPage({
           These {item.quantity > 1 ? `${item.quantity} pieces were` : 'piece was'} received from a shopping trip and still {item.quantity > 1 ? 'need' : 'needs'} photos and details.
           {trip && <Link className="font-medium underline" href={`/closet/bulk?trip=${trip}&back=${encodeURIComponent(`/closet/${item.id}`)}`}>Add photos for the whole trip</Link>}
         </p>
+      )}
+      {hf && w && (
+        <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-4">
+          <h2 className="text-xs font-semibold uppercase tracking-wide text-muted">Who wears it</h2>
+          <p className="flex flex-wrap items-center gap-1.5">
+            {[...hf.kids].map((k) => <Initial key={k.id} letter={initialOf(k.name)} name={k.name} tone={ctx.toneOf.get(k.id)} size="md" />)}
+            <span>{{
+              fits: `Fits ${kidLabel(hf.kids)} now.`,
+              between: `Between kids: ${kidLabel(w.past)} ${w.past.length === 1 ? 'has' : 'have'} outgrown it; ${hf.kids[0]?.name} will grow into it.`,
+              ahead: `Ahead: ${hf.kids[0]?.name} will grow into it next.`,
+              outgrown: 'Everyone who could wear it has outgrown it.',
+              style: 'None of the children wear this style.',
+              unknown: 'Its size is not set, so it is not counted for anyone.',
+            }[hf.kind]}</span>
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {item.status === 'active' && w.now.length === 0 && w.later.map((k) => (
+              <HandDownButton key={k.id} itemId={item.id} childId={k.id} mode="store" label={`Pack away for ${k.name}`} />
+            ))}
+            {item.status === 'stored' && w.now.map((k) => (
+              <HandDownButton key={k.id} itemId={item.id} childId={k.id} mode="unpack" label={`Take out for ${k.name}`} />
+            ))}
+          </div>
+        </section>
       )}
       <section className="rounded-xl border border-line bg-surface p-4">
         <h2 className="mb-2 font-display text-lg font-bold">Photos</h2>

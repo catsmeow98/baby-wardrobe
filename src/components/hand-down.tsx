@@ -65,3 +65,27 @@ export function HandDowns({ groups }: { groups: HandDownGroup[] }) {
     </section>
   );
 }
+
+/** One piece, on its own page: pack it away for a child who will grow into it, or take it out for a child it fits now. */
+export function HandDownButton({ itemId, childId, mode, label }: { itemId: string; childId: string; mode: 'store' | 'unpack'; label: string }) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+  return (
+    <span className="flex flex-col gap-1">
+      <button type="button" className={btnGhostCls} disabled={busy} onClick={async () => {
+        setBusy(true);
+        setError(undefined);
+        try {
+          const e = await handDown([itemId], mode, childId);
+          if (e) setError(e);
+          else router.refresh();
+        } catch {
+          setError('Could not reach the server. Try again.');
+        }
+        setBusy(false);
+      }}>{busy ? 'Saving…' : label}</button>
+      {error && <span role="alert" className="text-xs text-bad">{error}</span>}
+    </span>
+  );
+}

@@ -21,7 +21,7 @@ export default async function OutfitsPage({ searchParams }: { searchParams: Prom
   const q = ctx.supabase.from('outfits').select('id, name, notes, child_id');
   const { data: outfitData } = await (ctx.everyone ? q.in('child_id', ctx.children.map((c) => c.id)) : q.eq('child_id', ctx.active.id)).order('created_at', { ascending: false });
   const outfits = (outfitData ?? []) as { id: string; name: string; notes: string | null; child_id: string }[];
-  const kidOf = (id: string) => { const n = ctx.children.findIndex((c) => c.id === id); return n < 0 ? null : { name: ctx.children[n].name, tone: n }; };
+  const kidOf = (id: string) => { const n = ctx.children.findIndex((c) => c.id === id); return n < 0 ? null : { name: ctx.children[n].name, tone: ctx.toneOf.get(id) }; };
   const { data: linkData } = outfits.length
     ? await ctx.supabase.from('outfit_items').select('outfit_id, item_id, sort_order').in('outfit_id', outfits.map((o) => o.id)).order('sort_order')
     : { data: [] };

@@ -81,7 +81,6 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
 
   // Now cards: one per child shown (every child for Everyone, else the picked one).
   const shownKids = ctx.everyone ? ctx.children : [child];
-  const kidTone = new Map(ctx.children.map((c, n) => [c.id, n]));
   const nowCards = await Promise.all(shownKids.map(async (kid) => {
     const cur = ctx.sizesOf.get(kid.id)?.from ?? null;
     const curTo = ctx.sizesOf.get(kid.id)?.to ?? null;
@@ -165,7 +164,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
                 action={<Link className="text-sm font-semibold text-accent" href="/closet/add-photos?back=%2Fdashboard">Add photos</Link>} />
             )}
             {noGoals.map((c) => (
-              <TodoRow key={`goals-${c.id}`} icon={<Initial letter={initialOf(c.name)} name={c.name} tone={kidTone.get(c.id) ?? 0} size="md" />} tone="accent" title={`Set ${c.name}’s goals`}
+              <TodoRow key={`goals-${c.id}`} icon={<Initial letter={initialOf(c.name)} name={c.name} tone={ctx.toneOf.get(c.id) ?? 0} size="md" />} tone="accent" title={`Set ${c.name}’s goals`}
                 note="A few questions about laundry and seasons suggest how many of each to have"
                 action={<Link className="text-sm font-semibold text-accent" href={`/survey/start?child=${c.id}`}>Start</Link>} />
             ))}
@@ -238,7 +237,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
                     <span className="text-xs text-muted">
                       {g.owned}{g.incoming ? ` + ${g.incoming} coming` : ''} of {g.target} · need {g.remaining}
                       {ctx.children.length > 1 && g.split.map((x) => (
-                        <span key={x.id} className="ml-1.5 inline-flex items-center gap-0.5"><Initial letter={initialOf(kidName(x.id))} name={kidName(x.id)} tone={kidTone.get(x.id) ?? 0} />{x.n}</span>
+                        <span key={x.id} className="ml-1.5 inline-flex items-center gap-0.5"><Initial letter={initialOf(kidName(x.id))} name={kidName(x.id)} tone={ctx.toneOf.get(x.id) ?? 0} />{x.n}</span>
                       ))}
                     </span>
                   </span>
