@@ -14,11 +14,14 @@ import { matchesCategory } from '@/lib/categories';
 import { signedUrls } from '@/lib/photos';
 import { FilterSheet, SelectToggle, SortSelect } from '@/components/closet-filters';
 import { currentUrl } from '@/lib/back';
-import { canWear, cardTitle, filterItems, fitStateFor, householdFit, parseTagRange, whoCanWear, type FitState } from '@/lib/domain';
+import { canWear, cardTitle, filterItems, fitStateFor, householdFit, parseTagRange, type FitState, type HouseholdFit } from '@/lib/domain';
 import { Initial } from '@/components/initial';
 import { initialOf } from '@/lib/household-data';
 import { tagFitText } from '@/lib/fit-text';
 import { ClosetGrid } from '@/components/closet-grid';
+
+/** A piece's household standing as a fit filter value. */
+const HOUSEHOLD_FIT: Record<HouseholdFit['kind'], FitState> = { fits: 'fits', between: 'notyet', ahead: 'notyet', outgrown: 'outgrown', style: 'unknown', unknown: 'unknown' };
 
 export const metadata: Metadata = { title: 'Closet' };
 
@@ -86,7 +89,7 @@ export default async function ClosetPage({ searchParams }: { searchParams: Promi
     items,
     {
       q: sp.q,
-      fits,
+      // The fit filter is applied below: against one child, or against the whole household.
       categoryIds: cats,
       tagGroups: tagSizes.map(Number).filter(Number.isFinite),
       statuses,
@@ -100,9 +103,16 @@ export default async function ClosetPage({ searchParams }: { searchParams: Promi
     .filter((i) => !genders.length || genders.includes(genderOf.get(i.id) ?? 'none'))
     .filter((i) => !tagPicks.length || (tagInfo.idsByItem.get(i.id) ?? []).some((t) => tagPicks.includes(t)))
     .filter((i) => !pics.length || pics.includes(coverPath.has(i.id) ? 'yes' : 'no'))
-    // One child (of several): what fits them now. Fits someone: what fits any child now.
-    .filter((i) => !whoKid || (canWear(whoKid.wears, i.gender) && fitStateFor(i, whoKid.from, whoKid.to) === 'fits'))
-    .filter((i) => view !== 'fits' || whoCanWear(i, ctx.kids).now.length > 0);
+    // Fit. One child (alone, or picked of several): measured against them, and a picked child's view shows what fits them
+    // now unless a fit filter says otherwise. All items / Fits someone: the piece's household standing, the same one its
+    // card shows (fits someone; next for someone, or between kids; outgrown by all; unknown or nobody's style).
+    .filter((i) => {
+      if (whoKid && !canWear(whoKid.wears, i.gender)) return false;
+      const state: FitState = view === 'kid' ? fitStateFor(i, fitFrom, fitTo) : HOUSEHOLD_FIT[householdFit(i, ctx.kids).kind];
+      if (fits.length) return fits.includes(state);
+      if (whoKid) return state === 'fits';
+      return view !== 'fits' || state === 'fits';
+    });
   const sort = sp.sort ?? 'new';
   const typeName = (id: string) => ctx.catById.get(id)?.name ?? '';
   const ordered = sort === 'new' ? filtered : [...filtered].sort((a, b) =>
@@ -144,10 +154,14 @@ export default async function ClosetPage({ searchParams }: { searchParams: Promi
   };
   const without = (k: string, x: string) => link({ [k]: base[k].filter((y) => y !== x) });
   const toggle = (k: string, x: string) => (base[k].includes(x) ? without(k, x) : link({ [k]: [...base[k].filter((y) => y !== 'all'), x] }));
-  const quick: [string, string, string][] = [['fit', 'fits', 'Fits now'], ['fit', 'notyet', 'Next size'], ['pic', 'no', 'No photo'], ['status', 'stored', 'Stored']];
+  // Fit wording: for the household in All items / Fits someone, else for the one child.
+  const fitLabels: Record<string, string> = many && view !== 'kid'
+    ? { fits: 'Fits someone now', notyet: 'Next for someone', outgrown: 'Outgrown by all', unknown: 'Unknown or nobody’s style' }
+    : FIT_LABELS;
+  const quick: [string, string, string][] = [['fit', 'fits', fitLabels.fits], ['fit', 'notyet', many && view !== 'kid' ? fitLabels.notyet : 'Next size'], ['pic', 'no', 'No photo'], ['status', 'stored', 'Stored']];
   const label = (k: string, x: string): string => {
     switch (k) {
-      case 'fit': return FIT_LABELS[x as FitState] ?? x;
+      case 'fit': return fitLabels[x as FitState] ?? x;
       case 'cat': return ctx.catById.get(x)?.name ?? 'Item type';
       case 'group': return ctx.groups.find((g) => g.id === x)?.name ?? 'Group';
       case 'size': return `Tag ${ctx.sizeByOrder.get(Number(x))?.label ?? x}`;
@@ -213,7 +227,7 @@ export default async function ClosetPage({ searchParams }: { searchParams: Promi
         <div className="flex gap-2">
           <input className={`${inputCls} h-11 min-w-0 flex-1 !rounded-full px-4`} type="search" name="q" defaultValue={sp.q ?? ''} placeholder="Search name, brand, notes" aria-label="Search" />
           <FilterSheet count={activeFilters - (sort !== 'new' ? 1 : 0)} clearHref={sp.q ? `/closet?q=${encodeURIComponent(sp.q)}` : '/closet'}>
-            <Checks title="Fit" name="fit" options={Object.entries(FIT_LABELS)} picked={fits} />
+            <Checks title={many && view !== 'kid' ? 'Fit (anyone in the family)' : `Fit${whoKid ? ` for ${whoKid.name}` : ''}`} name="fit" options={Object.entries(fitLabels)} picked={fits} />
             <Checks title="Item group" name="group" options={ctx.groups.map((g) => [g.id, g.name])} picked={groupIds} />
             <Checks title="Tag size" name="size" options={ctx.sizes.map((z) => [String(z.sort_order), z.label])} picked={tagSizes} />
             <Checks title="Status" name="status" options={STATUSES.map(([v, l]) => [v, l])} picked={statuses} />
