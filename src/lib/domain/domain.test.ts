@@ -26,7 +26,7 @@ test('size groups: a range and its top size are the same size', () => {
   assert.equal(groupOfTag('24M'), groupOfTag('18-24M'));
   assert.equal(groupOfTag(' 9m '), groupOfTag('6-9M'), 'tag lookup ignores case and spaces');
   assert.equal(groupOfTag('5X'), undefined);
-  assert.equal(displaySize(S69), '6-9M (9M)');
+  assert.equal(displaySize(S69), '6-9M');
   assert.equal(displaySize(0), 'Newborn');
   assert.throws(() => displaySize(99), RangeError);
 });

@@ -44,4 +44,5 @@ export const SHOPPING_STATUS: Record<string, string> = {
   needed: 'Needed', ordered: 'Ordered', partially_received: 'Partly received', received: 'Received', cancelled: 'Cancelled',
 };
 
-export const sizeName = (s: Pick<SizeRow, 'label' | 'alias'>) => (s.alias ? `${s.label} (${s.alias})` : s.label);
+/** A size as shown everywhere: its range, such as 6-9M. (The alias, such as 9M, is still a tag a parent can pick.) */
+export const sizeName = (s: Pick<SizeRow, 'label' | 'alias'>) => s.label;

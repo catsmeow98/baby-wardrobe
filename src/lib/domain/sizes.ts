@@ -39,9 +39,9 @@ export const TAG_SIZES: readonly TagSize[] = SIZE_GROUPS.flatMap((g) => [
 export const groupOfTag = (tag: string): number | undefined =>
   TAG_SIZES.find((t) => t.label.toLowerCase() === tag.trim().toLowerCase())?.group;
 
-/** "6-9M (9M)" for groups that have an alias, otherwise just the label. */
+/** A size group as shown everywhere: "6-9M", without its alias. */
 export const displaySize = (order: number): string => {
   const g = SIZE_GROUPS[order];
   if (!g) throw new RangeError(`Unknown size order ${order}`);
-  return g.alias ? `${g.label} (${g.alias})` : g.label;
+  return g.label;
 };

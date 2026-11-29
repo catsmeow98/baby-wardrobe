@@ -119,9 +119,9 @@ export default async function ForecastPage({ searchParams }: { searchParams: Pro
               {f.rows[f.rows.length - 1].age >= MAX_AGE_MONTHS - 0.01 && <p>The growth reference ends at {MAX_AGE_MONTHS} months, so the forecast stops there.</p>}
             </div>
           </details>
-          {child.current_size_id && ctx.currentSize !== null && ctx.currentSize !== t.now && (
+          {child.current_size_id && ctx.currentSize !== null && (t.now < ctx.currentSize || t.now > (ctx.currentSizeTo ?? ctx.currentSize)) && (
             <p className="text-sm text-muted">
-              {child.name} is set to {nameOf(ctx.currentSize)}, but this chart puts their current length in {nameOf(t.now)}. Update the measurement or the size if one is out of date.
+              {child.name} is set to {ctx.currentSizeTo !== null && ctx.currentSizeTo !== ctx.currentSize ? `${nameOf(ctx.currentSize)} to ${nameOf(ctx.currentSizeTo)}` : nameOf(ctx.currentSize)}, but this chart puts their current length in {nameOf(t.now)}. Update the measurement or the size if one is out of date.
             </p>
           )}
         </section>
