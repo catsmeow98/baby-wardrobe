@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { resolveFitRange, autoName, filterItems, fitStateFor, type ClosetItem } from './index';
+import { resolveFitRange, autoName, cardTitle, filterItems, fitStateFor, type ClosetItem } from './index';
 
 test('resolveFitRange defaults from the tag size', () => {
   assert.deepEqual(resolveFitRange(null, null, null), { fitFrom: null, fitTo: null }, 'nothing picked means unknown');
@@ -54,4 +54,11 @@ test('a current size range: overlapping items fit, others are not yet or outgrow
   assert.equal(fitStateFor(it({ fitFrom: 4, fitTo: 5 }), 2, 3), 'notyet');
   assert.equal(fitStateFor(it({ fitFrom: 3, fitTo: 3 }), 2, 1), 'notyet', 'a top below the bottom is treated as a single size');
   assert.equal(fitStateFor(it({ fitFrom: 3, fitTo: 3 }), 2, null), 'notyet');
+});
+
+test('cardTitle says the name, brand and type once', () => {
+  assert.equal(cardTitle("Carter's short-sleeve bodysuit", "Carter's", 'Short-sleeve bodysuit'), "Carter's short-sleeve bodysuit");
+  assert.equal(cardTitle('Dino PJs', "Carter's", 'Footy sleeper'), "Dino PJs · Carter's footy sleeper");
+  assert.equal(cardTitle('Footy sleeper', null, 'Footy sleeper'), 'Footy sleeper');
+  assert.equal(cardTitle('Elf pajamas', '', 'Footy sleeper'), 'Elf pajamas · Footy sleeper');
 });

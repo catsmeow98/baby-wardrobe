@@ -16,7 +16,7 @@ import { matchesCategory } from '@/lib/categories';
 import { signedUrls } from '@/lib/photos';
 import { FilterPanel } from '@/components/filter-panel';
 import { currentUrl } from '@/lib/back';
-import { filterItems, fitStateFor, parseTagRange, type FitState } from '@/lib/domain';
+import { cardTitle, filterItems, fitStateFor, parseTagRange, type FitState } from '@/lib/domain';
 import { tagFitText } from '@/lib/fit-text';
 import { ClosetGrid } from '@/components/closet-grid';
 
@@ -199,11 +199,11 @@ export default async function ClosetPage({ searchParams }: { searchParams: Promi
                     </span>
                   )}
                   <div className="flex items-start justify-between gap-2">
-                    <span className="font-bold [overflow-wrap:anywhere]">{i.name}</span>
+                    <span className="font-bold [overflow-wrap:anywhere]">{cardTitle(i.name, i.brand, ctx.catById.get(i.categoryId)?.name ?? 'Item')}</span>
                     {i.quantity > 1 && <span className="rounded-full bg-line px-2 text-xs">×{i.quantity}</span>}
                   </div>
                   <span className="text-sm text-muted">
-                    <ColorDot color={raw.color} className="mr-1.5" />{ctx.catById.get(i.categoryId)?.name}{i.brand ? ` · ${i.brand}` : ''}{raw.gender ? ` · ${GENDERS.find(([v]) => v === raw.gender)?.[1]}` : ''}
+                    <ColorDot color={raw.color} className="mr-1.5" />{COLORS.find(([v]) => v === raw.color)?.[1] ?? 'No color'}{raw.gender ? ` · ${GENDERS.find(([v]) => v === raw.gender)?.[1]}` : ''}
                   </span>
                   <span className="text-sm text-muted">{tagFitText(tag, tagRangeOf(raw), { from: i.fitFrom, to: i.fitTo }, (o) => ctx.sizeByOrder.get(o)?.label)}</span>
                   {(tagInfo.byItem.get(i.id)?.length ?? 0) > 0 && (

@@ -29,6 +29,17 @@ export function autoName(name: string, brand: string, categoryName: string): str
   return made.charAt(0).toUpperCase() + made.slice(1);
 }
 
+/**
+ * A closet card's title: "Name · Brand item type", or just "Brand item type" when the name is that already (the name made
+ * when none was typed), so it is never said twice.
+ */
+export function cardTitle(name: string, brand: string | null | undefined, categoryName: string): string {
+  const made = autoName('', brand ?? '', categoryName);
+  const typed = name.trim();
+  if (!typed || typed.toLowerCase() === made.toLowerCase()) return made;
+  return `${typed} · ${made}`;
+}
+
 export interface ClosetItem extends InventoryItem {
   name: string;
   brand: string | null;
