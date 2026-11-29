@@ -39,9 +39,9 @@ test('next and previous size', () => {
   assert.equal(previousSize([6, 2], 6), 2);
 });
 
-test('one routine: outfits once, a size answered separately adds its screens, one seasonal screen', () => {
-  const plain = buildSteps([3, 4], { hasLocation: true, own: [] }).map((s) => s.id);
-  assert.deepEqual(plain, ['laundry', 'changes', 'sizes', sizeStepId(3, 'sleep'), sizeStepId(3, 'day'), sizeStepId(3, 'dressy'), 'gear']);
-  const own = buildSteps([3, 4], { hasLocation: true, own: [4] }).map((s) => s.id);
-  assert.deepEqual(own.slice(-4), [sizeStepId(4, 'sleep'), sizeStepId(4, 'day'), sizeStepId(4, 'dressy'), 'gear']);
+test('rounds: every size at once, sizes taken out answered in the next round, one seasonal screen', () => {
+  const all = buildSteps([3, 4], { hasLocation: true, groups: [[3, 4]] }).map((s) => s.id);
+  assert.deepEqual(all, ['laundry', 'changes', 'sizes', sizeStepId(3, 'sleep'), sizeStepId(3, 'day'), sizeStepId(3, 'dressy'), 'gear']);
+  const two = buildSteps([3, 4, 5], { hasLocation: true, groups: [[3, 5], [4]] }).map((s) => s.id);
+  assert.deepEqual(two.slice(-4), [sizeStepId(4, 'sleep'), sizeStepId(4, 'day'), sizeStepId(4, 'dressy'), 'gear']);
 });

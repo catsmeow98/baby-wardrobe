@@ -1,10 +1,11 @@
 /**
  * The goal survey as a list of screens. What is asked depends on the answers so far: the climate screen is skipped when the
- * person has a location. Outfits (sleep, day, dressy) are asked once, for the first size, and used for every size; a size
- * marked to have its own answers adds its own three screens. Seasonal clothes for every size share one screen. Older surveys
- * (own undefined) keep four screens per size. Screen ids are short and safe to put in an address.
+ * person has a location. Outfits (sleep, day, dressy) are asked in rounds: the first round is every size, and sizes taken out
+ * of a round make up the next, until every size is answered. A round's screens are named for its first size. Seasonal
+ * clothes for every size share one screen. Older surveys (no rounds) keep four screens per size. Screen ids are short and
+ * safe to put in an address.
  */
-import { SURVEY_SIZES, type Occasion } from './domain/survey';
+import { SURVEY_SIZES, normalizeGroups, type Occasion } from './domain/survey';
 
 export type StepKind = 'laundry' | 'changes' | 'climate' | 'sizes' | Occasion | 'gear';
 
@@ -21,19 +22,17 @@ export const sizeStepId = (size: number, kind: StepKind): string => `s${size}_${
 
 const OUTFIT_KINDS: readonly StepKind[] = ['sleep', 'day', 'dressy'];
 
-export function buildSteps(sizes: readonly number[], opts: { hasLocation: boolean; own?: readonly number[] }): FlowStep[] {
+export function buildSteps(sizes: readonly number[], opts: { hasLocation: boolean; groups?: readonly (readonly number[])[] }): FlowStep[] {
   const steps: FlowStep[] = [{ id: 'laundry', kind: 'laundry' }, { id: 'changes', kind: 'changes' }];
   if (!opts.hasLocation) steps.push({ id: 'climate', kind: 'climate' });
   steps.push({ id: 'sizes', kind: 'sizes' });
   const picked = [...new Set(sizes)].filter((s) => SURVEY_SIZES.includes(s)).sort((a, b) => a - b);
-  if (opts.own === undefined) {
+  if (opts.groups === undefined) {
     for (const size of picked) for (const kind of SIZE_KINDS) steps.push({ id: sizeStepId(size, kind), kind, size });
     return steps;
   }
-  const [first, ...rest] = picked;
-  if (first === undefined) return steps;
-  for (const kind of OUTFIT_KINDS) steps.push({ id: sizeStepId(first, kind), kind, size: first });
-  for (const size of rest.filter((x) => opts.own!.includes(x))) for (const kind of OUTFIT_KINDS) steps.push({ id: sizeStepId(size, kind), kind, size });
+  if (!picked.length) return steps;
+  for (const g of normalizeGroups(opts.groups, picked)) for (const kind of OUTFIT_KINDS) steps.push({ id: sizeStepId(g[0], kind), kind, size: g[0] });
   steps.push({ id: 'gear', kind: 'gear' });
   return steps;
 }

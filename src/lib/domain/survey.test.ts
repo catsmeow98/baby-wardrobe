@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   CATEGORY_NAMES, CAT_KEYS, FREQ_KEYS, SURVEY_SIZES, answersToParams, comboToString, defaultAnswers, defaultSizes, defaultStages, gearQty, monthClass, parseAnswers,
-  parseCombo, laterSizes, effectiveStages, typicalFor, seasonForSize, seasonOfMonth, sizeWindow, suggest, suggestAll, suggestGear, type Answers, type Combo, type Freq,
+  parseCombo, laterSizes, effectiveStages, normalizeGroups, typicalFor, seasonForSize, seasonOfMonth, sizeWindow, suggest, suggestAll, suggestGear, type Answers, type Combo, type Freq,
 } from './survey';
 
 const base = (): Answers => defaultAnswers(0);
@@ -379,21 +379,30 @@ test('a newborn due in January gets winter suggestions, though Newborn lasts abo
   assert.ok(s.includes('bunting') && s.includes('hat'), `got ${s.join(', ')}`);
 });
 
-test("one routine for every size: the first size's changed outfits carry on; typical ones stay typical per size", () => {
+test("rounds of sizes: a round's changed outfits carry to its sizes; typical ones stay typical per size", () => {
   const a = defaultAnswers(0, [1, 2, 4]);
+  assert.deepEqual(a.groups, [[1, 2, 4]]);
   // Unchanged: each size keeps its own typical outfits.
   assert.deepEqual(effectiveStages(a)[4].sleep, typicalFor(4).sleep);
-  // Changed on the first size: carried to the others, but not to a size with its own answers.
+  // Changed in the first round: carried to its sizes, not to a size moved to the next round.
   a.stages[1].sleep = [{ cats: ['footy'], freq: '7' }];
-  a.own = [4];
+  a.groups = [[1, 2], [4]];
   a.stages[4].sleep = [{ cats: ['pjs'], freq: '7' }];
   const e = effectiveStages(a);
   assert.deepEqual(e[2].sleep, [{ cats: ['footy'], freq: '7' }]);
   assert.deepEqual(e[4].sleep, [{ cats: ['pjs'], freq: '7' }]);
-  // It survives the address round trip, and an old survey (no "shared") keeps every size its own.
+  // It survives the address round trip; an old survey keeps every size its own; the short-lived "shared" form becomes rounds.
   const p = answersToParams(a);
-  const back = parseAnswers((k) => p.get(k), (k) => p.getAll(k));
-  assert.deepEqual(back.own, [4]);
-  p.delete('shared');
-  assert.equal(parseAnswers((k) => p.get(k), (k) => p.getAll(k)).own, undefined);
+  assert.deepEqual(parseAnswers((k) => p.get(k), (k) => p.getAll(k)).groups, [[1, 2], [4]]);
+  p.delete('grp');
+  assert.equal(parseAnswers((k) => p.get(k), (k) => p.getAll(k)).groups, undefined);
+  p.set('shared', '1');
+  p.append('own', '4');
+  assert.deepEqual(parseAnswers((k) => p.get(k), (k) => p.getAll(k)).groups, [[1, 2], [4]]);
+});
+
+test('rounds are tidied against the sizes planned', () => {
+  assert.deepEqual(normalizeGroups([[4, 2], [6]], [2, 3, 4]), [[2, 3, 4]]);
+  assert.deepEqual(normalizeGroups([[3], [2]], [2, 3]), [[2], [3]]);
+  assert.deepEqual(normalizeGroups([], [5, 1]), [[1, 5]]);
 });

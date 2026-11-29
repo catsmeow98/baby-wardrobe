@@ -6,7 +6,7 @@ import { FormMessage } from '@/components/form-message';
 import { SurveyResults } from '@/components/survey-results';
 import { SurveyWizard } from '@/components/survey-wizard';
 import { btnCls, btnGhostCls } from '@/components/ui';
-import { SURVEY_SIZES, answersToParams, defaultSizes, displaySize, parseAnswers, sizeWindow } from '@/lib/domain';
+import { SURVEY_SIZES, answersToParams, defaultSizes, displaySize, normalizeGroups, parseAnswers, sizeWindow } from '@/lib/domain';
 import { SIZE_KINDS, sizeStepId } from '@/lib/survey-flow';
 import { applySurvey } from './actions';
 import { safeBackAny } from '@/lib/back';
@@ -65,7 +65,7 @@ export default async function SurveyPage({ searchParams }: { searchParams: Promi
   const only = Number(first(sp.only));
   if (first(sp.only) !== undefined && SURVEY_SIZES.includes(only) && first(sp.touched) === undefined) {
     answers.sizes = [only];
-    answers.own = [];
+    answers.groups = [[only]];
   }
   // A first survey (nothing saved, nothing typed yet): seasonal clothes start from suggestions.
   const fresh = !saved && first(sp.touched) === undefined;
@@ -144,16 +144,20 @@ export default async function SurveyPage({ searchParams }: { searchParams: Promi
           {answers.sizes.map((s) => (
             <li key={s} className="flex flex-wrap items-center gap-x-3 gap-y-1">
               <b className="w-24">{displaySize(s)}</b>
-              {answers.own === undefined
+              {answers.groups === undefined
                 ? SIZE_KINDS.map((k) => <Link key={k} className="text-accent underline" href={edit({ step: sizeStepId(s, k) })}>{KIND_LABEL[k as keyof typeof KIND_LABEL]}</Link>)
-                : (
-                  <>
-                    {s === answers.sizes[0] || answers.own.includes(s)
-                      ? SIZE_KINDS.filter((k) => k !== 'gear').map((k) => <Link key={k} className="text-accent underline" href={edit({ step: sizeStepId(s, k) })}>{KIND_LABEL[k as keyof typeof KIND_LABEL]}</Link>)
-                      : <span className="text-muted">Outfits as {displaySize(answers.sizes[0])}</span>}
-                    <Link className="text-accent underline" href={edit({ step: 'gear' })}>{KIND_LABEL.gear}</Link>
-                  </>
-                )}
+                : (() => {
+                  // Rounds: each size's outfits are its round's, edited on the round's screens.
+                  const g = normalizeGroups(answers.groups, answers.sizes).find((x) => x.includes(s))!;
+                  return (
+                    <>
+                      {g[0] === s
+                        ? SIZE_KINDS.filter((k) => k !== 'gear').map((k) => <Link key={k} className="text-accent underline" href={edit({ step: sizeStepId(s, k) })}>{KIND_LABEL[k as keyof typeof KIND_LABEL]}</Link>)
+                        : <span className="text-muted">Outfits with {displaySize(g[0])}</span>}
+                      <Link className="text-accent underline" href={edit({ step: 'gear' })}>{KIND_LABEL.gear}</Link>
+                    </>
+                  );
+                })()}
               <span className="text-muted">{(windows[s] ?? sizeWindow(answers.birthMonth, s)).short}</span>
             </li>
           ))}
