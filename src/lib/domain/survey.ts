@@ -123,7 +123,14 @@ export const OCCASIONS: readonly (readonly [Occasion, string])[] = [
 export const SURVEY_SIZES: readonly number[] = [0, 1, 2, 3, 4, 5, 6, 7];
 
 /** The sizes worth planning for: the current size and up, or all of them when there is no current size. */
+/** The sizes to plan for to start with: the current size and the next one. */
 export const defaultSizes = (current: number | null): number[] => {
+  const list = SURVEY_SIZES.filter((x) => current === null || x >= current).slice(0, 2);
+  return list.length ? list : [SURVEY_SIZES[SURVEY_SIZES.length - 1]];
+};
+
+/** Every size from the current one up, for "All sizes from now". */
+export const laterSizes = (current: number | null): number[] => {
   const list = SURVEY_SIZES.filter((x) => current === null || x >= current);
   return list.length ? list : [SURVEY_SIZES[SURVEY_SIZES.length - 1]];
 };
@@ -173,6 +180,11 @@ export interface Answers {
   cold: boolean; // cold winters
   birthMonth: number; // 0 to 11, birth or due month. Decides which months and season each size falls in.
   sizes: number[]; // size orders to plan for, ascending
+  /**
+   * Sizes with their own outfit answers. The first size's outfits are used for every other size (or, when left typical,
+   * each size keeps its own typical outfits). Undefined: every size has its own answers (surveys saved before this).
+   */
+  own?: number[];
   /** How each calendar month feels at the person's location, January first. Set by the server from their settings, never from the link. */
   months?: readonly MonthClass[] | null;
   stages: Record<number, StageAnswers>; // answers for every size order, 0 to 7
@@ -215,7 +227,27 @@ const TYPICAL: readonly StageAnswers[] = [
     pj: 'daily', gear: [],
   },
 ];
-const typicalFor = (size: number): StageAnswers => cloneStage(TYPICAL[size <= 1 ? 0 : size <= 3 ? 1 : size <= 5 ? 2 : 3]);
+export const typicalFor = (size: number): StageAnswers => cloneStage(TYPICAL[size <= 1 ? 0 : size <= 3 ? 1 : size <= 5 ? 2 : 3]);
+
+const outfitsText = (st: StageAnswers) => JSON.stringify([st.sleep, st.day, st.dressy, st.pj]);
+
+/**
+ * The outfits each size is planned with. Sizes with their own answers (and every size, for older surveys) use them. The rest
+ * follow the first size: its outfits when they were changed from the typical ones, else their own typical outfits (a newborn's
+ * typical sleepers would not suit a toddler). Seasonal clothes are always each size's own.
+ */
+export function effectiveStages(a: Answers): Record<number, StageAnswers> {
+  if (a.own === undefined || !a.sizes.length) return a.stages;
+  const first = a.sizes[0];
+  const changed = outfitsText(a.stages[first]) !== outfitsText(typicalFor(first));
+  const out: Record<number, StageAnswers> = { ...a.stages };
+  for (const size of a.sizes) {
+    if (size === first || a.own.includes(size)) continue;
+    const from = changed ? cloneStage(a.stages[first]) : typicalFor(size);
+    out[size] = { ...a.stages[size], sleep: from.sleep, day: from.day, dressy: from.dressy, pj: from.pj };
+  }
+  return out;
+}
 
 export const defaultStages = (): Record<number, StageAnswers> => Object.fromEntries(SURVEY_SIZES.map((size) => [size, typicalFor(size)]));
 
@@ -227,6 +259,7 @@ export const defaultAnswers = (birthMonth = 0, sizes: readonly number[] = SURVEY
   cold: false,
   birthMonth,
   sizes: [...sizes],
+  own: [],
   stages: defaultStages(),
 });
 
@@ -474,7 +507,8 @@ export function suggestAll(
   windowOf?: (size: number) => SizeWindow | undefined,
   labels: Record<string, string> = {},
 ): SizeSuggestion[] {
-  return sizes.map((s) => suggest(a, s, seasonOf(s), windowOf?.(s), labels));
+  const e = { ...a, stages: effectiveStages(a) };
+  return sizes.map((s) => suggest(e, s, seasonOf(s), windowOf?.(s), labels));
 }
 
 /* ---- reading and writing answers as a query string ---- */
@@ -507,6 +541,10 @@ export function answersToParams(a: Answers): URLSearchParams {
     birth: String(a.birthMonth),
   });
   for (const size of a.sizes) p.append('size', String(size));
+  if (a.own !== undefined) {
+    p.set('shared', '1');
+    for (const size of a.own) if (a.sizes.includes(size)) p.append('own', String(size));
+  }
   for (const size of a.sizes) {
     for (const [occ] of OCCASIONS) for (const x of a.stages[size][occ]) if (x.cats.length) p.append(stageKey(size, occ), comboToString(x));
     p.append(pjKey(size), a.stages[size].pj);
@@ -557,6 +595,8 @@ export function parseAnswers(get: (k: string) => string | null, getAll: (k: stri
     cold: get('cold') === 'yes',
     birthMonth: num('birth', D.birthMonth, 0, 11),
     sizes,
+    // One routine for every size (new surveys), or each size its own (surveys saved before).
+    own: !touched || get('shared') === '1' ? [...new Set(getAll('own').map(Number))].filter((n) => sizes.includes(n)) : undefined,
     stages,
   };
 }

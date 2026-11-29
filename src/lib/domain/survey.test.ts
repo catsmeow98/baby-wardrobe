@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   CATEGORY_NAMES, CAT_KEYS, FREQ_KEYS, SURVEY_SIZES, answersToParams, comboToString, defaultAnswers, defaultSizes, defaultStages, gearQty, monthClass, parseAnswers,
-  parseCombo, seasonForSize, seasonOfMonth, sizeWindow, suggest, suggestAll, suggestGear, type Answers, type Combo, type Freq,
+  parseCombo, laterSizes, effectiveStages, typicalFor, seasonForSize, seasonOfMonth, sizeWindow, suggest, suggestAll, suggestGear, type Answers, type Combo, type Freq,
 } from './survey';
 
 const base = (): Answers => defaultAnswers(0);
@@ -21,9 +21,10 @@ test('the survey covers newborn to 2T, and every size has its own answers', () =
 });
 
 test('default sizes start at the current size', () => {
-  assert.deepEqual(defaultSizes(null), [0, 1, 2, 3, 4, 5, 6, 7]);
-  assert.deepEqual(defaultSizes(3), [3, 4, 5, 6, 7]);
+  assert.deepEqual(defaultSizes(null), [0, 1]);
+  assert.deepEqual(defaultSizes(3), [3, 4]);
   assert.deepEqual(defaultSizes(9), [7]);
+  assert.deepEqual(laterSizes(3), [3, 4, 5, 6, 7]);
 });
 
 test('size windows turn ages into calendar months from the birth month', () => {
@@ -376,4 +377,23 @@ test('a newborn due in January gets winter suggestions, though Newborn lasts abo
   const s = suggestGear(w.monthIdx, 0);
   assert.ok(w.monthIdx.length <= 2);
   assert.ok(s.includes('bunting') && s.includes('hat'), `got ${s.join(', ')}`);
+});
+
+test("one routine for every size: the first size's changed outfits carry on; typical ones stay typical per size", () => {
+  const a = defaultAnswers(0, [1, 2, 4]);
+  // Unchanged: each size keeps its own typical outfits.
+  assert.deepEqual(effectiveStages(a)[4].sleep, typicalFor(4).sleep);
+  // Changed on the first size: carried to the others, but not to a size with its own answers.
+  a.stages[1].sleep = [{ cats: ['footy'], freq: '7' }];
+  a.own = [4];
+  a.stages[4].sleep = [{ cats: ['pjs'], freq: '7' }];
+  const e = effectiveStages(a);
+  assert.deepEqual(e[2].sleep, [{ cats: ['footy'], freq: '7' }]);
+  assert.deepEqual(e[4].sleep, [{ cats: ['pjs'], freq: '7' }]);
+  // It survives the address round trip, and an old survey (no "shared") keeps every size its own.
+  const p = answersToParams(a);
+  const back = parseAnswers((k) => p.get(k), (k) => p.getAll(k));
+  assert.deepEqual(back.own, [4]);
+  p.delete('shared');
+  assert.equal(parseAnswers((k) => p.get(k), (k) => p.getAll(k)).own, undefined);
 });

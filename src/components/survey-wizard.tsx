@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
-  CHANGES, FREQ, FREQ_KEYS, MONTH_NAMES, PJ_CHANGE, SPARE, SURVEY_SIZES, answersToParams, cloneStage, displaySize, monthClass, sizeWindow, suggestGear,
+  CHANGES, FREQ, FREQ_KEYS, MONTH_NAMES, PJ_CHANGE, SPARE, SURVEY_SIZES, answersToParams, cloneStage, defaultSizes, displaySize, laterSizes, monthClass, sizeWindow, suggestGear,
   type Answers, type ChangesKey, type Combo, type Freq, type Occasion, type PickOption, type PjKey, type SizeWindow, type SpareKey, type StageAnswers, type MonthClass,
 } from '@/lib/domain';
 import { buildSteps, nextSizeStart, previousSize, startStepId } from '@/lib/survey-flow';
@@ -50,7 +50,9 @@ function Screen({ title, why, children }: { title: string; why?: string; childre
  * browser's Back button steps back one screen. At the end the answers go into the address of the results page, which works out
  * the suggestions on the server with the same engine as before.
  */
-export function SurveyWizard({ initial, startStep, options, gearOptions, windows, currentSize, monthClasses, placeName, hasBirthDate, childName, back, note }: {
+export function SurveyWizard({ initial, startStep, options, gearOptions, windows, currentSize, monthClasses, placeName, hasBirthDate, childName, back, note, fresh = false }: {
+  /** A first survey: start seasonal clothes with suggestions for each size's months. */
+  fresh?: boolean;
   /** Shown under the progress bar: whose goals these are, or that a saved survey was picked up. */
   note?: React.ReactNode;
   initial: Answers;
@@ -67,9 +69,18 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
   back: string;
 }) {
   const router = useRouter();
-  const [a, setA] = useState<Answers>(initial);
-  const steps = useMemo(() => buildSteps(a.sizes, { hasLocation: Boolean(monthClasses) }), [a.sizes, monthClasses]);
-  const first = useRef(startStepId(startStep, buildSteps(initial.sizes, { hasLocation: Boolean(monthClasses) })));
+  const [a, setA] = useState<Answers>(() => {
+    if (!fresh) return initial;
+    // Seasonal clothes start with what each size's months call for.
+    const stages = { ...initial.stages };
+    for (const sz of SURVEY_SIZES) {
+      const w = windows[sz] ?? sizeWindow(initial.birthMonth, sz);
+      if (!stages[sz].gear.length) stages[sz] = { ...stages[sz], gear: suggestGear(w.monthIdx, sz, initial.hot, initial.cold, monthClasses).filter((k) => gearOptions.some((o) => o.key === k)).slice(0, MAX_GEAR) };
+    }
+    return { ...initial, stages };
+  });
+  const steps = useMemo(() => buildSteps(a.sizes, { hasLocation: Boolean(monthClasses), own: a.own }), [a.sizes, a.own, monthClasses]);
+  const first = useRef(startStepId(startStep, buildSteps(initial.sizes, { hasLocation: Boolean(monthClasses), own: initial.own })));
   const [stepId, setStepId] = useState<string>(first.current);
   const [picking, setPicking] = useState<{ occ: Occasion; index: number } | null>(null);
   const top = useRef<HTMLDivElement>(null);
@@ -137,7 +148,7 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
   const toggleSize = (s: number) => set({ sizes: (a.sizes.includes(s) ? a.sizes.filter((x) => x !== s) : [...a.sizes, s]).sort((x, y) => x - y) });
   const prevSize = size === undefined ? null : previousSize(a.sizes, size);
 
-  const sectionLabel = size !== undefined ? displaySize(size) : step.kind === 'sizes' ? 'Sizes' : 'Your routine';
+  const sectionLabel = size !== undefined ? displaySize(size) : step.kind === 'sizes' ? 'Sizes' : step.kind === 'gear' ? 'Seasonal clothes' : 'Your routine';
 
   /* ---- screens ---- */
   let body: React.ReactNode = null;
@@ -189,9 +200,10 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
           ))}
         </div>
         <div className="flex flex-wrap gap-2">
-          <button type="button" className={btnGhostCls} onClick={() => set({ sizes: [...SURVEY_SIZES] })}>All sizes</button>
-          {currentSize !== null && <button type="button" className={btnGhostCls} onClick={() => set({ sizes: SURVEY_SIZES.filter((x) => x >= currentSize) })}>Current size and up</button>}
+          <button type="button" className={btnGhostCls} onClick={() => set({ sizes: defaultSizes(currentSize) })}>Current and next size</button>
+          <button type="button" className={btnGhostCls} onClick={() => set({ sizes: laterSizes(currentSize) })}>All sizes from now</button>
         </div>
+        <p className="text-xs text-muted">Planning just the next size or two is usually enough. When a new size is close, Home offers to set its goals.</p>
         {!canNext && <p role="status" className="text-sm text-warn">Pick at least one size.</p>}
         {!hasBirthDate && (
           <label className={labelCls}>Birth month, or due month
@@ -201,6 +213,32 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
             <span className="text-xs">Turns each size&apos;s age range into calendar months.</span>
           </label>
         )}
+      </Screen>
+    );
+  } else if (step.kind === 'gear' && size === undefined) {
+    // Seasonal clothes for every size on one screen, started from what each size's months call for.
+    body = (
+      <Screen title="Coats, hats and seasonal clothing" why="Picked for the months baby is expected to wear each size. How many to own depends on how many of those months each piece is in season: at least 1, 2 for 3 or more months, 3 for 5 or more.">
+        {a.sizes.map((sz) => {
+          const st = a.stages[sz];
+          const w = winOf(sz);
+          const sugg = suggestGear(w.monthIdx, sz, a.hot, a.cold, monthClasses).filter((k) => gearOptions.some((o) => o.key === k));
+          const toAdd = sugg.filter((k) => !st.gear.includes(k));
+          const toggle = (k: string) => patchStage(sz, (x) => ({ ...x, gear: x.gear.includes(k) ? x.gear.filter((y) => y !== k) : x.gear.length < MAX_GEAR ? [...x.gear, k] : x.gear }));
+          return (
+            <section key={sz} className="flex flex-col gap-2 rounded-xl border border-line bg-surface p-3">
+              <p className="text-base font-bold text-ink">{displaySize(sz)} · {w.age} · {w.months}</p>
+              <div className="flex flex-wrap gap-1.5" aria-label={`Months ${w.months}`}>
+                {w.monthIdx.map((m, k) => <span key={`${m}-${k}`} className="rounded-md bg-line px-2 py-0.5 text-xs">{MONTH_SHORT[m]} · {monthClass(m, a.hot, a.cold, monthClasses)}</span>)}
+              </div>
+              <ItemPicker label={`Seasonal clothing in ${displaySize(sz)}`} options={gearOptions} selected={st.gear} onToggle={toggle} flat />
+              <div className="flex flex-wrap items-center gap-3">
+                {toAdd.length > 0 && <button type="button" className={btnGhostCls} onClick={() => patchStage(sz, (x) => ({ ...x, gear: [...new Set([...x.gear, ...toAdd])].slice(0, MAX_GEAR) }))}>Add suggestions</button>}
+                {sugg.length === 0 && <span className="text-sm text-muted">No seasonal pieces needed for these months.</span>}
+              </div>
+            </section>
+          );
+        })}
       </Screen>
     );
   } else if (step.kind === 'gear' && size !== undefined) {
@@ -255,6 +293,26 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
       body = (
         <Screen title={title} why={OCC_WHY[occ]}>
           <p className="text-base font-bold text-ink">{displaySize(size)} · {w.age} · {w.months}</p>
+          {a.own !== undefined && a.sizes.length > 1 && (size === a.sizes[0] ? (
+            <div className="flex flex-col gap-2 rounded-xl bg-accent-soft px-3 py-2 text-sm">
+              <p>Used for every size you&apos;re planning. Typical outfits for {who}&apos;s age fill in each size unless you change them here.</p>
+              <p className="flex flex-wrap items-center gap-1.5">
+                <span className="text-muted">Answer separately for</span>
+                {a.sizes.slice(1).map((x) => {
+                  const on = a.own!.includes(x);
+                  return (
+                    <button key={x} type="button" aria-pressed={on} onClick={() => set({ own: on ? a.own!.filter((y) => y !== x) : [...a.own!, x].sort((p, q) => p - q) })}
+                      className={`rounded-full border px-2.5 py-0.5 text-xs font-semibold ${on ? 'border-accent bg-accent text-accent-ink' : 'border-accent text-accent'}`}>{displaySize(x)}</button>
+                  );
+                })}
+              </p>
+            </div>
+          ) : (
+            <p className="flex flex-wrap items-center gap-2 rounded-xl bg-accent-soft px-3 py-2 text-sm">
+              Answering {displaySize(size)} separately.
+              <button type="button" className="font-semibold text-accent underline" onClick={() => { set({ own: a.own!.filter((y) => y !== size) }); go('gear'); }}>Use {displaySize(a.sizes[0])}&apos;s answers instead</button>
+            </p>
+          ))}
           {list.length === 0 && <p className="rounded-xl border border-dashed border-line p-4 text-sm text-muted">{occ === 'dressy' ? 'Nothing chosen. That is fine if baby does not wear dressy clothes.' : 'Nothing chosen yet, so typical clothes for this size will be used.'}</p>}
           <ul className="flex flex-col gap-3">
             {list.map((x, i) => (

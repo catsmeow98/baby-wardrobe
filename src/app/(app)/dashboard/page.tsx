@@ -8,7 +8,7 @@ import { btnCls, btnGhostCls } from '@/components/ui';
 import { FormMessage } from '@/components/form-message';
 import { sizeName } from '@/lib/db';
 import { loadSizeMonths } from '@/lib/size-months';
-import { KEPT_STATUSES, canWear, handDowns, sizeProgress, transition, type GoalProgress } from '@/lib/domain';
+import { KEPT_STATUSES, SURVEY_SIZES, canWear, handDowns, sizeProgress, transition, type GoalProgress } from '@/lib/domain';
 import { forecastFor, loadMeasurements } from '@/lib/forecast-data';
 import { TypeIcon } from '@/components/item-icon';
 import { TripCard } from '@/components/trip-card';
@@ -128,10 +128,18 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   });
   // Pieces on the way across open orders.
   const onTheWay = orders.reduce((s, o) => s + o.outstanding, 0);
+  // A new size coming up (within about two months, by the forecast): set its goals, or look over the ones already set.
+  const soon = nowCards.flatMap(({ kid, t }) => {
+    if (!t?.next || !SURVEY_SIZES.includes(t.next.size)) return [];
+    const days = (new Date(`${t.next.date}T00:00:00Z`).getTime() - Date.now()) / 86400000;
+    if (days > 62) return [];
+    const has = h.goals.some((g) => g.childId === kid.id && g.size === t.next!.size && g.target > 0);
+    return [{ kid, size: t.next.size, date: t.next.date, has }];
+  });
   // Children with no goals yet: a To do each.
   const noGoals = (ctx.everyone ? ctx.children : [child]).filter((c) => !h.goals.some((g) => g.childId === c.id && g.target > 0));
   const kidName = (id: string) => ctx.children.find((c) => c.id === id)?.name ?? '';
-  const todo = orders.length + trips.filter((x) => x.id !== justReceived?.id).length + (noPhoto.length ? 1 : 0) + (noFit ? 1 : 0) + noGoals.length;
+  const todo = orders.length + trips.filter((x) => x.id !== justReceived?.id).length + (noPhoto.length ? 1 : 0) + (noFit ? 1 : 0) + noGoals.length + soon.length;
 
   return (
     <>
@@ -176,6 +184,12 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
                 note={noPhoto.slice(0, 3).map((r) => typeName(r.category_id)).join(', ') + (noPhoto.length > 3 ? ', and more' : '')}
                 action={<Link className="text-sm font-semibold text-accent" href="/closet/add-photos?back=%2Fdashboard">Add photos</Link>} />
             )}
+            {soon.map(({ kid, size, date, has }) => (
+              <TodoRow key={`soon-${kid.id}`} icon={<Initial letter={initialOf(kid.name)} name={kid.name} tone={ctx.toneOf.get(kid.id)} size="md" />} tone="accent"
+                title={has ? `Look over ${kid.name}’s ${ctx.sizeByOrder.get(size)?.label} goals` : `Set ${kid.name}’s ${ctx.sizeByOrder.get(size)?.label} goals`}
+                note={`${kid.name} moves up around ${monthOf(date)}`}
+                action={<Link className="text-sm font-semibold text-accent" href={has ? `/shopping?mode=goals${ctx.children.length > 1 ? `&kid=${kid.id}` : ''}` : `/survey/start?child=${kid.id}&only=${size}`}>{has ? 'Review' : 'Start'}</Link>} />
+            ))}
             {noGoals.map((c) => (
               <TodoRow key={`goals-${c.id}`} icon={<Initial letter={initialOf(c.name)} name={c.name} tone={ctx.toneOf.get(c.id) ?? 0} size="md" />} tone="accent" title={`Set ${c.name}’s goals`}
                 note="A few questions about laundry and seasons suggest how many of each to have"
