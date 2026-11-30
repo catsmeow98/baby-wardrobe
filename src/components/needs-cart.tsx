@@ -629,7 +629,7 @@ export function CartStepper({ label, n, onChange }: { label: string; n: number; 
 }
 
 /** Need with each child's share by initial ("Need [J]2 [D]3"), or Covered; nothing without a goal. */
-function NeedBadge({ need, split, shared, hasGoal }: { need: number; split?: { initial: string; name: string; n: number; tone: number | string }[]; shared?: boolean; hasGoal: boolean }) {
+export function NeedBadge({ need, split, shared, hasGoal }: { need: number; split?: { initial: string; name: string; n: number; tone: number | string }[]; shared?: boolean; hasGoal: boolean }) {
   if (!hasGoal) return <span className="rounded-full bg-line px-2 py-0.5 font-semibold">No goal</span>;
   if (need <= 0) return <span className="rounded-full bg-good-soft px-2 py-0.5 font-bold text-good">Covered</span>;
   const parts = split?.filter((x) => x.n > 0) ?? [];

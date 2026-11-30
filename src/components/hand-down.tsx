@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { handDown } from '@/app/(app)/closet/actions';
 import { btnCls, btnGhostCls } from '@/components/ui';
@@ -13,7 +13,7 @@ const SEEN_KEY = 'bw-handdown-later';
  * Home's hand-down prompts: pieces an older child is done with that a younger one will wear (pack them away for that child),
  * and stored pieces that now fit someone (take them out). Not now hides a prompt on this device until its pieces change.
  */
-export function HandDowns({ groups }: { groups: HandDownGroup[] }) {
+export function HandDowns({ groups, extra }: { groups: HandDownGroup[]; extra?: ReactNode }) {
   const router = useRouter();
   const [later, setLater] = useState<string[]>([]);
   const [busy, setBusy] = useState<string>();
@@ -27,7 +27,7 @@ export function HandDowns({ groups }: { groups: HandDownGroup[] }) {
   }, []);
   const sig = (g: HandDownGroup) => `${g.key}:${g.ids.length}`;
   const shown = groups.filter((g) => !later.includes(sig(g)));
-  if (!shown.length) return null;
+  if (!shown.length && !extra) return null;
   const notNow = (g: HandDownGroup) => {
     const next = [...later, sig(g)].slice(-50);
     setLater(next);
@@ -51,7 +51,8 @@ export function HandDowns({ groups }: { groups: HandDownGroup[] }) {
   }
   return (
     <section className="flex flex-col gap-3 rounded-xl border border-hi bg-hi/25 p-4">
-      <h2 className="text-xs font-semibold uppercase tracking-wide text-hi-ink">Hand-downs</h2>
+      <h2 className="text-xs font-semibold uppercase tracking-wide text-hi-ink">{shown.length ? 'Hand-downs and arrivals' : 'Arriving and unpacking'}</h2>
+      {extra && <div className="flex flex-col gap-2">{extra}</div>}
       {shown.map((g) => (
         <div key={g.key} className="flex flex-col gap-2 border-t border-hi/60 pt-3 first:border-t-0 first:pt-0">
           <p className="text-sm"><b>{g.title}</b><span className="block text-muted">{g.note}</span></p>
