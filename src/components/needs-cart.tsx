@@ -406,6 +406,27 @@ export function NeedsCart({ childId, legacyIds = [], kids = [], forDefault = {},
               ) : <p className="text-xs text-muted">Checking the closet…</p>}
             </div>
           </div>
+          {!open.goalRow && (() => {
+            // Shop: each child's goal here, with when they wear the size.
+            const row = list.find((g) => g.categoryId === open.categoryId && g.sizeId === open.sizeId);
+            if (!row?.members?.length) return null;
+            return (
+              <ul className="flex flex-col rounded-xl border border-line px-3 py-1 text-sm">
+                {row.members.map((m) => (
+                  <li key={m.who.id} className="flex items-center justify-between gap-3 border-t border-line py-2 first:border-t-0">
+                    <span className="flex items-center gap-2">
+                      <Initial letter={m.who.initial} name={m.who.name} tone={m.who.tone} />
+                      <span><b>{m.who.name}</b>{m.months && <span className="text-muted"> · {m.months}</span>}</span>
+                    </span>
+                    <span className="shrink-0 tabular-nums">{m.tracked && m.goal > 0 ? `Goal ${m.goal}` : <span className="text-muted">No goal</span>}</span>
+                  </li>
+                ))}
+                <li className="border-t border-line py-2 text-xs text-muted">
+                  {row.shared ? 'Worn at different times, so pieces get handed down: the need is the biggest one.' : row.members.filter((m) => m.tracked && m.goal > 0).length > 1 ? 'Worn at the same time, so the goals add up.' : 'Change goals in Goals.'}
+                </li>
+              </ul>
+            );
+          })()}
           {open.goalRow && differs(open.goalRow) ? (
             <>
               <p className="rounded-xl bg-accent-soft px-3 py-2 text-sm">

@@ -240,7 +240,12 @@ export default async function ShoppingPage({ searchParams }: { searchParams: Pro
           allSizes={allSizes}
           list={mode === 'goals' ? goalList : [...gaps, ...covered].flatMap((g) => {
             const z = ctx.sizeByOrder.get(g.size);
-            return z ? [{ categoryId: g.categoryId, sizeId: z.id, sizeOrder: g.size, sizeLabel: sizeName(z), months: many ? undefined : months[g.size], goal: g.target, owned: g.owned, incoming: g.incoming, need: g.remaining, split: g.split, shared: g.shared }] : [];
+            // With several children: each child's goal and months here, shown when the line is tapped.
+            const members = many ? ctx.children.filter((c) => (!kidF || c.id === kidF.id) && notPast(c.id, g.size)).map((c) => {
+              const goal = h.goals.find((x) => x.childId === c.id && x.categoryId === g.categoryId && x.size === g.size);
+              return { who: whoOf(c.id), goal: goal?.target ?? 0, tracked: goal !== undefined, months: h.spans.get(c.id)?.[g.size]?.label };
+            }) : undefined;
+            return z ? [{ categoryId: g.categoryId, sizeId: z.id, sizeOrder: g.size, sizeLabel: sizeName(z), months: many ? undefined : months[g.size], goal: g.target, owned: g.owned, incoming: g.incoming, need: g.remaining, split: g.split, shared: g.shared, members }] : [];
           })}
         />
       )}
