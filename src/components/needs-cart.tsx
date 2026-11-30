@@ -429,7 +429,12 @@ export function NeedsCart({ childId, legacyIds = [], kids = [], forDefault = {},
                       <Initial letter={m.who.initial} name={m.who.name} tone={m.who.tone} />
                       <span><b>{m.who.name}</b>{m.months && <span className="text-muted"> · {m.months}</span>}</span>
                     </span>
-                    <span className="shrink-0 text-right tabular-nums">{m.tracked && m.goal > 0 ? `Goal ${m.goal}` : <span className="text-muted">No goal</span>}{m.later && <span className="block text-xs text-muted">later, not counted</span>}</span>
+                    <span className="shrink-0 text-right tabular-nums">
+                      {m.tracked && m.goal > 0 ? `Goal ${m.goal}` : <span className="text-muted">No goal</span>}
+                      {m.later
+                        ? <span className="block text-xs text-muted">later, not counted</span>
+                        : (() => { const n = row.split?.find((x) => x.name === m.who.name)?.n ?? 0; return m.tracked && m.goal > 0 ? <span className={`block text-xs ${n ? 'font-semibold text-warn' : 'text-muted'}`}>{n ? `needs ${n}` : 'covered'}</span> : null; })()}
+                    </span>
                   </li>
                 ))}
                 <li className="border-t border-line py-2 text-xs text-muted">
@@ -631,18 +636,15 @@ export function CartStepper({ label, n, onChange }: { label: string; n: number; 
 }
 
 /** Need with each child's share by initial ("Need [J]2 [D]3"), or Covered; nothing without a goal. */
-export function NeedBadge({ need, split, shared, hasGoal }: { need: number; split?: { initial: string; name: string; n: number; tone: number | string }[]; shared?: boolean; hasGoal: boolean }) {
+export function NeedBadge({ need, split, hasGoal }: { need: number; split?: { initial: string; name: string; n: number; tone: number | string }[]; shared?: boolean; hasGoal: boolean }) {
   if (!hasGoal) return <span className="rounded-full bg-line px-2 py-0.5 font-semibold">No goal</span>;
   if (need <= 0) return <span className="rounded-full bg-good-soft px-2 py-0.5 font-bold text-good">Covered</span>;
   const parts = split?.filter((x) => x.n > 0) ?? [];
   return (
     <span className="inline-flex items-center gap-1 rounded-full bg-warn-soft py-0.5 pl-2 pr-1.5 font-bold text-warn" aria-label={`Need ${need}${parts.length ? `: ${parts.map((x) => `${x.name} ${x.n}`).join(', ')}` : ''}`}>
       <span>Need</span>
-      {parts.length > 1 && !shared
-        // In the size at the same time: each child's own need, by initial.
-        ? parts.map((x) => <span key={x.initial + x.name} className="inline-flex items-center gap-0.5"><Initial letter={x.initial} name={x.name} tone={x.tone} /><span className="tabular-nums">{x.n}</span></span>)
-        // One child, or children at different times (one purchase covers them in turn): the number, then whose it is.
-        : <><span className="tabular-nums">{need}</span>{parts.length > 0 && <span className={initialsCls}>{parts.map((x) => <Initial key={x.initial + x.name} letter={x.initial} name={x.name} tone={x.tone} />)}</span>}</>}
+      {/* Always the total, then whose it is. Each child's share is in the row's sheet. */}
+      <span className="tabular-nums">{need}</span>{parts.length > 0 && <span className={initialsCls}>{parts.map((x) => <Initial key={x.initial + x.name} letter={x.initial} name={x.name} tone={x.tone} />)}</span>}
     </span>
   );
 }
