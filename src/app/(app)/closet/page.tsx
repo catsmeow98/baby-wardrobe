@@ -233,7 +233,6 @@ export default async function ClosetPage({ searchParams }: { searchParams: Promi
         <div className="flex gap-2">
           <input className={`${inputCls} h-11 min-w-0 flex-1 !rounded-full px-4`} type="search" name="q" defaultValue={sp.q ?? ''} placeholder="Search name, brand, notes" aria-label="Search" />
           <FilterSheet count={activeFilters - (sort !== 'new' ? 1 : 0)} clearHref={sp.q ? `/closet?q=${encodeURIComponent(sp.q)}` : '/closet'}>
-            {many && <Checks title="Fits now (any ticked)" name="kids" options={ctx.children.map((c) => [c.id, c.name])} picked={kidPicks} />}
             <Checks title={many && view !== 'kid' ? 'Fit (anyone in the family)' : `Fit${whoKid ? ` for ${whoKid.name}` : ''}`} name="fit" options={Object.entries(fitLabels)} picked={fits} />
             <Checks title="Item group" name="group" options={ctx.groups.map((g) => [g.id, g.name])} picked={groupIds} />
             <Checks title="Tag size" name="size" options={ctx.sizes.map((z) => [String(z.sort_order), z.label])} picked={tagSizes} />

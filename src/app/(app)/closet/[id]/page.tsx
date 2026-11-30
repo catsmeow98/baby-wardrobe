@@ -96,12 +96,13 @@ export default async function EditItemPage({
             }[hf.kind]}</span>
           </p>
           <div className="flex flex-wrap gap-2">
-            {item.status === 'active' && w.now.length === 0 && w.later.map((k) => (
-              <HandDownButton key={k.id} itemId={item.id} childId={k.id} mode="store" label={`Pack away for ${k.name}`} />
-            ))}
-            {item.status === 'stored' && w.now.map((k) => (
-              <HandDownButton key={k.id} itemId={item.id} childId={k.id} mode="unpack" label={`Take out for ${k.name}`} />
-            ))}
+            {/* One button for everyone it is next for (twins), packed away for them together. */}
+            {item.status === 'active' && w.now.length === 0 && hf.kids.length > 0 && (
+              <HandDownButton itemId={item.id} childId={hf.kids.map((k) => k.id)} mode="store" label={`Pack away for ${kidLabel(hf.kids)}`} />
+            )}
+            {item.status === 'stored' && w.now.length > 0 && (
+              <HandDownButton itemId={item.id} childId={w.now.map((k) => k.id)} mode="unpack" label={`Take out for ${kidLabel(w.now)}`} />
+            )}
           </div>
         </section>
       )}

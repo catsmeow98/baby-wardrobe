@@ -68,7 +68,7 @@ export function HandDowns({ groups, extra }: { groups: HandDownGroup[]; extra?: 
 }
 
 /** One piece, on its own page: pack it away for a child who will grow into it, or take it out for a child it fits now. */
-export function HandDownButton({ itemId, childId, mode, label }: { itemId: string; childId: string; mode: 'store' | 'unpack'; label: string }) {
+export function HandDownButton({ itemId, childId, mode, label }: { itemId: string; childId: string | string[]; mode: 'store' | 'unpack'; label: string }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
