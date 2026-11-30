@@ -12,7 +12,7 @@ const schema = z.object({
   items: z.array(z.string().uuid()).min(1, 'Choose at least one item.').max(MAX_ITEMS, `An outfit holds up to ${MAX_ITEMS} items.`),
 });
 
-/** Creates an outfit, or updates one when the form carries its id. The items must all belong to the outfit's child. */
+/** Creates an outfit, or updates one when the form carries its id. Outfits belong to the household: any closet piece. */
 export async function saveOutfit(formData: FormData) {
   const id = z.string().uuid().safeParse(formData.get('id') || undefined);
   const path = id.success ? `/outfits/${id.data}` : '/outfits/new';
@@ -22,14 +22,11 @@ export async function saveOutfit(formData: FormData) {
   const v = parsed.data;
   const ctx = await getContext();
 
-  // A new outfit is for the child picked on the form (else the only or last-picked child).
-  let childId = ctx.children.find((c) => c.id === formData.get('childId'))?.id ?? ctx.active?.id;
+  if (!ctx.children.length) return fail('Add a child first.');
   if (id.success) {
-    const { data: existing } = await ctx.supabase.from('outfits').select('child_id').eq('id', id.data).maybeSingle();
+    const { data: existing } = await ctx.supabase.from('outfits').select('id').eq('id', id.data).maybeSingle();
     if (!existing) return fail('That outfit could not be found.');
-    childId = existing.child_id as string;
   }
-  if (!childId) return fail('Add a child first.');
   const { data: owned } = await ctx.supabase.from('inventory_items').select('id').in('child_id', ctx.children.map((c) => c.id)).in('id', v.items);
   if ((owned ?? []).length !== v.items.length) return fail('Some of those items could not be found.');
 
@@ -39,7 +36,7 @@ export async function saveOutfit(formData: FormData) {
     if (error) return fail('We could not save that outfit. Try again.');
     await ctx.supabase.from('outfit_items').delete().eq('outfit_id', id.data);
   } else {
-    const { data, error } = await ctx.supabase.from('outfits').insert({ child_id: childId, name: v.name, notes: v.notes || null }).select('id').single();
+    const { data, error } = await ctx.supabase.from('outfits').insert({ name: v.name, notes: v.notes || null }).select('id').single();
     if (error || !data) return fail('We could not save that outfit. Try again.');
     outfitId = data.id as string;
   }

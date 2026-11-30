@@ -1,6 +1,6 @@
 import { toInventory, type Ctx } from '@/lib/context';
 import type { ItemRow } from '@/lib/db';
-import { fitStateFor } from '@/lib/domain';
+import { householdFit } from '@/lib/domain';
 import { signedUrls } from '@/lib/photos';
 import { iconForType } from '@/lib/item-icons';
 
@@ -32,7 +32,8 @@ export async function pickItems(ctx: Ctx, rows: readonly ItemRow[]): Promise<Pic
   const inv = new Map(toInventory([...rows], ctx).map((i) => [i.id, i]));
   return rows.map((r) => {
     const t = ctx.catById.get(r.category_id);
-    const state = inv.get(r.id) ? fitStateFor(inv.get(r.id)!, ctx.currentSize, ctx.currentSizeTo) : 'unknown';
+    // Outgrown by every child (the household's closet), or not in use.
+    const fit = inv.get(r.id) ? householdFit(inv.get(r.id)!, ctx.kids).kind : 'unknown';
     const path = cover.get(r.id);
     return {
       id: r.id,
@@ -44,7 +45,7 @@ export async function pickItems(ctx: Ctx, rows: readonly ItemRow[]): Promise<Pic
       color: r.color,
       photoUrl: path ? (urls.get(path) ?? null) : null,
       cutout: Boolean(path?.endsWith('.png')),
-      warn: r.status !== 'active' ? `Not in use (${r.status})` : state === 'outgrown' ? 'No longer fits' : null,
+      warn: r.status !== 'active' ? `Not in use (${r.status})` : fit === 'outgrown' ? 'No longer fits anyone' : null,
     };
   });
 }
