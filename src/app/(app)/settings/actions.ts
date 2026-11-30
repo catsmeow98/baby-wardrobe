@@ -97,7 +97,7 @@ export async function saveLocation(formData: FormData) {
   );
   if (error) return stop('We could not save that place. Try again.');
   for (const path of ['/survey', '/settings']) revalidatePath(path);
-  return done(`Location set to ${p.data.label}.`, 'location');
+  return redirect(`/settings?s=location&moved=1&ok=${encodeURIComponent(`Location set to ${p.data.label}.`)}`);
 }
 
 export async function clearLocation() {

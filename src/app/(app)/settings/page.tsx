@@ -32,8 +32,8 @@ const INDEX: readonly (readonly [string, string, string])[] = [
   ['/settings?s=delete', 'Delete account', 'Remove everything for good'],
 ];
 
-export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ s?: string; error?: string; ok?: string; next?: string; outgrown?: string; place?: string; added?: string; add?: string }> }) {
-  const { s: rawSection, error, ok, next, outgrown, place, added, add } = await searchParams;
+export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ s?: string; error?: string; ok?: string; next?: string; outgrown?: string; place?: string; added?: string; add?: string; moved?: string }> }) {
+  const { s: rawSection, error, ok, next, outgrown, place, added, add, moved } = await searchParams;
   const SECTIONS = ['children', 'photos', 'location', 'tags', 'data', 'delete'] as const;
   const section = (SECTIONS as readonly string[]).includes(rawSection ?? '') ? rawSection! : null;
   const show = (k: string) => section === k;
@@ -193,10 +193,10 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
                         <label className={labelCls}>Due date (not born yet)<input className={inputCls} type="date" name="dueDate" defaultValue={c.due_date ?? ''} /></label>
                       </div>
 <fieldset className="flex flex-col gap-1.5"><legend className="text-sm font-medium">Color</legend>
-                        <div className="flex flex-wrap gap-2">
+                        <div className="flex flex-wrap gap-1.5">
                           {CHILD_COLORS.map(([v, l]) => (
-                            <label key={v} className="flex cursor-pointer items-center gap-1.5 rounded-full border border-line px-2 py-1 text-sm has-[:checked]:border-accent has-[:checked]:ring-1 has-[:checked]:ring-accent">
-                              <input type="radio" name="color" value={v} defaultChecked={(ctx.toneOf.get(c.id) ?? 'sage') === v} className="sr-only" /><Swatch tone={v} />{l}
+                            <label key={v} title={l} className="flex size-9 cursor-pointer items-center justify-center rounded-full border-2 border-transparent has-[:checked]:border-accent has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-accent">
+                              <input type="radio" name="color" value={v} aria-label={l} defaultChecked={(ctx.toneOf.get(c.id) ?? 'sage') === v} className="sr-only" /><Swatch tone={v} />
                             </label>
                           ))}
                         </div>
@@ -260,14 +260,12 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
                 <select className={inputCls} name="wears" defaultValue="any">{WEARS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
                 <span className="text-xs">Which clothes count for them in the shared closet.</span>
               </label>
-              <details className="rounded-xl border border-line px-3 py-2">
-                <summary className="cursor-pointer text-sm font-semibold">More details</summary>
-                <div className="flex flex-col gap-4 pt-3">
+              <div className="flex flex-col gap-4">
                   <fieldset className="flex flex-col gap-1.5"><legend className="text-sm font-medium">Color</legend>
-                    <div className="flex flex-wrap gap-2">
+                    <div className="flex flex-wrap gap-1.5">
                       {CHILD_COLORS.map(([v, l]) => (
-                        <label key={v} className="flex cursor-pointer items-center gap-1.5 rounded-full border border-line px-2 py-1 text-sm has-[:checked]:border-accent has-[:checked]:ring-1 has-[:checked]:ring-accent">
-                          <input type="radio" name="color" value={v} defaultChecked={v === CHILD_COLORS[ctx.children.length % CHILD_COLORS.length][0]} className="sr-only" /><Swatch tone={v} />{l}
+                        <label key={v} title={l} className="flex size-9 cursor-pointer items-center justify-center rounded-full border-2 border-transparent has-[:checked]:border-accent has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-accent">
+                          <input type="radio" name="color" value={v} aria-label={l} defaultChecked={v === CHILD_COLORS[ctx.children.length % CHILD_COLORS.length][0]} className="sr-only" /><Swatch tone={v} />
                         </label>
                       ))}
                     </div>
@@ -291,8 +289,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
                     </select>
                     <span className="text-xs">Which published growth curve the forecast compares against.</span>
                   </label>
-                </div>
-              </details>
+              </div>
               <div><button className={btnCls} type="submit">Add child</button></div>
             </form>
           </PopupSheet>
@@ -315,6 +312,23 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
 
       {show('location') && <section id="location" className="flex scroll-mt-4 flex-col gap-3 rounded-xl border border-line bg-surface p-4">
         <h2 className="font-display text-lg font-bold">Location</h2>
+        {moved === '1' && ctx.children.length > 0 && ctx.settings.placeName && (() => {
+          // Each child's survey opens on seasonal clothes, suggested again for the new weather; saving goes to the next child.
+          const start = (i: number): string => {
+            const next = i + 1 < ctx.children.length ? start(i + 1) : '/settings?s=location';
+            return `/survey/start?child=${ctx.children[i].id}&reseason=1&back=${encodeURIComponent(next)}`;
+          };
+          return (
+            <PopupSheet label="Update seasonal clothes?" button="Update seasonal clothes" buttonClass={btnGhostCls} defaultOpen>
+              <p className="text-sm">The weather in {ctx.settings.placeName} changes which months are cold or warm, so seasonal clothes and cold-weather swaps may change. The swaps update on their own. Review each child&apos;s seasonal clothes, suggested again for the new weather:</p>
+              <ol className="flex flex-col gap-1 text-sm">
+                {ctx.children.map((c, i) => <li key={c.id} className="flex items-center gap-2"><span className="text-muted">{i + 1}.</span><Initial letter={c.name.slice(0, 1).toUpperCase()} name={c.name} tone={ctx.toneOf.get(c.id)} size="md" />{c.name}</li>)}
+              </ol>
+              <p className="text-xs text-muted">Each one ends on its suggested goals; saving them moves on to the next child.</p>
+              <Link className={`${btnCls} justify-center`} href={start(0)}>Start with {ctx.children[0].name}</Link>
+            </PopupSheet>
+          );
+        })()}
         <p className="text-sm text-muted">Used to tell cold, cool, mild and warm months apart when the survey plans outerwear and seasonal clothing. Only the place name, a rounded location and twelve labels are saved. One location for the whole account.</p>
         {ctx.settings.placeName && ctx.settings.monthClasses ? (
           <div className="flex flex-col gap-2">
@@ -355,7 +369,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
 
       {show('tags') && <section id="tags" className="flex scroll-mt-4 flex-col gap-3 rounded-xl border border-line bg-surface p-4">
         <h2 className="font-display text-lg font-bold">Tags</h2>
-        <p className="text-sm text-muted">Tags are made when you add them to an item, and are shared by all your children. Renaming a tag to the name of another one merges them. Deleting a tag takes it off every item; the items stay.</p>
+        <p className="text-sm text-muted">Shared by all your children. Renaming one to an existing tag merges them.</p>
         {tagInfo.tags.length === 0 ? (
           <p className="text-sm text-muted">No tags yet. Add them when you add or edit an item.</p>
         ) : (
@@ -363,21 +377,18 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
             {tagInfo.tags.map((t) => {
               const n = tagCount.get(t.id) ?? 0;
               return (
-                <li key={t.id} className="flex flex-wrap items-end gap-2 border-t border-line py-2.5 first:border-t-0">
-                  <form action={renameTag} className="flex flex-1 flex-wrap items-end gap-2">
+                <li key={t.id} className="flex items-center gap-2 border-t border-line py-2 first:border-t-0">
+                  <form action={renameTag} className="flex min-w-0 flex-1 items-center gap-2">
                     <input type="hidden" name="id" value={t.id} />
-                    <label className={`${labelCls} min-w-40 flex-1`}>
-                      <span className="text-sm font-normal text-muted">{n} item{n === 1 ? '' : 's'}</span>
-                      <input className={inputCls} name="name" defaultValue={t.name} maxLength={30} required aria-label={`Rename ${t.name}`} />
-                    </label>
-                    <button className={btnGhostCls} type="submit">Rename</button>
+                    <input className={`${inputCls} h-9 min-w-0 flex-1 py-1`} name="name" defaultValue={t.name} maxLength={30} required aria-label={`Rename ${t.name}`} />
+                    <span className="shrink-0 text-xs tabular-nums text-muted">{n} item{n === 1 ? '' : 's'}</span>
+                    <button className="flex size-9 shrink-0 items-center justify-center rounded-full border border-line text-accent" type="submit" aria-label={`Save ${t.name}`} title="Save name">✓</button>
                   </form>
-                  <Link className="py-1.5 text-sm text-accent underline" href={`/closet/color-check?tag=${t.id}`}>Check colors</Link>
-                  <details className="text-sm">
-                    <summary className="cursor-pointer py-1.5 text-bad">Delete</summary>
-                    <form action={deleteTag} className="mt-1 flex items-center gap-2">
+                  <details className="relative shrink-0">
+                    <summary className="flex size-9 cursor-pointer list-none items-center justify-center rounded-full border border-line text-bad [&::-webkit-details-marker]:hidden" aria-label={`Delete ${t.name}`} title="Delete">×</summary>
+                    <form action={deleteTag} className="absolute right-0 z-10 mt-1 flex w-56 flex-col gap-2 rounded-xl border border-line bg-surface p-3 text-sm shadow-lg">
                       <input type="hidden" name="id" value={t.id} />
-                      <span className="text-muted">Take it off {n} item{n === 1 ? '' : 's'}?</span>
+                      <span className="text-muted">Take it off {n} item{n === 1 ? '' : 's'}? The items stay.</span>
                       <button className="rounded-lg bg-bad-soft px-3 py-1.5 font-bold text-bad" type="submit">Delete tag</button>
                     </form>
                   </details>

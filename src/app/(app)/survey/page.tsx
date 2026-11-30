@@ -40,7 +40,7 @@ export default async function SurveyPage({ searchParams }: { searchParams: Promi
       </section>
     );
   }
-  const back = safeBackAny(first(sp.back), ['/goals', '/welcome'], '/goals');
+  const back = safeBackAny(first(sp.back), ['/goals', '/welcome', '/survey/start', '/settings'], '/goals');
   const backLabel = back.startsWith('/welcome') ? 'Back to setup' : 'Back to goals';
 
   // Where the answers come from: this address when the survey has been touched, else what this child's survey last saved, else typical answers.
@@ -85,8 +85,10 @@ export default async function SurveyPage({ searchParams }: { searchParams: Promi
         // A new start (copied from a sibling, or a different child) is a new wizard, not the old one's answers.
         key={`${child?.id ?? ''}:${copyFrom?.id ?? ''}`}
         fresh={fresh || (first(sp.only) !== undefined && first(sp.touched) === undefined)}
+        reseason={first(sp.reseason) === '1' && first(sp.touched) === undefined}
         note={<>
           {whose}
+          {first(sp.reseason) === '1' && <p className="rounded-lg bg-accent-soft px-3 py-2 text-sm text-accent">New location{ctx.settings.placeName ? `: ${ctx.settings.placeName}` : ''}. {child?.name ? `${child.name}’s` : 'The'} seasonal clothes are suggested again for its weather. Change anything, then see the goals and save.</p>}
           {draft && <p className="rounded-lg bg-accent-soft px-3 py-2 text-sm text-accent">Picking up where you left off. Your saved answers are filled in.</p>}
           {copyFrom && <p className="rounded-lg bg-accent-soft px-3 py-2 text-sm text-accent">Started from {copyFrom.name}&apos;s answers. The birth month and sizes are {child?.name}&apos;s own. Sizes {copyFrom.name} didn&apos;t answer use the nearest size {copyFrom.name} did. Change anything that differs.</p>}
           {copyable.length > 0 && (

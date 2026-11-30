@@ -50,9 +50,11 @@ function Screen({ title, why, children }: { title: string; why?: string; childre
  * browser's Back button steps back one screen. At the end the answers go into the address of the results page, which works out
  * the suggestions on the server with the same engine as before.
  */
-export function SurveyWizard({ initial, startStep, options, gearOptions, windows, currentSize, monthClasses, placeName, hasBirthDate, childName, back, note, fresh = false }: {
+export function SurveyWizard({ initial, startStep, options, gearOptions, windows, currentSize, monthClasses, placeName, hasBirthDate, childName, back, note, fresh = false, reseason = false }: {
   /** A first survey: start seasonal clothes with suggestions for each size's months. */
   fresh?: boolean;
+  /** A new location: every size's seasonal clothes are suggested again. */
+  reseason?: boolean;
   /** Shown under the progress bar: whose goals these are, or that a saved survey was picked up. */
   note?: React.ReactNode;
   initial: Answers;
@@ -70,12 +72,12 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
 }) {
   const router = useRouter();
   const [a, setA] = useState<Answers>(() => {
-    if (!fresh) return initial;
+    if (!fresh && !reseason) return initial;
     // Seasonal clothes start with what each size's months call for.
     const stages = { ...initial.stages };
     for (const sz of SURVEY_SIZES) {
       const w = windows[sz] ?? sizeWindow(initial.birthMonth, sz);
-      if (!stages[sz].gear.length) stages[sz] = { ...stages[sz], gear: suggestGear(w.monthIdx, sz, initial.hot, initial.cold, monthClasses).filter((k) => gearOptions.some((o) => o.key === k)).slice(0, MAX_GEAR) };
+      if (reseason || !stages[sz].gear.length) stages[sz] = { ...stages[sz], gear: suggestGear(w.monthIdx, sz, initial.hot, initial.cold, monthClasses).filter((k) => gearOptions.some((o) => o.key === k)).slice(0, MAX_GEAR) };
     }
     return { ...initial, stages };
   });

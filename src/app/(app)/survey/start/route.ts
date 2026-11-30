@@ -10,5 +10,15 @@ export async function GET(req: NextRequest) {
   if (child) (await cookies()).set(CHILD_COOKIE, child.id, { path: '/', maxAge: 60 * 60 * 24 * 365, sameSite: 'lax', httpOnly: true });
   // Optionally just one size (Home's "Set goals for 9-12M").
   const only = req.nextUrl.searchParams.get('only');
-  return NextResponse.redirect(new URL(only && /^\d{1,2}$/.test(only) ? `/survey?only=${only}` : '/survey', req.url));
+  const p = new URLSearchParams();
+  if (only && /^\d{1,2}$/.test(only)) p.set('only', only);
+  // After a new location: straight to seasonal clothes, suggested again, then on to the next child (see Settings).
+  if (req.nextUrl.searchParams.get('reseason') === '1') {
+    p.set('reseason', '1');
+    p.set('step', 'gear');
+    const back = req.nextUrl.searchParams.get('back');
+    if (back) p.set('back', back);
+  }
+  const q = p.toString();
+  return NextResponse.redirect(new URL(q ? `/survey?${q}` : '/survey', req.url));
 }

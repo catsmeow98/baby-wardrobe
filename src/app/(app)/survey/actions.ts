@@ -15,7 +15,7 @@ import { defaultBirthMonth, surveyAll } from './compute';
  */
 export async function applySurvey(formData: FormData) {
   const q = String(formData.get('q') ?? '');
-  const back = safeBackAny(formData.get('back'), ['/goals', '/welcome'], '/goals');
+  const back = safeBackAny(formData.get('back'), ['/goals', '/welcome', '/survey/start', '/settings'], '/goals');
   const backQs = back !== '/goals' ? `&back=${encodeURIComponent(back)}` : '';
   const stop = (m: string): never => redirect(`/survey?${q}${q ? '&' : ''}view=results&error=${encodeURIComponent(m)}${backQs}`);
   const ctx = await getContext();
