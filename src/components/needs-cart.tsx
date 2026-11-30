@@ -303,7 +303,9 @@ export function NeedsCart({ childId, legacyIds = [], kids = [], forDefault = {},
     }
     sec.rows.push(g);
   }
+  // By size: sizes smallest first, rows in item type order (as the list comes). By item: item types as the list comes.
   if (group === 'item') for (const sec of sections) sec.rows.sort((p, q) => p.sizeOrder - q.sizeOrder);
+  else sections.sort((a, b) => Number(a.key) - Number(b.key));
   const stepBtn = 'flex size-11 items-center justify-center rounded-full border border-line bg-surface text-xl font-bold disabled:opacity-40';
 
   return (

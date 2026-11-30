@@ -68,6 +68,9 @@ export default async function ShoppingPage({ searchParams }: { searchParams: Pro
   // Each child's goals from their own current size up.
   const live = h.progress.filter((p) => visibleIds.has(p.categoryId) && p.size >= (ctx.sizesOf.get(p.childId)?.from ?? 0) && (!kidF || p.childId === kidF.id));
   const kidOrder = new Map(ctx.children.map((c, i) => [c.id, i]));
+  // Item type order as in Settings: by item category, then the type's own order.
+  const groupOrder = new Map(ctx.groups.map((g, i) => [g.id, i]));
+  const catOrder = (id: string) => { const c = ctx.catById.get(id); return (groupOrder.get(c?.group_id ?? '') ?? 99) * 10000 + (c?.sort_order ?? 0); };
   // One line per item type and size. Children in the size at the same time add up; at different times the closet only has
   // to cover the biggest need (see poolTotals).
   const byLine = new Map<string, GoalProgress[]>();
@@ -172,7 +175,7 @@ export default async function ShoppingPage({ searchParams }: { searchParams: Pro
       split: rows.filter((p) => p.remaining > 0).map((p) => { const w = whoOf(p.childId); return { initial: w.initial, name: w.name, n: p.remaining, tone: w.tone }; }),
     });
   }
-  const goalList = merged.sort((a, b) => a.sizeOrder - b.sizeOrder || (ctx.catById.get(a.categoryId)?.sort_order ?? 0) - (ctx.catById.get(b.categoryId)?.sort_order ?? 0) || (kidOrder.get(a.who?.id ?? '') ?? 0) - (kidOrder.get(b.who?.id ?? '') ?? 0));
+  const goalList = merged.sort((a, b) => catOrder(a.categoryId) - catOrder(b.categoryId) || a.sizeOrder - b.sizeOrder || (kidOrder.get(a.who?.id ?? '') ?? 0) - (kidOrder.get(b.who?.id ?? '') ?? 0));
   // Each child's expected months in each size they have not outgrown, for labelling sizes when there are several children.
   // Children with the same months (twins) share one label.
   const monthsBy: Record<number, { who: Who[]; label: string }[]> = many
@@ -265,7 +268,8 @@ export default async function ShoppingPage({ searchParams }: { searchParams: Pro
           </>}
           nowBy={many ? Object.fromEntries(ctx.sizes.map((z) => [z.sort_order, ctx.children.filter((c) => { const r = ctx.sizesOf.get(c.id); return r && r.from !== null && z.sort_order >= r.from && z.sort_order <= (r.to ?? r.from); }).map((c) => whoOf(c.id))])) : undefined}
           allSizes={allSizes}
-          list={mode === 'goals' ? goalList : [...gaps, ...covered].flatMap((g) => {
+          // Both views in item type order (Settings → Item types), then size; sections by size come out smallest first.
+          list={mode === 'goals' ? goalList : [...gaps, ...covered].sort((a, b) => catOrder(a.categoryId) - catOrder(b.categoryId) || a.size - b.size).flatMap((g) => {
             const z = ctx.sizeByOrder.get(g.size);
             // With several children: each child's goal and months here, shown when the line is tapped.
             const members = many ? ctx.children.filter((c) => (!kidF || c.id === kidF.id) && notPast(c.id, g.size)).map((c) => {

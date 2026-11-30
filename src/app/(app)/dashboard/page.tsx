@@ -142,7 +142,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   const allNeeds = bucket((p) => { const r = range(p.childId); return r.from !== null && p.size >= r.from && (h.spans.get(p.childId)?.[p.size]?.start ?? today) <= cutoff; }).all;
   const topNeeds = allNeeds.slice(0, 5);
   // Unpack soon: stored pieces that fit a child's next size, so they come out before buying more.
-  const unpackSoon = nowCards.flatMap(({ kid, t }) => {
+  const unpackEach = nowCards.flatMap(({ kid, t }) => {
     const r = range(kid.id);
     if (r.from === null) return [];
     const next = (r.to ?? r.from) + 1;
@@ -152,8 +152,14 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
     const wears = ctx.kids.find((k) => k.id === kid.id)?.wears ?? 'any';
     const list = items.filter((i) => i.status === 'stored' && i.fitFrom !== null && i.fitTo !== null && i.fitFrom <= next && next <= i.fitTo && canWear(wears, i.gender));
     const n = list.reduce((s, i) => s + i.quantity, 0);
-    return n ? [{ kid, n, next, when: t?.next ? monthOf(t.next.date) : null }] : [];
+    return n ? [{ kid, n, next, when: t?.next ? monthOf(t.next.date) : null, ids: list.map((i) => i.id).sort().join(',') }] : [];
   });
+  // Children moving up to the same size with the same stored pieces (twins) share one row.
+  const unpackSoon: { kids: (typeof unpackEach)[number]['kid'][]; n: number; next: number; when: string | null; ids: string }[] = [];
+  for (const u of unpackEach) {
+    const same = unpackSoon.find((x) => x.next === u.next && x.ids === u.ids);
+    if (same) same.kids.push(u.kid); else unpackSoon.push({ kids: [u.kid], n: u.n, next: u.next, when: u.when, ids: u.ids });
+  }
   // A new size coming up (within about two months, by the forecast): set its goals, or look over the ones already set.
   const soon = nowCards.flatMap(({ kid, t }) => {
     if (!t?.next || !SURVEY_SIZES.includes(t.next.size)) return [];
@@ -229,9 +235,9 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
             )}
             {/* Hand-downs and stored pieces to unpack before a child's next size. Orders on the way are their own rows above. */}
             <HandDownRows groups={handDownGroups} icon={box} />
-            {unpackSoon.map(({ kid, n, next, when }) => (
-              <TodoRow key={`unpack-${kid.id}`} icon={box} tone="accent" title={`Unpack soon: ${n} stored piece${n === 1 ? '' : 's'}`}
-                note={`Fit ${kid.name}’s next size, ${ctx.sizeByOrder.get(next)?.label}${when ? `, around ${when}` : ''}`}
+            {unpackSoon.map(({ kids: ks, n, next, when }) => (
+              <TodoRow key={`unpack-${ks[0].id}-${next}`} icon={box} tone="accent" title={`Unpack soon: ${n} stored piece${n === 1 ? '' : 's'}`}
+                note={`Fit ${names(ks)}’s next size, ${ctx.sizeByOrder.get(next)?.label}${when ? `, around ${when}` : ''}`}
                 action={<Link className="text-sm font-semibold text-accent" href="/closet?status=stored&f=1">View</Link>} />
             ))}
             {noFit > 0 && (
