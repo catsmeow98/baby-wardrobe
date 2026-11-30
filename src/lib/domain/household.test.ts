@@ -101,3 +101,14 @@ test('size spans: forecast-free from the birth date, current size starts now, la
   assert.equal(spansOverlap(s[8], { start: '2027-08-01', end: '2027-09-01', label: '' }), true);
   assert.equal(spansOverlap(s[8], { start: '2029-08-01', end: '2029-09-01', label: '' }), false);
 });
+
+test('next for: every child in the size that gets there first', () => {
+  const kids = [
+    { id: 'A', name: 'Ann', from: 3, to: 3, wears: 'any' as const },
+    { id: 'B', name: 'Bea', from: 3, to: 3, wears: 'any' as const },
+    { id: 'C', name: 'Cal', from: 1, to: 1, wears: 'any' as const },
+  ];
+  const f = householdFit(item('x', null, 1, 'pants', 5, 5), kids);
+  assert.equal(f.kind, 'ahead');
+  assert.deepEqual(f.kids.map((k) => k.id), ['A', 'B']);
+});

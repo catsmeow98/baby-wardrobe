@@ -148,9 +148,10 @@ export function householdFit(i: InventoryItem, kids: readonly Kid[]): HouseholdF
   const w = whoCanWear(i, kids);
   if (w.now.length) return { kind: 'fits', kids: w.now };
   if (w.later.length) {
-    // The child who gets there first: the largest size still below it.
-    const next = [...w.later].sort((a, b) => (b.from ?? 0) - (a.from ?? 0));
-    return { kind: w.past.length ? 'between' : 'ahead', kids: next };
+    // Whoever gets there first: the largest current size still below it. Children in that same size (twins, or siblings
+    // in one size) are all next.
+    const top = Math.max(...w.later.map((k) => k.from ?? 0));
+    return { kind: w.past.length ? 'between' : 'ahead', kids: w.later.filter((k) => (k.from ?? 0) === top) };
   }
   if (w.past.length) return { kind: 'outgrown', kids: [] };
   return { kind: kids.some((k) => k.from !== null) ? 'style' : 'unknown', kids: [] };
