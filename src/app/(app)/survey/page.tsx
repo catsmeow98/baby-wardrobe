@@ -6,7 +6,7 @@ import { FormMessage } from '@/components/form-message';
 import { SurveyResults } from '@/components/survey-results';
 import { SurveyWizard } from '@/components/survey-wizard';
 import { btnCls, btnGhostCls } from '@/components/ui';
-import { OUTFIT_OCCASIONS, SURVEY_SIZES, allTogether, answersToParams, defaultSizes, displaySize, normalizeGroups, parseAnswers, sizeWindow } from '@/lib/domain';
+import { OUTFIT_OCCASIONS, SURVEY_SIZES, allTogether, typicalFor, answersToParams, defaultSizes, displaySize, normalizeGroups, parseAnswers, sizeWindow } from '@/lib/domain';
 import { SIZE_KINDS, sizeStepId } from '@/lib/survey-flow';
 import { applySurvey } from './actions';
 import { safeBackAny } from '@/lib/back';
@@ -44,10 +44,12 @@ export default async function SurveyPage({ searchParams }: { searchParams: Promi
   const backLabel = back.startsWith('/welcome') ? 'Back to setup' : 'Back to goals';
 
   // Where the answers come from: this address when the survey has been touched, else what this child's survey last saved, else typical answers.
-  // Copy answers from a sibling (?copy=id): their routine and clothes, but this child's own birth month and sizes.
+  // Copy answers from a sibling (?copy=id): everything (laundry, outfit changes, spares, weather, outfits and swaps for each
+  // size, seasonal clothes), but this child's own birth month and sizes. A size the sibling never answered starts typical.
   const copyFrom = ctx.everyone && first(sp.copy) ? ctx.children.find((c) => c.id === first(sp.copy) && c.id !== child?.id && c.survey_answers) : undefined;
   const copied = copyFrom ? new URLSearchParams(copyFrom.survey_answers!) : null;
-  if (copied) for (const k of ['birth', 'size', 'draft', 'step', 'touched']) copied.delete(k);
+  const copiedSizes = copied ? copied.getAll('size').map(Number) : [];
+  if (copied) for (const k of ['birth', 'size', 'draft', 'step']) copied.delete(k);
   const saved = copied ?? (child?.survey_answers ? new URLSearchParams(child.survey_answers) : null);
   // Siblings whose answers can be copied, offered at the start.
   const copyable = ctx.everyone && child && first(sp.touched) === undefined && !copyFrom ? ctx.children.filter((c) => c.id !== child.id && c.survey_answers) : [];
@@ -61,6 +63,7 @@ export default async function SurveyPage({ searchParams }: { searchParams: Promi
     return v === undefined ? [] : Array.isArray(v) ? v : [v];
   };
   const answers = parseAnswers(get, getAll, defaultBirthMonth(child?.birth_date ?? child?.due_date ?? undefined), defaultSizes(ctx.currentSize));
+  if (copied) for (const s of answers.sizes) if (!copiedSizes.includes(s)) answers.stages[s] = typicalFor(s);
   // From Home's "Set goals for 9-12M": plan just that size.
   const only = Number(first(sp.only));
   if (first(sp.only) !== undefined && SURVEY_SIZES.includes(only) && first(sp.touched) === undefined) {
@@ -78,6 +81,8 @@ export default async function SurveyPage({ searchParams }: { searchParams: Promi
   if (first(sp.view) !== 'results') {
     return (
       <SurveyWizard
+        // A new start (copied from a sibling, or a different child) is a new wizard, not the old one's answers.
+        key={`${child?.id ?? ''}:${copyFrom?.id ?? ''}`}
         fresh={fresh || (first(sp.only) !== undefined && first(sp.touched) === undefined)}
         note={<>
           {whose}
