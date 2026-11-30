@@ -13,7 +13,7 @@ const refresh = () => ['/settings', '/dashboard', '/closet', '/goals', '/shoppin
 export async function createChild(formData: FormData) {
   // Where to go afterward, for example back to survey suggestions. Only same-site paths are accepted.
   const dest = formData.get('next') ? safeNext(String(formData.get('next'))) : null;
-  const fail = (m: string): never => redirect(`/settings?s=children&error=${encodeURIComponent(m)}${dest ? `&next=${encodeURIComponent(dest)}` : ''}`);
+  const fail = (m: string): never => redirect(`/settings?s=children&add=1&error=${encodeURIComponent(m)}${dest ? `&next=${encodeURIComponent(dest)}` : ''}`);
   const parsed = childSchema.safeParse({
     name: formData.get('name'),
     birthDate: formData.get('birthDate'),
@@ -42,7 +42,8 @@ export async function createChild(formData: FormData) {
     name: parsed.data.name,
     birth_date: parsed.data.birthDate ?? null,
     current_size_id: parsed.data.currentSizeId ?? null,
-    growth_reference: parsed.data.growthReference ?? null,
+    // No chart picked: follow what they wear (girls or boys).
+    growth_reference: parsed.data.growthReference ?? (parsed.data.wears === 'girl' ? 'girls' : parsed.data.wears === 'boy' ? 'boys' : null),
     wears: parsed.data.wears,
     due_date: parsed.data.birthDate ? null : (parsed.data.dueDate ?? null),
     color: parsed.data.color ?? null,

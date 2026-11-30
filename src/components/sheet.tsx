@@ -12,7 +12,7 @@ export function Sheet({ children, onClose, label }: { children: React.ReactNode;
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40" onClick={onClose}>
       <div role="dialog" aria-modal="true" aria-label={label} onClick={(e) => e.stopPropagation()}
-        className="flex w-full max-w-md flex-col gap-3 rounded-t-2xl bg-bg p-4 pb-[calc(1rem+var(--safe-bottom))] shadow-xl">
+        className="flex max-h-[90dvh] w-full max-w-md flex-col gap-3 overflow-y-auto rounded-t-2xl bg-bg p-4 pb-[calc(1rem+var(--safe-bottom))] shadow-xl">
         {children}
       </div>
     </div>

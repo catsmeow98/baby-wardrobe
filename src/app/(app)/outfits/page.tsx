@@ -52,27 +52,28 @@ export default async function OutfitsPage({ searchParams }: { searchParams: Prom
         <Link className={btnCls} href={kidF ? `/outfits/new?child=${kidF.id}` : '/outfits/new'}>+ New</Link>
       </div>
       <FormMessage error={sp.error} message={sp.ok} />
-      {ctx.children.length > 1 && (
-        <nav aria-label="Whose outfits" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
-          <Link href={showHref(show, null)} aria-current={!kidF ? 'true' : undefined}
-            className={`flex h-9 shrink-0 items-center rounded-full border px-3 text-sm ${!kidF ? 'border-accent bg-accent text-accent-ink' : 'border-line bg-surface'}`}>All children</Link>
-          {ctx.children.map((c) => (
-            <Link key={c.id} href={showHref(show, c.id)} aria-current={kidF?.id === c.id ? 'true' : undefined}
-              className={`flex h-9 shrink-0 items-center gap-1.5 rounded-full border pl-1.5 pr-3 text-sm ${kidF?.id === c.id ? 'border-accent bg-accent text-accent-ink' : 'border-line bg-surface'}`}>
-              <Initial letter={initialOf(c.name)} name={c.name} tone={ctx.toneOf.get(c.id)} size="md" />{c.name}
-            </Link>
-          ))}
-        </nav>
-      )}
-      {outfits.length > 0 && (
-        <nav aria-label="Show outfits" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
-          {([['', 'All'], ['fits', 'Fits now'], ['swap', 'Needs a swap']] as const).map(([v, l]) => (
+      {/* One row: whose outfits (several children), then whether they still fit. */}
+      {(ctx.children.length > 1 || outfits.length > 0) && (
+        <nav aria-label="Show outfits" className="-mx-4 flex items-center gap-2 overflow-x-auto px-4 pb-1">
+          {ctx.children.length > 1 && (
+            <>
+              <Link href={showHref(show, null)} aria-current={!kidF ? 'true' : undefined}
+                className={`flex h-9 shrink-0 items-center rounded-full border px-3 text-sm ${!kidF ? 'border-accent bg-accent text-accent-ink' : 'border-line bg-surface'}`}>Everyone</Link>
+              {ctx.children.map((c) => (
+                <Link key={c.id} href={showHref(show, c.id)} aria-current={kidF?.id === c.id ? 'true' : undefined} aria-label={c.name}
+                  className={`flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-1.5 text-sm ${kidF?.id === c.id ? 'border-accent bg-accent text-accent-ink' : 'border-line bg-surface'}`}>
+                  <Initial letter={initialOf(c.name)} name={c.name} tone={ctx.toneOf.get(c.id)} size="md" />
+                </Link>
+              ))}
+              {outfits.length > 0 && <span aria-hidden="true" className="h-6 w-px shrink-0 bg-line" />}
+            </>
+          )}
+          {outfits.length > 0 && ([['', 'All'], ['fits', 'Fits now'], ['swap', 'Needs a swap']] as const).map(([v, l]) => (
             <Link key={v} href={showHref(v, kidF?.id ?? null)} aria-current={show === v ? 'true' : undefined}
-              className={`shrink-0 rounded-full border px-3 py-1.5 text-sm ${show === v ? 'border-accent bg-accent text-accent-ink' : 'border-line bg-surface'}`}>{l}</Link>
+              className={`flex h-9 shrink-0 items-center rounded-full border px-3 text-sm ${show === v ? 'border-accent bg-accent text-accent-ink' : 'border-line bg-surface'}`}>{l}</Link>
           ))}
         </nav>
       )}
-
       {outfits.length === 0 ? (
         <div className="rounded-xl border border-dashed border-line p-8 text-center text-muted">No outfits yet. Mix and match closet items into your first one; outfits don&apos;t count toward goals.</div>
       ) : shown.length === 0 ? (

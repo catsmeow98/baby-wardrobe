@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { z } from 'zod';
 import { getContext } from '@/lib/context';
 import { FormMessage } from '@/components/form-message';
+import { PopupSheet } from '@/components/popup-sheet';
 import { todayIso } from '@/lib/forecast-data';
 import { safeNext } from '@/lib/auth/redirect';
 import { btnCls, btnGhostCls, inputCls, labelCls } from '@/components/ui';
@@ -31,8 +32,8 @@ const INDEX: readonly (readonly [string, string, string])[] = [
   ['/settings?s=delete', 'Delete account', 'Remove everything for good'],
 ];
 
-export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ s?: string; error?: string; ok?: string; next?: string; outgrown?: string; place?: string; added?: string }> }) {
-  const { s: rawSection, error, ok, next, outgrown, place, added } = await searchParams;
+export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ s?: string; error?: string; ok?: string; next?: string; outgrown?: string; place?: string; added?: string; add?: string }> }) {
+  const { s: rawSection, error, ok, next, outgrown, place, added, add } = await searchParams;
   const SECTIONS = ['children', 'photos', 'location', 'tags', 'data', 'delete'] as const;
   const section = (SECTIONS as readonly string[]).includes(rawSection ?? '') ? rawSection! : null;
   const show = (k: string) => section === k;
@@ -222,71 +223,80 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
             })}
           </ul>
         ) : (
-          <p className="rounded-xl border border-dashed border-line p-6 text-center text-muted">No children yet. Add your first below.</p>
+          <p className="rounded-xl border border-dashed border-line p-6 text-center text-muted">No children yet. Add your first one.</p>
         )}
 
-        <form action={createChild} className="flex flex-col gap-4 rounded-xl border border-line bg-surface p-4">
-          <h3 className="font-display text-lg font-bold">Add a child</h3>
-          <input type="hidden" name="next" value={dest} />
-          {dest && <p className="text-sm text-muted">After you add them, you will go straight back to your suggestions.</p>}
-          <div className="grid gap-4 sm:grid-cols-2">
-            <label className={labelCls}>
-              Name
-              <input className={inputCls} name="name" maxLength={80} required />
-            </label>
-            <label className={labelCls}>
-              Current size
-              <select className={inputCls} name="currentSizeId" defaultValue="">
-                <option value="">Not set</option>
-                {ctx.sizes.map((s) => <option key={s.id} value={s.id}>{sizeName(s)}</option>)}
-              </select>
-            </label>
-            <label className={labelCls}>
-              Birth date (optional)
-              <input className={inputCls} type="date" name="birthDate" />
-              <span className="text-xs">Only used for size forecasts.</span>
-            </label>
-            <label className={labelCls}>
-              Due date (expecting)
-              <input className={inputCls} type="date" name="dueDate" />
-              <span className="text-xs">For a baby on the way: starts them in Newborn and plans sizes from the due date.</span>
-            </label>
-<fieldset className="flex flex-col gap-1.5"><legend className="text-sm font-medium">Color</legend>
-                        <div className="flex flex-wrap gap-2">
-                          {CHILD_COLORS.map(([v, l]) => (
-                            <label key={v} className="flex cursor-pointer items-center gap-1.5 rounded-full border border-line px-2 py-1 text-sm has-[:checked]:border-accent has-[:checked]:ring-1 has-[:checked]:ring-accent">
-                              <input type="radio" name="color" value={v} defaultChecked={v === CHILD_COLORS[ctx.children.length % CHILD_COLORS.length][0]} className="sr-only" /><Swatch tone={v} />{l}
-                            </label>
-                          ))}
-                        </div>
-                      </fieldset>
-            <label className={labelCls}>
-              Wears
-              <select className={inputCls} name="wears" defaultValue="any">{WEARS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
-              <span className="text-xs">Which clothes count for them in the shared closet.</span>
-            </label>
-            <fieldset className="flex flex-col gap-2 sm:col-span-2">
-              <legend className="text-sm font-semibold">Latest length (optional)</legend>
-              <div className="flex flex-wrap gap-3">
-                <label className={labelCls}>Length in inches
-                  <input className={`${inputCls} w-32`} type="number" name="length" min={10} max={60} step={0.25} inputMode="decimal" placeholder="e.g. 24.5" />
+        {/* Adding a child opens over the page: the essentials first, the rest under More details. */}
+        <div>
+          <PopupSheet label="Add a child" button="+ Add a child" buttonClass={btnCls} defaultOpen={Boolean(dest) || add === '1' || ctx.children.length === 0}>
+            <form action={createChild} className="flex flex-col gap-4">
+              <input type="hidden" name="next" value={dest} />
+              {dest && <p className="text-sm text-muted">After you add them, you will go straight back to your suggestions.</p>}
+              {error && add === '1' && <p role="alert" className="text-sm text-bad">{error}</p>}
+              <label className={labelCls}>
+                Name
+                <input className={inputCls} name="name" maxLength={80} required />
+              </label>
+              <label className={labelCls}>
+                Current size
+                <select className={inputCls} name="currentSizeId" defaultValue="">
+                  <option value="">Not set</option>
+                  {ctx.sizes.map((s) => <option key={s.id} value={s.id}>{sizeName(s)}</option>)}
+                </select>
+              </label>
+              <div className="grid grid-cols-2 gap-3">
+                <label className={labelCls}>
+                  Birth date
+                  <input className={inputCls} type="date" name="birthDate" />
                 </label>
-                <label className={labelCls}>Measured on
-                  <input className={`${inputCls} w-44`} type="date" name="measuredOn" defaultValue={todayIso()} max={todayIso()} />
+                <label className={labelCls}>
+                  or due date
+                  <input className={inputCls} type="date" name="dueDate" />
                 </label>
               </div>
-              <span className="text-xs">Starts their size forecast, so sizes show when they&apos;ll likely be worn.</span>
-            </fieldset>
-            <label className={labelCls}>
-              Growth reference (optional)
-              <select className={inputCls} name="growthReference" defaultValue="">
-                <option value="">Not set</option><option value="girls">Girls</option><option value="boys">Boys</option>
-              </select>
-              <span className="text-xs">Picks which published growth curve the forecast compares against.</span>
-            </label>
-          </div>
-          <div><button className={btnCls} type="submit">Add child</button></div>
-        </form>
+              <span className="-mt-2 text-xs text-muted">Birth date plans when sizes come. Due date is for a baby on the way.</span>
+              <label className={labelCls}>
+                Wears
+                <select className={inputCls} name="wears" defaultValue="any">{WEARS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
+                <span className="text-xs">Which clothes count for them in the shared closet.</span>
+              </label>
+              <details className="rounded-xl border border-line px-3 py-2">
+                <summary className="cursor-pointer text-sm font-semibold">More details</summary>
+                <div className="flex flex-col gap-4 pt-3">
+                  <fieldset className="flex flex-col gap-1.5"><legend className="text-sm font-medium">Color</legend>
+                    <div className="flex flex-wrap gap-2">
+                      {CHILD_COLORS.map(([v, l]) => (
+                        <label key={v} className="flex cursor-pointer items-center gap-1.5 rounded-full border border-line px-2 py-1 text-sm has-[:checked]:border-accent has-[:checked]:ring-1 has-[:checked]:ring-accent">
+                          <input type="radio" name="color" value={v} defaultChecked={v === CHILD_COLORS[ctx.children.length % CHILD_COLORS.length][0]} className="sr-only" /><Swatch tone={v} />{l}
+                        </label>
+                      ))}
+                    </div>
+                  </fieldset>
+                  <fieldset className="flex flex-col gap-2">
+                    <legend className="text-sm font-medium">Latest length</legend>
+                    <div className="grid grid-cols-2 gap-3">
+                      <label className={labelCls}>Inches
+                        <input className={inputCls} type="number" name="length" min={10} max={60} step={0.25} inputMode="decimal" placeholder="e.g. 24.5" />
+                      </label>
+                      <label className={labelCls}>Measured on
+                        <input className={inputCls} type="date" name="measuredOn" defaultValue={todayIso()} max={todayIso()} />
+                      </label>
+                    </div>
+                    <span className="text-xs text-muted">Starts their size forecast.</span>
+                  </fieldset>
+                  <label className={labelCls}>
+                    Growth chart
+                    <select className={inputCls} name="growthReference" defaultValue="">
+                      <option value="">Match Wears (girls or boys)</option><option value="girls">Girls</option><option value="boys">Boys</option>
+                    </select>
+                    <span className="text-xs">Which published growth curve the forecast compares against.</span>
+                  </label>
+                </div>
+              </details>
+              <div><button className={btnCls} type="submit">Add child</button></div>
+            </form>
+          </PopupSheet>
+        </div>
       </section>}
 
       {show('photos') && <section id="photos" className="flex scroll-mt-4 flex-col gap-3 rounded-xl border border-line bg-surface p-4">
