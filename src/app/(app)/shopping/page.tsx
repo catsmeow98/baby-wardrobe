@@ -10,6 +10,7 @@ import { canWear, countsTowardSize, incomingFor, nextFitKids, poolTotals, type G
 import { Initial, initialsCls } from '@/components/initial';
 import { currentUrl } from '@/lib/back';
 import { GroupPick, NeedsCart } from '@/components/needs-cart';
+import { NavSelect } from '@/components/nav-select';
 import { TripCard } from '@/components/trip-card';
 import { ReceiveOrder } from '@/components/receive-order';
 import { LocalTime } from '@/components/local-time';
@@ -249,28 +250,6 @@ export default async function ShoppingPage({ searchParams }: { searchParams: Pro
         ))}
       </nav>
 
-      {tab === 'need' && many && (
-        <nav aria-label="Whose needs" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
-          <Link href={needHref({ kid: null })} aria-current={!kidF ? 'true' : undefined}
-            className={`flex h-9 shrink-0 items-center rounded-full border px-3 text-sm ${!kidF ? 'border-accent bg-accent text-accent-ink' : 'border-line bg-surface'}`}>All children</Link>
-          {ctx.children.map((c) => (
-            <Link key={c.id} href={needHref({ kid: c.id })} aria-current={kidF?.id === c.id ? 'true' : undefined}
-              className={`flex h-9 shrink-0 items-center gap-1.5 rounded-full border pl-1.5 pr-3 text-sm ${kidF?.id === c.id ? 'border-accent bg-accent text-accent-ink' : 'border-line bg-surface'}`}>
-              <Initial letter={initialOf(c.name)} name={c.name} tone={ctx.toneOf.get(c.id)} size="md" />{c.name}
-            </Link>
-          ))}
-        </nav>
-      )}
-      {tab === 'need' && mode === 'shop' && (
-        <nav aria-label="Needed by" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
-          {WHEN.map(([k, l]) => (
-            <Link key={k} href={needHref({ when: k })} aria-current={whenKey === k ? 'true' : undefined}
-              className={`flex h-9 shrink-0 items-center gap-1 rounded-full border px-3 text-sm ${whenKey === k ? 'border-accent bg-accent text-accent-ink' : 'border-line bg-surface'}`}>
-              {l}<span className="tabular-nums opacity-80">· {whenCounts[k]}</span>
-            </Link>
-          ))}
-        </nav>
-      )}
       {tab === 'need' && (
         <NeedsCart
           key={mode + (showAll ? '-all' : '') + (kidF?.id ?? '') + whenKey}
@@ -284,6 +263,12 @@ export default async function ShoppingPage({ searchParams }: { searchParams: Pro
           types={Object.fromEntries(ctx.categories.map((c) => [c.id, { name: c.name, icon: iconForType(c), group: c.grp }]))}
           sizeLabels={Object.fromEntries(ctx.sizes.map((z) => [z.id, !many && months[z.sort_order] ? `${sizeName(z)} · ${months[z.sort_order]}` : sizeName(z)]))}
           monthsBy={monthsBy}
+          filters={<>
+            {many && <NavSelect label="Whose" value={kidF?.id ?? ''}
+              options={[{ value: '', label: 'All children', href: needHref({ kid: null }) }, ...ctx.children.map((c) => ({ value: c.id, label: c.name, href: needHref({ kid: c.id }) }))]} />}
+            {mode === 'shop' && <NavSelect label="Needed by" value={whenKey} base="3"
+              options={[['now', 'Needed now'], ['3', 'Next 3 months'], ['6', 'Next 6 months'], ['all', 'Any time']].map(([k, l]) => ({ value: k, label: `${l} · ${whenCounts[k]}`, href: needHref({ when: k }) }))} />}
+          </>}
           nowBy={many ? Object.fromEntries(ctx.sizes.map((z) => [z.sort_order, ctx.children.filter((c) => { const r = ctx.sizesOf.get(c.id); return r && r.from !== null && z.sort_order >= r.from && z.sort_order <= (r.to ?? r.from); }).map((c) => whoOf(c.id))])) : undefined}
           allSizes={allSizes}
           list={mode === 'goals' ? goalList : [...gaps, ...covered].flatMap((g) => {

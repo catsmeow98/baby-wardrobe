@@ -6,6 +6,7 @@ import { ItemIcon } from '@/components/item-icon';
 import { Sheet } from '@/components/sheet';
 import { GoalStepper } from '@/components/goal-stepper';
 import { Initial, initialsCls } from '@/components/initial';
+import { FilterSelect } from '@/components/nav-select';
 import { defaultOrderName } from '@/components/order-select';
 import { btnCls, btnGhostCls, inputCls } from '@/components/ui';
 import { MAX_IN_CART, cartKey, cartLines, cartPieces, cartStorageKey, leftToFind, mergeCarts, parseCart, setInCart, type Cart } from '@/lib/cart';
@@ -66,7 +67,7 @@ export function GroupPick() {
  * how many are in the cart. A bar at the bottom shows the cart; Check out opens it, where everything can be marked bought
  * and received, or ordered. The cart is kept on this device only, one per child.
  */
-export function NeedsCart({ childId, legacyIds = [], kids = [], forDefault = {}, list, types, sizeLabels, monthsBy = {}, nowBy, allSizes, currentSize, mode = 'shop', initialChip = '' }: {
+export function NeedsCart({ childId, legacyIds = [], kids = [], forDefault = {}, list, types, sizeLabels, monthsBy = {}, nowBy, filters, allSizes, currentSize, mode = 'shop', initialChip = '' }: {
   /** Whose cart: the household's (the account id). */
   childId: string;
   /** Older per-child carts on this device, merged into this one the first time. */
@@ -85,6 +86,8 @@ export function NeedsCart({ childId, legacyIds = [], kids = [], forDefault = {},
   sizeLabels: Record<string, string>;
   /** With several children: each child's expected months in each size (by size order), shown in place of one set of months. */
   monthsBy?: MonthsBy;
+  /** Drop-down filters from the page (whose, how soon), shown in one row with this list's own size or item filter. */
+  filters?: React.ReactNode;
   /** With several children: who is in each size now (by size order), marked on the size chips in place of one child's "now". */
   nowBy?: Record<number, { id: string; initial: string; name: string; tone: number | string }[]>;
   /** Every size in order, for adding something not on the list. */
@@ -272,15 +275,14 @@ export function NeedsCart({ childId, legacyIds = [], kids = [], forDefault = {},
   return (
     <>
       {message && <p role={message.bad ? 'alert' : 'status'} className={`text-sm ${message.bad ? 'text-bad' : 'text-good'}`}>{message.text}</p>}
-      {chips.length > 1 && (
-        <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1" role="group" aria-label={group === 'size' ? 'Size' : 'Item group'}>
-          {[{ key: '', label: group === 'size' ? 'All sizes' : 'All' }, ...chips].map((c) => (
-            <button key={c.key} type="button" aria-pressed={chip === c.key} onClick={() => setChip(c.key)}
-              className={`flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm ${chip === c.key ? 'border-accent bg-accent text-accent-ink' : 'border-line bg-surface'}`}>
-              {c.label}
-              {c.now && c.now.length > 0 && <span className="flex items-center gap-1" aria-label={`${c.now.map((k) => k.name).join(' and ')} now`}>·<span className={initialsCls}>{c.now.map((k) => <Initial key={k.id} letter={k.initial} name={k.name} tone={k.tone} />)}</span>now</span>}
-            </button>
-          ))}
+      {/* One row of drop-downs: the page's (whose, how soon), then size or item group. */}
+      {(filters || chips.length > 1) && (
+        <div className="flex flex-wrap items-center gap-2">
+          {filters}
+          {chips.length > 1 && (
+            <FilterSelect label={group === 'size' ? 'Size' : 'Item group'} value={chip} onChange={setChip}
+              options={[{ value: '', label: group === 'size' ? 'All sizes' : 'All items' }, ...chips.map((c) => ({ value: c.key, label: c.now && c.now.length ? `${c.label} · ${c.now.map((k) => k.name).join(' & ')} now` : c.label }))]} />
+          )}
         </div>
       )}
       {sections.length === 0 ? (
