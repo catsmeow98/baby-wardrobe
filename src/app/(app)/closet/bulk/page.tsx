@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { getContext } from '@/lib/context';
 import { NoChild } from '@/components/no-child';
-import { BulkBuilder, type BulkSeed } from '@/components/bulk-builder';
+import { BulkBuilder, SharedDetails, type BulkSeed } from '@/components/bulk-builder';
 import { labelCls } from '@/components/ui';
 import { GENDERS, STATUSES } from '@/lib/db';
 import { TagInput } from '@/components/tag-input';
@@ -89,6 +89,8 @@ export default async function BulkPage({ searchParams }: { searchParams: Promise
         sharedNote={tripTag ? `Every item gets the tag ${tripTag}.` : undefined}
       >
         <div className="grid gap-3 sm:grid-cols-2">
+          <SharedDetails categories={src ? withCurrent(ctx.categories, ctx.catById, src.category_id) : ctx.categories} labels={labels} sizes={ctx.sizes}
+            brands={(brands ?? []).map((b: { name: string }) => b.name)} topBrands={pickerHints.topBrands} />
           <TagInput name="tags_shared" suggestions={tagNames} label="Tags for every item" defaultTags={tripTag ? [tripTag] : []}
             hint={tripTag ? 'Added to each item, on top of its own tags. The trip’s name is here so you can find these later.' : 'Added to each item, on top of its own tags.'}
             className={`${labelCls} sm:col-span-2`} />

@@ -194,12 +194,16 @@ export async function bulkCreate(formData: FormData) {
   const rows: Record<string, unknown>[] = [];
   const sourceRow: number[] = []; // which form row each kept row came from, so photos find their item
   for (let i = 0; i < count; i++) {
-    const text = (k: string) => String(formData.get(`${k}_${i}`) ?? '').trim();
+    // An item's own value, else the one in "Details for every item" (the tag and a custom tag go together).
+    const ownText = (k: string) => String(formData.get(`${k}_${i}`) ?? '').trim();
+    const sharedText = (k: string) => String(formData.get(`${k}_shared`) ?? '').trim();
+    const ownTag = Boolean(ownText('tag') || ownText('ctag'));
+    const text = (k: string) => (k === 'tag' || k === 'ctag' ? (ownTag ? ownText(k) : sharedText(k)) : ['cat', 'brand', 'thru', 'color'].includes(k) ? ownText(k) || sharedText(k) : ownText(k));
     const name = text('name');
     const brand = text('brand');
     // Every row was added on purpose (a photo, or Add an item without a photo), so each is kept, even with nothing typed.
     const n = `Item ${i + 1}`;
-    const cat = z.string().uuid().safeParse(text('cat') === '__new' ? await typeFor(ctx, formData, `cat_${i}`, path, `${n}: `) : text('cat'));
+    const cat = z.string().uuid().safeParse(text('cat') === '__new' ? await typeFor(ctx, formData, ownText('cat') === '__new' ? `cat_${i}` : 'cat_shared', path, `${n}: `) : text('cat'));
     if (!cat.success) return fail(path, `${n}: choose an item type.`);
     const qty = z.coerce.number().int().min(1).max(999).safeParse(text('qty') || '1');
     if (!qty.success) return fail(path, `${n}: quantity must be a whole number from 1 to 999.`);
@@ -241,6 +245,7 @@ export async function bulkCreate(formData: FormData) {
       gender: ownGender,
       color: z.enum(COLOR_VALUES).safeParse(text('color')).data ?? null,
       status: ownStatus.success ? ownStatus.data : shared.data.status,
+      notes: String(formData.get('notes_shared') ?? '').trim().slice(0, 1000) || null,
     });
   }
   // Photos picked on rows that were left blank will never be used, so delete them.

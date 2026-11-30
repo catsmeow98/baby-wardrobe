@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState } from 'react';
+import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { useTurnQueue } from '@/components/use-turn-queue';
 import { BrandInput, ChoicePills, ColorPills } from '@/components/pickers';
 import { CategoryPicker } from '@/components/category-picker';
@@ -73,6 +73,50 @@ interface Row {
  * them all to bulkCreate as before. Field names carry the item's position (cat_0, name_1 and so on). The browser's Back button
  * steps back one screen.
  */
+/**
+ * "Details for every item": what is filled in here starts each item, and an item follows later changes here until that
+ * field is changed on the item itself.
+ */
+export interface SharedValues { cat?: string; brand?: string; tag?: TagValue; thru?: string; color?: string }
+const SharedCtx = createContext<{ shared: SharedValues; setShared: (fn: (s: SharedValues) => SharedValues) => void }>({ shared: {}, setShared: () => {} });
+
+export function SharedDetails({ categories, labels, sizes, brands, topBrands = [] }: {
+  categories: CategoryRow[]; labels: SizeLabelRow[]; sizes: SizeRow[]; brands: string[]; topBrands?: readonly string[];
+}) {
+  const { shared, setShared } = useContext(SharedCtx);
+  const [useType, setUseType] = useState(Boolean(shared.cat));
+  const tag = shared.tag ?? { tagId: '', custom: false, text: '' };
+  return (
+    <>
+      <div className={`${labelCls} sm:col-span-2`}>
+        <label className="flex items-center gap-2"><input type="checkbox" checked={useType} className="size-4 accent-accent"
+          onChange={(e) => { setUseType(e.target.checked); if (!e.target.checked) setShared((x) => ({ ...x, cat: undefined })); }} />
+          Same item type for every item</label>
+        {useType && <CategoryPicker categories={categories} name="cat_shared" defaultId={shared.cat} onTypeChange={(t) => setShared((x) => ({ ...x, cat: t?.id }))} />}
+      </div>
+      <div className={labelCls} onInput={(e) => { const v = (e.target as HTMLInputElement).value; setShared((x) => ({ ...x, brand: v.trim() || undefined })); }}
+        onClick={() => window.setTimeout(() => { const el = document.querySelector<HTMLInputElement>('input[name="brand_shared"]'); if (el) setShared((x) => ({ ...x, brand: el.value.trim() || undefined })); }, 0)}>
+        <BrandInput brands={brands} name="brand_shared" top={topBrands} />
+      </div>
+      <div className="grid grid-cols-2 gap-2.5">
+        <TagSizeField labels={labels} value={tag} onChange={(t) => setShared((x) => ({ ...x, tag: t.tagId || (t.custom && t.text) ? t : undefined }))} tagName="tag_shared" customName="ctag_shared" className={labelCls} />
+        <label className={labelCls}>Fits through
+          <select className={inputCls} name="thru_shared" value={shared.thru ?? ''} onChange={(e) => setShared((x) => ({ ...x, thru: e.target.value || undefined }))}>
+            <option value="">{tag.custom ? 'Same as the tag range' : 'Same as tag'}</option>
+            {sizes.map((z) => <option key={z.id} value={z.id}>{sizeName(z)}</option>)}
+          </select>
+        </label>
+      </div>
+      <div className={`${labelCls} sm:col-span-2`}>
+        <ColorPills name="color_shared" value={shared.color ?? ''} onChange={(v) => setShared((x) => ({ ...x, color: v || undefined }))} />
+      </div>
+      <label className={`${labelCls} sm:col-span-2`}>Notes
+        <textarea className={inputCls} name="notes_shared" rows={2} maxLength={1000} placeholder="Added to every item" />
+      </label>
+    </>
+  );
+}
+
 export function BulkBuilder({ userId, childId, categories, labels, sizes, brands, defaultTagId, removeBg = false, back, error: serverError, trip, tripGone = false, tagNames = [], seed, sharedNote, pickerHints = NO_HINTS, children }: {
   userId: string;
   childId: string;
@@ -105,6 +149,7 @@ export function BulkBuilder({ userId, childId, categories, labels, sizes, brands
   children?: React.ReactNode;
 }) {
   const router = useRouter();
+  const [shared, setShared] = useState<SharedValues>({});
   const nextId = useRef(seed ? 1 : 0);
   const [rows, setRows] = useState<Row[]>(() => (seed ? [{ id: 0, photo: null }] : []));
   const [stepId, setStepId] = useState<string>(seed ? '0' : PHOTOS);
@@ -415,6 +460,7 @@ export function BulkBuilder({ userId, childId, categories, labels, sizes, brands
   };
 
   return (
+    <SharedCtx.Provider value={{ shared, setShared }}>
     <div className="fixed inset-0 z-50 overflow-y-auto bg-bg pt-[var(--safe-top)]" onKeyDown={noEnter}>
       <div ref={top} className="mx-auto flex max-w-xl flex-col gap-5 px-4 pb-[calc(8rem+var(--safe-bottom))] pt-3">
         <input type="hidden" name="rows" value={rows.length} />
@@ -615,6 +661,7 @@ export function BulkBuilder({ userId, childId, categories, labels, sizes, brands
         </div>
       </div>
     </div>
+    </SharedCtx.Provider>
   );
 }
 
@@ -651,9 +698,16 @@ function BulkRow({ row, pos, hidden, onRemove, onSavePhoto, onReplace, onRemoveP
   pickerHints: PickerHints;
 }) {
   const line = tripLines?.find((l) => l.itemId === meta.match);
-  const [tag, setTag] = useState<TagValue>(() => (seed
+  const { shared } = useContext(SharedCtx);
+  // Fields this item changed itself; the rest follow "Details for every item".
+  const own = useRef({ cat: Boolean(seed || line), brand: Boolean(seed?.brand), tag: Boolean(seed || line), thru: Boolean(seed?.thruId) });
+  const [tag, setTagRaw] = useState<TagValue>(() => (seed
     ? seed.customTag ? { tagId: '', custom: true, text: seed.customTag.replace(/M$/i, '') } : { tagId: seed.tagId ?? '', custom: false, text: '' }
-    : { tagId: line?.labelId ?? defaultTagId, custom: false, text: '' }));
+    : line?.labelId ? { tagId: line.labelId, custom: false, text: '' } : shared.tag ?? { tagId: defaultTagId, custom: false, text: '' }));
+  const setTag = (t: TagValue) => { own.current.tag = true; setTagRaw(t); };
+  useEffect(() => { if (!own.current.tag && shared.tag) setTagRaw(shared.tag); }, [shared.tag]);
+  const [thru, setThru] = useState(seed?.thruId ?? shared.thru ?? '');
+  useEffect(() => { if (!own.current.thru) setThru(shared.thru ?? ''); }, [shared.thru]);
   const [editing, setEditingState] = useState(false);
   const setEditing = (open: boolean) => {
     setEditingState(open);
@@ -663,7 +717,8 @@ function BulkRow({ row, pos, hidden, onRemove, onSavePhoto, onReplace, onRemoveP
   const [opening, setOpening] = useState(false);
   const [editError, setEditError] = useState<string | null>(null);
   // The chosen item type, for the placeholder icon of an item without a photo. Starts where the picker starts.
-  const [type, setType] = useState<CategoryRow | undefined>(() => (line && categories.find((c) => c.id === line.categoryId)) || (seed && categories.find((c) => c.id === seed.categoryId)) || groupCategories(categories)[0]?.items[0]);
+  const [type, setType] = useState<CategoryRow | undefined>(() => (line && categories.find((c) => c.id === line.categoryId)) || (seed && categories.find((c) => c.id === seed.categoryId)) || categories.find((c) => c.id === shared.cat) || groupCategories(categories)[0]?.items[0]);
+  useEffect(() => { if (!own.current.cat && shared.cat) setType(categories.find((c) => c.id === shared.cat)); }, [shared.cat]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => onTypeName(type?.name ?? 'New item type'), [type?.name]); // eslint-disable-line react-hooks/exhaustive-deps
   // Whenever this item's trip line changes (its own tap, or a swap from another item), fill in that type and tag size.
   const firstMatch = useRef(true);
@@ -686,8 +741,10 @@ function BulkRow({ row, pos, hidden, onRemove, onSavePhoto, onReplace, onRemoveP
   // Color: the guess from the photo fills it in until the color is picked by hand.
   const [color, setColor] = useState(seed?.color ?? '');
   const picked = useRef(Boolean(seed?.color));
+  // A color for every item wins over the photo's guess, until one is picked here.
+  useEffect(() => { if (!picked.current && shared.color) setColor(shared.color); }, [shared.color]);
   useEffect(() => {
-    if (!picked.current) setColor(row.color ?? '');
+    if (!picked.current) setColor(shared.color ?? row.color ?? '');
   }, [row.color]);
   const [snapping, setSnapping] = useState(false);
   const chooser = useRef<HTMLInputElement>(null);
@@ -806,14 +863,17 @@ function BulkRow({ row, pos, hidden, onRemove, onSavePhoto, onReplace, onRemoveP
       </label>
       <FormCard title="What is it">
         {/* Re-made when the trip line changes, so the item type follows "Which one is this?". */}
-        <CategoryPicker key={`${row.id}:${meta.match}`} categories={categories} name={`cat_${pos}`} defaultId={line?.categoryId ?? seed?.categoryId ?? type?.id} allowNew onTypeChange={setType} recentIds={pickerHints.recentTypeIds} />
-        <div className={labelCls}><BrandInput brands={brands} name={`brand_${pos}`} defaultValue={seed?.brand ?? ''} top={pickerHints.topBrands} /></div>
+        <CategoryPicker key={`${row.id}:${meta.match}:${own.current.cat ? '' : shared.cat ?? ''}`} categories={categories} name={`cat_${pos}`} defaultId={line?.categoryId ?? seed?.categoryId ?? (own.current.cat ? type?.id : shared.cat ?? type?.id)} allowNew
+          onTypeChange={(t) => { own.current.cat = true; setType(t); }} recentIds={pickerHints.recentTypeIds} />
+        <div className={labelCls} onInput={() => { own.current.brand = true; }}>
+          <BrandInput key={own.current.brand ? 'own' : `s:${shared.brand ?? ''}`} brands={brands} name={`brand_${pos}`} defaultValue={seed?.brand ?? (own.current.brand ? '' : shared.brand ?? '')} top={pickerHints.topBrands} />
+        </div>
       </FormCard>
       <FormCard title="Size">
         <div className="grid grid-cols-2 gap-2.5">
           <TagSizeField labels={labels} value={tag} onChange={setTag} tagName={`tag_${pos}`} customName={`ctag_${pos}`} className={labelCls} />
           <label className={labelCls}>Fits through
-            <select className={inputCls} name={`thru_${pos}`} defaultValue={seed?.thruId ?? ''}>
+            <select className={inputCls} name={`thru_${pos}`} value={thru} onChange={(e) => { own.current.thru = true; setThru(e.target.value); }}>
               <option value="">{tag.custom ? 'Same as the tag range' : 'Same as tag'}</option>
               {sizes.map((s) => <option key={s.id} value={s.id}>{sizeName(s)}</option>)}
             </select>
