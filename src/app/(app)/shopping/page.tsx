@@ -103,7 +103,6 @@ export default async function ShoppingPage({ searchParams }: { searchParams: Pro
   const whenMonths = WHEN.find(([k]) => k === whenKey)![2];
   const lineKey = (p: { categoryId: string; size: number }) => `${p.categoryId}|${p.size}`;
   const allGaps = [...pooled.values()].filter((p) => p.remaining > 0);
-  const whenCounts = Object.fromEntries(WHEN.map(([k, , m]) => [k, allGaps.filter((p) => within(lineKey(p), m)).reduce((t, p) => t + p.remaining, 0)]));
   const gaps = allGaps.filter((p) => within(lineKey(p), whenMonths)).sort((a, b) => a.size - b.size || b.remaining - a.remaining);
   // Shop also lists goals that are covered, folded away under each section (see NeedsCart).
   const covered = [...pooled.values()].filter((p) => p.remaining === 0 && p.target > 0 && within(lineKey(p), whenMonths));
@@ -267,7 +266,7 @@ export default async function ShoppingPage({ searchParams }: { searchParams: Pro
             {many && <NavSelect label="Whose" value={kidF?.id ?? ''}
               options={[{ value: '', label: 'All children', href: needHref({ kid: null }) }, ...ctx.children.map((c) => ({ value: c.id, label: c.name, href: needHref({ kid: c.id }) }))]} />}
             {mode === 'shop' && <NavSelect label="Needed by" value={whenKey} base="3"
-              options={[['now', 'Needed now'], ['3', 'Next 3 months'], ['6', 'Next 6 months'], ['all', 'Any time']].map(([k, l]) => ({ value: k, label: `${l} · ${whenCounts[k]}`, href: needHref({ when: k }) }))} />}
+              options={[['now', 'Needed now'], ['3', 'Next 3 months'], ['6', 'Next 6 months'], ['all', 'Any time']].map(([k, l]) => ({ value: k, label: l, href: needHref({ when: k }) }))} />}
           </>}
           nowBy={many ? Object.fromEntries(ctx.sizes.map((z) => [z.sort_order, ctx.children.filter((c) => { const r = ctx.sizesOf.get(c.id); return r && r.from !== null && z.sort_order >= r.from && z.sort_order <= (r.to ?? r.from); }).map((c) => whoOf(c.id))])) : undefined}
           allSizes={allSizes}

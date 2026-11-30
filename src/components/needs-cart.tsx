@@ -96,7 +96,9 @@ export function NeedsCart({ childId, legacyIds = [], kids = [], forDefault = {},
 }) {
   // By size or by item, remembered on this device.
   const [group, setGroup] = useState<'size' | 'item'>('size');
-  const [chipPick, setChip] = useState<string>(initialChip);
+  // Size and item group filters, both offered whichever way the list is grouped.
+  const [sizePick, setSizePick] = useState<string>(initialChip);
+  const [itemPick, setItemPick] = useState<string>('');
   useEffect(() => {
     try {
       if (window.localStorage.getItem(GROUP_KEY) === 'item' && !initialChip) setGroup('item');
@@ -106,7 +108,7 @@ export function NeedsCart({ childId, legacyIds = [], kids = [], forDefault = {},
   }, [initialChip]);
   // Changed from the page's ⋯ menu (see GroupPick).
   useEffect(() => {
-    const on = (e: Event) => { setGroup((e as CustomEvent<'size' | 'item'>).detail); setChip(''); };
+    const on = (e: Event) => setGroup((e as CustomEvent<'size' | 'item'>).detail);
     window.addEventListener(GROUP_EVENT, on);
     return () => window.removeEventListener(GROUP_EVENT, on);
   }, []);
@@ -251,14 +253,15 @@ export function NeedsCart({ childId, legacyIds = [], kids = [], forDefault = {},
     ? <span className={`inline-flex flex-wrap items-center gap-x-2 gap-y-0.5 font-normal normal-case tracking-normal ${cls}`}>{monthsBy[order].map((m) => <span key={m.who[0].id} className="inline-flex items-center gap-1"><span className={initialsCls}>{m.who.map((w) => <Initial key={w.id} letter={w.initial} name={w.name} tone={w.tone} />)}</span>{m.label}</span>)}</span>
     : null);
   const isFolded = (g: NeedsListRow) => (goals ? g.tracked === false || g.goal === 0 : g.need === 0 && inCart(g.categoryId, g.sizeId) === 0);
-  // Chips: sizes (grouped by size) or item groups (grouped by item), only ones that have needs.
-  const chips: { key: string; label: string; now?: { id: string; initial: string; name: string; tone: number | string }[] }[] = group === 'size'
-    ? [...new Map(list.map((g) => [String(g.sizeOrder), nowBy
-      ? { key: String(g.sizeOrder), label: g.sizeLabel, now: nowBy[g.sizeOrder] }
-      : { key: String(g.sizeOrder), label: `${g.sizeLabel}${g.sizeOrder === currentSize ? ' · now' : ''}` }])).values()]
-    : [...new Set(list.map((g) => types[g.categoryId]?.group ?? ''))].filter(Boolean).map((x) => ({ key: x, label: x }));
-  const chip = chips.some((c) => c.key === chipPick) ? chipPick : '';
-  const shown = list.filter((g) => !chip || (group === 'size' ? String(g.sizeOrder) === chip : types[g.categoryId]?.group === chip));
+  // Filters: the sizes and the item groups on the list, in order.
+  const sizeOpts = [...new Map([...list].sort((a, b) => a.sizeOrder - b.sizeOrder).map((g) => [String(g.sizeOrder), {
+    value: String(g.sizeOrder),
+    label: nowBy ? (nowBy[g.sizeOrder]?.length ? `${g.sizeLabel} · ${nowBy[g.sizeOrder].map((k) => k.name).join(' & ')} now` : g.sizeLabel) : `${g.sizeLabel}${g.sizeOrder === currentSize ? ' · now' : ''}`,
+  }])).values()];
+  const itemOpts = [...new Set(list.map((g) => types[g.categoryId]?.group ?? ''))].filter(Boolean).map((x) => ({ value: x, label: x }));
+  const sizeF = sizeOpts.some((o) => o.value === sizePick) ? sizePick : '';
+  const itemF = itemOpts.some((o) => o.value === itemPick) ? itemPick : '';
+  const shown = list.filter((g) => (!sizeF || String(g.sizeOrder) === sizeF) && (!itemF || types[g.categoryId]?.group === itemF));
   const sections: { key: string; title: string; rows: NeedsListRow[] }[] = [];
   for (const g of shown) {
     const key = group === 'size' ? String(g.sizeOrder) : g.categoryId;
@@ -276,13 +279,11 @@ export function NeedsCart({ childId, legacyIds = [], kids = [], forDefault = {},
     <>
       {message && <p role={message.bad ? 'alert' : 'status'} className={`text-sm ${message.bad ? 'text-bad' : 'text-good'}`}>{message.text}</p>}
       {/* One row of drop-downs: the page's (whose, how soon), then size or item group. */}
-      {(filters || chips.length > 1) && (
+      {(filters || sizeOpts.length > 1 || itemOpts.length > 1) && (
         <div className="flex flex-wrap items-center gap-2">
           {filters}
-          {chips.length > 1 && (
-            <FilterSelect label={group === 'size' ? 'Size' : 'Item group'} value={chip} onChange={setChip}
-              options={[{ value: '', label: group === 'size' ? 'All sizes' : 'All items' }, ...chips.map((c) => ({ value: c.key, label: c.now && c.now.length ? `${c.label} · ${c.now.map((k) => k.name).join(' & ')} now` : c.label }))]} />
-          )}
+          {sizeOpts.length > 1 && <FilterSelect label="Size" value={sizeF} onChange={setSizePick} options={[{ value: '', label: 'All sizes' }, ...sizeOpts]} />}
+          {itemOpts.length > 1 && <FilterSelect label="Item group" value={itemF} onChange={setItemPick} options={[{ value: '', label: 'All items' }, ...itemOpts]} />}
         </div>
       )}
       {sections.length === 0 ? (
