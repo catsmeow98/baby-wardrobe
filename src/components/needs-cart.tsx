@@ -28,7 +28,7 @@ export interface NeedsListRow {
    * Goals with several children: every child who has not outgrown the size, with their own goal and expected months. The
    * line's goal is the household's (see poolTotals) and tapping it opens a stepper per child.
    */
-  members?: { who: { id: string; initial: string; name: string; tone: number | string }; goal: number; tracked: boolean; months?: string; later?: boolean }[];
+  members?: { who: { id: string; initial: string; name: string; tone: number | string }; goal: number; tracked: boolean; months?: string; later?: boolean; pool?: string }[];
   /** The children here wear the size at different times, so pieces are handed down and the need is the biggest one, not the sum. */
   shared?: boolean;
 }
@@ -246,6 +246,24 @@ export function NeedsCart({ childId, legacyIds = [], kids = [], forDefault = {},
   const goals = mode === 'goals';
   // A line's goal: the household's with several children (already combined), else the child's.
   const goalTotal = (g: NeedsListRow) => (g.tracked === false ? 0 : g.goal);
+  /**
+   * Why a household line's goal is what it is: children in the size at the same time add up (twins); groups at different
+   * times hand pieces down, so the biggest group counts. Children not counted (later, or no goal) are left out.
+   */
+  const poolNote = (members: NonNullable<NeedsListRow['members']>, size: string): string | null => {
+    const counted = members.filter((m) => !m.later && m.tracked && m.goal > 0);
+    if (!counted.length) return null;
+    const groups: (typeof counted)[] = [];
+    for (const m of counted) {
+      const g = groups.find((x) => m.pool && x[0].pool === m.pool);
+      if (g) g.push(m); else groups.push([m]);
+    }
+    const names = (g: typeof counted) => (g.length <= 2 ? g.map((m) => m.who.name).join(' and ') : `${g.slice(0, -1).map((m) => m.who.name).join(', ')} and ${g[g.length - 1].who.name}`);
+    const sum = (g: typeof counted) => g.reduce((t, m) => t + m.goal, 0);
+    if (groups.length === 1) return counted.length > 1 ? `${names(counted)} wear ${size} at the same time, so their goals add up: ${sum(counted)}.` : null;
+    const parts = groups.map((g) => (g.length > 1 ? `${names(g)} together (${sum(g)})` : `${g[0].who.name} (${g[0].goal})`));
+    return `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]} wear ${size} at different times, so pieces get handed down. The goal is the biggest of these: ${Math.max(...groups.map(sum))}.`;
+  };
   // A household line: one goal for everyone, changed per child in its sheet.
   const differs = (g: NeedsListRow) => Boolean(g.members && g.members.length > 0);
   /** Each child's months for a size, as initials with months. */
@@ -438,7 +456,7 @@ export function NeedsCart({ childId, legacyIds = [], kids = [], forDefault = {},
                   </li>
                 ))}
                 <li className="border-t border-line py-2 text-xs text-muted">
-                  {row.shared ? 'Worn at different times, so pieces get handed down: the need is the biggest one.' : row.members.filter((m) => m.tracked && m.goal > 0).length > 1 ? 'Worn at the same time, so the goals add up.' : 'Change goals in Goals.'}
+                  {poolNote(row.members, row.sizeLabel) ?? 'Change goals in Goals.'}
                 </li>
               </ul>
             );
@@ -446,11 +464,7 @@ export function NeedsCart({ childId, legacyIds = [], kids = [], forDefault = {},
           {open.goalRow && differs(open.goalRow) ? (
             <>
               <p className="rounded-xl bg-accent-soft px-3 py-2 text-sm">
-                {open.goalRow.shared
-                  ? <>They wear {open.goalRow.sizeLabel} at different times, so pieces get handed down. The household goal is the biggest one: <b>{goalTotal(open.goalRow)}</b>.</>
-                  : open.goalRow.members!.filter((m) => m.tracked && m.goal > 0).length > 1
-                    ? <>They wear {open.goalRow.sizeLabel} at the same time, so their goals add up: <b>{goalTotal(open.goalRow)}</b>.</>
-                    : <>Household goal: <b>{goalTotal(open.goalRow)}</b>. Set a goal for each child who will wear {open.goalRow.sizeLabel}.</>}
+                {poolNote(open.goalRow.members!, open.goalRow.sizeLabel) ?? <>Household goal: <b>{goalTotal(open.goalRow)}</b>. Set a goal for each child who will wear {open.goalRow.sizeLabel}.</>}
                 {' '}A piece only covers one child at a time, so one that fits but is worn by another child then doesn&apos;t count here.
               </p>
               <ul className="flex flex-col">

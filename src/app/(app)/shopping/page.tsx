@@ -163,7 +163,8 @@ export default async function ShoppingPage({ searchParams }: { searchParams: Pro
     const ownedAny = goalRows.filter((x) => x.categoryId === r.categoryId && x.sizeOrder === r.sizeOrder).reduce((m, x) => Math.max(m, x.owned), 0);
     const members = ctx.children.filter((c) => notPast(c.id, r.sizeOrder)).map((c) => {
       const g = h.goals.find((x) => x.childId === c.id && x.categoryId === r.categoryId && x.size === r.sizeOrder);
-      return { who: whoOf(c.id), goal: g?.target ?? 0, tracked: g !== undefined, months: h.spans.get(c.id)?.[r.sizeOrder]?.label };
+      return { who: whoOf(c.id), goal: g?.target ?? 0, tracked: g !== undefined, months: h.spans.get(c.id)?.[r.sizeOrder]?.label,
+        pool: h.progress.find((p) => p.childId === c.id && p.categoryId === r.categoryId && p.size === r.sizeOrder)?.pool };
     });
     merged.push({
       ...r, who: undefined, members, shared: t.shared,
@@ -270,7 +271,8 @@ export default async function ShoppingPage({ searchParams }: { searchParams: Pro
             const members = many ? ctx.children.filter((c) => (!kidF || c.id === kidF.id) && notPast(c.id, g.size)).map((c) => {
               const goal = h.goals.find((x) => x.childId === c.id && x.categoryId === g.categoryId && x.size === g.size);
               const start = h.spans.get(c.id)?.[g.size]?.start ?? today;
-              return { who: whoOf(c.id), goal: goal?.target ?? 0, tracked: goal !== undefined, months: h.spans.get(c.id)?.[g.size]?.label, later: start > cutoff };
+              return { who: whoOf(c.id), goal: goal?.target ?? 0, tracked: goal !== undefined, months: h.spans.get(c.id)?.[g.size]?.label, later: start > cutoff,
+                pool: h.progress.find((p) => p.childId === c.id && p.categoryId === g.categoryId && p.size === g.size)?.pool };
             }) : undefined;
             return z ? [{ categoryId: g.categoryId, sizeId: z.id, sizeOrder: g.size, sizeLabel: sizeName(z), months: many ? undefined : months[g.size], goal: g.target, owned: g.owned, incoming: g.incoming, need: g.remaining, split: g.split, shared: g.shared, members }] : [];
           })}
