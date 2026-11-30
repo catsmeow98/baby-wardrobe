@@ -320,7 +320,7 @@ export function NeedsCart({ childId, legacyIds = [], kids = [], forDefault = {},
                       <span className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-muted">
                         <NeedBadge need={goals ? g.need : rest} split={goals || rest === g.need ? g.split : undefined} shared={g.shared} hasGoal={g.tracked !== false && g.goal > 0} />
                         <span>
-                          {goals ? `${g.owned} owned` : `${g.owned} of ${g.goal}`}{g.incoming ? ` · ${g.incoming} coming` : ''}
+                          {goals && goalTotal(g) === 0 ? `${g.owned} owned` : `${Math.min(g.owned, goalTotal(g) || g.goal)} of ${goalTotal(g) || g.goal} covered`}{g.incoming ? ` · ${g.incoming} coming` : ''}
                           {!goals && got > 0 && rest < g.need ? ` · ${got} in cart` : ''}
                         </span>
                       </span>
@@ -397,11 +397,9 @@ export function NeedsCart({ childId, legacyIds = [], kids = [], forDefault = {},
               <p className="text-sm text-muted">{sizeLabels[open.sizeId] ?? ''} · {open.need ? `Need ${open.need}` : open.goalRow ? 'Covered' : 'Not needed for your goals'}</p>
               {openInfo ? (
                 <p className="text-xs text-muted">
-                  Goal {openInfo.goal} ·{' '}
-                  {openInfo.owned > 0
-                    ? <button type="button" className="text-accent underline" onClick={() => showCloset(open.categoryId, open.sizeId)}>{openInfo.owned} in closet</button>
-                    : '0 in closet'}
-                  {openInfo.incoming > 0 ? ` · ${openInfo.incoming} on order` : ''}
+                  Goal {openInfo.goal} · {Math.min(openInfo.owned, openInfo.goal || openInfo.owned)} covered
+                  {openInfo.incoming > 0 ? ` · ${openInfo.incoming} on order` : ''} ·{' '}
+                  <button type="button" className="text-accent underline" onClick={() => showCloset(open.categoryId, open.sizeId)}>What fits in the closet</button>
                 </p>
               ) : <p className="text-xs text-muted">Checking the closet…</p>}
             </div>
@@ -435,6 +433,7 @@ export function NeedsCart({ childId, legacyIds = [], kids = [], forDefault = {},
                   : open.goalRow.members!.filter((m) => m.tracked && m.goal > 0).length > 1
                     ? <>They wear {open.goalRow.sizeLabel} at the same time, so their goals add up: <b>{goalTotal(open.goalRow)}</b>.</>
                     : <>Household goal: <b>{goalTotal(open.goalRow)}</b>. Set a goal for each child who will wear {open.goalRow.sizeLabel}.</>}
+                {' '}A piece only covers one child at a time, so one that fits but is worn by another child then doesn&apos;t count here.
               </p>
               <ul className="flex flex-col">
                 {open.goalRow.members!.map((m) => (

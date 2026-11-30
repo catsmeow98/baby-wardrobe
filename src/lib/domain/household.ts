@@ -243,7 +243,9 @@ export function poolTotals(rows: readonly GoalProgress[]): { target: number; own
     x.target += r.target; x.owned += r.owned; x.incoming += r.incoming; x.remaining += r.remaining;
     by.set(k, x);
   }
-  const list = [...by.values()];
-  const max = (f: (x: (typeof list)[number]) => number) => (list.length ? Math.max(...list.map(f)) : 0);
-  return { target: max((x) => x.target), owned: max((x) => x.owned), incoming: max((x) => x.incoming), remaining: max((x) => x.remaining), shared: list.length > 1 };
+  // The line's numbers all come from one pool, the one that needs the most (then has the biggest goal), so goal, covered and
+  // need add up: goal = covered + coming + need.
+  const list = [...by.values()].sort((x, y) => y.remaining - x.remaining || y.target - x.target);
+  const top = list[0] ?? { target: 0, owned: 0, incoming: 0, remaining: 0 };
+  return { target: top.target, owned: Math.min(top.owned, top.target), incoming: top.incoming, remaining: top.remaining, shared: list.length > 1 };
 }

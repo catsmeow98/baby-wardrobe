@@ -142,7 +142,7 @@ export default async function ShoppingPage({ searchParams }: { searchParams: Pro
     });
     merged.push({
       ...r, who: undefined, members, shared: t.shared,
-      goal: t.target, tracked: members.some((m) => m.tracked), owned: rows.length ? t.owned : ownedAny, incoming: t.incoming, need: t.remaining,
+      goal: t.target, tracked: members.some((m) => m.tracked), owned: rows.length && t.target > 0 ? t.owned : ownedAny, incoming: t.incoming, need: t.remaining,
       split: rows.filter((p) => p.remaining > 0).map((p) => { const w = whoOf(p.childId); return { initial: w.initial, name: w.name, n: p.remaining, tone: w.tone }; }),
     });
   }

@@ -136,3 +136,14 @@ test('one swimsuit for 6-24M and three children in it at once (two sizes): two m
   assert.equal(q[0].remaining, 0);
   assert.equal(q[1].remaining + q[2].remaining, 1);
 });
+
+test('a line adds up: goal = covered + coming + need, from the pool that needs the most', () => {
+  // Twins in 18-24M at once (goal 1 each), the one swimsuit on their brother in 12-18M then; the brother reaches 18-24M later.
+  const rows = [
+    { childId: 'T', categoryId: 's', size: 6, target: 1, owned: 0, incoming: 0, remaining: 1, pool: 'N,T' },
+    { childId: 'N', categoryId: 's', size: 6, target: 1, owned: 0, incoming: 0, remaining: 1, pool: 'N,T' },
+    { childId: 'D', categoryId: 's', size: 6, target: 1, owned: 1, incoming: 0, remaining: 0, pool: 'D' },
+  ];
+  const t = poolTotals(rows);
+  assert.deepEqual(t, { target: 2, owned: 0, incoming: 0, remaining: 2, shared: true });
+});
