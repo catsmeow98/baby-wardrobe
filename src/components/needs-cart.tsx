@@ -312,8 +312,13 @@ export function NeedsCart({ childId, legacyIds = [], kids = [], forDefault = {},
     <>
       {message && <p role={message.bad ? 'alert' : 'status'} className={`text-sm ${message.bad ? 'text-bad' : 'text-good'}`}>{message.text}</p>}
       {/* One row of drop-downs: the page's (whose, how soon), then size or item group. */}
-      {(filters || sizeOpts.length > 1 || itemOpts.length > 1) && (
+      {(filters || sizeOpts.length > 1 || itemOpts.length > 1 || !goals) && (
         <div className="flex flex-wrap items-center gap-2">
+          {/* One way to put anything in the cart, needed or not; starts on the size picked in the filter. */}
+          {!goals && (
+            <button type="button" onClick={() => setAdding({ sizeId: sizeF ? list.find((g) => String(g.sizeOrder) === sizeF)?.sizeId : undefined })}
+              className="flex h-9 shrink-0 items-center rounded-full bg-accent px-3.5 text-sm font-bold text-accent-ink">+ Add to cart</button>
+          )}
           {filters}
           {sizeOpts.length > 1 && <FilterSelect label="Size" value={sizeF} onChange={setSizePick} options={[{ value: '', label: 'All sizes' }, ...sizeOpts]} />}
           {itemOpts.length > 1 && <FilterSelect label="Item group" value={itemF} onChange={setItemPick} options={[{ value: '', label: 'All items' }, ...itemOpts]} />}
@@ -395,14 +400,6 @@ export function NeedsCart({ childId, legacyIds = [], kids = [], forDefault = {},
                 <button type="button" aria-expanded={unfolded.has(sec.key)} className="text-sm text-accent"
                   onClick={() => setUnfolded((u) => { const n = new Set(u); if (n.has(sec.key)) n.delete(sec.key); else n.add(sec.key); return n; })}>
                   {unfolded.has(sec.key) ? '▾ Hide' : '▸'} {folded.length} {goals ? `item type${folded.length === 1 ? '' : 's'} with no goal` : 'covered'}
-                </button>
-              </li>
-            )}
-            {!goals && (
-              <li className="border-t border-line py-2.5">
-                <button type="button" className="text-sm text-accent underline"
-                  onClick={() => setAdding(group === 'size' ? { sizeId: sec.rows[0]?.sizeId } : { categoryId: sec.key })}>
-                  + Add something else {group === 'size' ? `in ${sec.rows[0]?.sizeLabel ?? 'this size'}` : `(${name(sec.key)})`}
                 </button>
               </li>
             )}
