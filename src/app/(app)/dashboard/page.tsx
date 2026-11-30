@@ -35,7 +35,7 @@ function TodoRow({ icon, tone, title, note, action }: { icon: ReactNode; tone: '
   return (
     <li className="flex min-h-14 items-center gap-3 border-t border-line py-2 first:border-t-0">
       <span aria-hidden="true" className={`flex size-9 shrink-0 items-center justify-center rounded-lg ${toneCls}`}>{icon}</span>
-      <span className="flex min-w-0 flex-1 flex-col"><b className="truncate text-sm">{title}</b><span className="text-xs text-muted">{note}</span></span>
+      <span className="flex min-w-0 flex-1 flex-col"><b className="text-sm [overflow-wrap:anywhere]">{title}</b><span className="text-xs text-muted">{note}</span></span>
       <span className="shrink-0">{action}</span>
     </li>
   );
@@ -195,7 +195,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
               <TodoRow key={`soon-${size}-${has}-${month}`} icon={<Initials kids={ks} />} tone="accent"
                 title={`${has ? 'Look over' : 'Set'} ${names(ks)}’s ${ctx.sizeByOrder.get(size)?.label} goals`}
                 note={`${ks.length > 1 ? 'They move' : `${ks[0].name} moves`} up around ${month}`}
-                action={<Link className="text-sm font-semibold text-accent" href={has ? `/shopping?mode=goals${ks.length === 1 && ctx.children.length > 1 ? `&kid=${ks[0].id}` : ''}` : ks.length === 1 ? `/survey/start?child=${ks[0].id}&only=${size}` : '/survey?pick=1'}>{has ? 'Review' : 'Start'}</Link>} />
+                action={<Link className="text-sm font-semibold text-accent" href={has ? `/shopping?mode=goals&size=${size}${ks.length === 1 && ctx.children.length > 1 ? `&kid=${ks[0].id}` : ''}` : ks.length === 1 ? `/survey/start?child=${ks[0].id}&only=${size}` : '/survey?pick=1'}>{has ? 'Review' : 'Start'}</Link>} />
             ))}
             {noGoals.length > 0 && (
               <TodoRow icon={<Initials kids={noGoals} />} tone="accent" title={`Set ${names(noGoals)}’s goals`}
