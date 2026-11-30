@@ -311,7 +311,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
                     <span className="truncate text-sm">{typeName(x.categoryId)} <span className="text-muted">{z ? sizeName(z) : ''}</span></span>
                     <span className="flex flex-wrap items-center gap-1.5 text-xs text-muted">
                       <NeedBadge need={x.remaining} shared={x.shared} hasGoal split={ctx.children.length > 1 ? x.split.map((k) => ({ initial: initialOf(kidName(k.id)), name: kidName(k.id), n: k.n, tone: ctx.toneOf.get(k.id) ?? 0 })) : undefined} />
-                      <span>{x.owned} of {x.target} covered{x.incoming ? ` · ${x.incoming} coming` : ''}</span>
+                      <span>Have {x.owned}{x.incoming ? ` · ${x.incoming} coming` : ''}</span>
                     </span>
                   </span>
                   {z && <AddToCart childId={ctx.user.id} categoryId={x.categoryId} sizeId={z.id} qty={x.remaining} />}

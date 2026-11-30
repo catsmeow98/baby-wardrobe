@@ -352,7 +352,7 @@ export function NeedsCart({ childId, legacyIds = [], kids = [], forDefault = {},
                       <span className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-muted">
                         <NeedBadge need={goals ? g.need : rest} split={goals || rest === g.need ? g.split : undefined} shared={g.shared} hasGoal={g.tracked !== false && g.goal > 0} />
                         <span>
-                          {goals && goalTotal(g) === 0 ? `${g.owned} owned` : `${Math.min(g.owned, goalTotal(g) || g.goal)} of ${goalTotal(g) || g.goal} covered`}{g.incoming ? ` · ${g.incoming} coming` : ''}
+                          {/* Goals: "Have 2 of 4"; Shop: "Have 2". */}{goals && goalTotal(g) > 0 ? `Have ${Math.min(g.owned, goalTotal(g))} of ${goalTotal(g)}` : `Have ${goals ? g.owned : Math.min(g.owned, g.goal)}`}{g.incoming ? ` · ${g.incoming} coming` : ''}
                           {!goals && got > 0 && rest < g.need ? ` · ${got} in cart` : ''}
                         </span>
                       </span>
@@ -428,7 +428,7 @@ export function NeedsCart({ childId, legacyIds = [], kids = [], forDefault = {},
               <p className="text-sm text-muted">{sizeLabels[open.sizeId] ?? ''} · {open.need ? `Need ${open.need}` : open.goalRow ? 'Covered' : 'Not needed for your goals'}</p>
               {openInfo ? (
                 <p className="text-xs text-muted">
-                  Goal {openInfo.goal} · {Math.min(openInfo.owned, openInfo.goal || openInfo.owned)} covered
+                  Goal {openInfo.goal} · have {Math.min(openInfo.owned, openInfo.goal || openInfo.owned)}
                   {openInfo.incoming > 0 ? ` · ${openInfo.incoming} on order` : ''} ·{' '}
                   <button type="button" className="text-accent underline" onClick={() => showCloset(open.categoryId, open.sizeId)}>View closet</button>
                 </p>
