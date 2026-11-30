@@ -88,8 +88,8 @@ export default async function EditItemPage({
             {[...hf.kids].map((k) => <Initial key={k.id} letter={initialOf(k.name)} name={k.name} tone={ctx.toneOf.get(k.id)} size="md" />)}
             <span>{{
               fits: `Fits ${kidLabel(hf.kids)} now.`,
-              between: `Between kids: ${kidLabel(w.past)} ${w.past.length === 1 ? 'has' : 'have'} outgrown it; ${hf.kids[0]?.name} will grow into it.`,
-              ahead: `Ahead: ${hf.kids[0]?.name} will grow into it next.`,
+              between: `Between kids: ${kidLabel(w.past)} ${w.past.length === 1 ? 'has' : 'have'} outgrown it; ${kidLabel(hf.kids)} will grow into it.`,
+              ahead: `Ahead: ${kidLabel(hf.kids)} will grow into it next.`,
               outgrown: 'Everyone who could wear it has outgrown it.',
               style: 'None of the children wear this style.',
               unknown: 'Its size is not set, so it is not counted for anyone.',
