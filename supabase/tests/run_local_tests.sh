@@ -23,6 +23,7 @@ psql -v ON_ERROR_STOP=1 -q -d "$DB" -f tests/99_tags.test.sql
 psql -v ON_ERROR_STOP=1 -q -d "$DB" -f tests/99b_return_orders.test.sql
 psql -v ON_ERROR_STOP=1 -q -d "$DB" -f tests/99c_edit_orders.test.sql
 psql -v ON_ERROR_STOP=1 -q -d "$DB" -f tests/99d_siblings.test.sql
+psql -v ON_ERROR_STOP=1 -q -d "$DB" -f tests/99e_plans.test.sql
 psql -v ON_ERROR_STOP=1 -q -d "$DB" -c "do \$\$ begin if (select count(*) from public.categories where owner_id is null and name in ('Warm hat / beanie', 'Sun hat')) <> 2 or exists (select 1 from public.categories where owner_id is null and name = 'Hat') then raise exception 'hats migration failed'; end if; end \$\$; select 'HATS OK';"
 
 # Upgrade check: a database that has only migrations 01 to 11, with an account like a real one, then migration 12.

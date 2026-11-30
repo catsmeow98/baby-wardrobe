@@ -86,6 +86,7 @@ export default async function SurveyPage({ searchParams }: { searchParams: Promi
         key={`${child?.id ?? ''}:${copyFrom?.id ?? ''}`}
         fresh={fresh || (first(sp.only) !== undefined && first(sp.touched) === undefined)}
         reseason={first(sp.reseason) === '1' && first(sp.touched) === undefined}
+        premium={ctx.plan.premium}
         note={<>
           {whose}
           {first(sp.reseason) === '1' && <p className="rounded-lg bg-accent-soft px-3 py-2 text-sm text-accent">New location{ctx.settings.placeName ? `: ${ctx.settings.placeName}` : ''}. {child?.name ? `${child.name}’s` : 'The'} seasonal clothes are suggested again for its weather. Change anything, then see the goals and save.</p>}

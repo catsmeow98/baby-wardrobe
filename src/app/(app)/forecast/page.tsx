@@ -9,6 +9,7 @@ import { sizeName } from '@/lib/db';
 import { fitWord, sizeFor, sizeWindow, transition, MAX_AGE_MONTHS } from '@/lib/domain';
 import { forecastFor, loadBrands, loadMeasurements, todayIso } from '@/lib/forecast-data';
 import { ForecastChart } from '@/components/forecast-chart';
+import { PremiumPreview } from '@/components/premium';
 import type { Sex } from '@/lib/domain';
 import { addMeasurement, deleteMeasurement } from './actions';
 import { Initial } from '@/components/initial';
@@ -137,7 +138,35 @@ export default async function ForecastPage({ searchParams }: { searchParams: Pro
               ))}
             </div>
           </div>
-          <ForecastChart f={f} sex={child.growth_reference as Sex} offset={offset} sizeLabel={nameOf} />
+          {ctx.plan.premium ? (
+            <ForecastChart f={f} sex={child.growth_reference as Sex} offset={offset} sizeLabel={nameOf} />
+          ) : (
+            <>
+              {/* Free: a simple table of each size and its months; the chart is a Premium preview. */}
+              <table className="w-full text-left text-sm">
+                <thead className="text-muted"><tr><th className="py-1.5 pr-3 font-medium">Size</th><th className="font-medium">Expected</th></tr></thead>
+                <tbody>
+                  {(() => {
+                    const runs: { size: number; from: string; to: string }[] = [];
+                    for (const r of f.rows) {
+                      const size = sizeFor(r.mid, offset);
+                      const last = runs[runs.length - 1];
+                      if (last && last.size === size) last.to = r.date; else runs.push({ size, from: r.date, to: r.date });
+                    }
+                    return runs.map((x, i) => (
+                      <tr key={`${x.size}-${i}`} className="border-t border-line">
+                        <td className="py-1.5 pr-3 font-semibold">{nameOf(x.size)}</td>
+                        <td className="text-muted">{i === 0 ? 'Now' : month(x.from)}{x.to !== x.from || i === 0 ? ` to ${month(x.to)}` : ''}</td>
+                      </tr>
+                    ));
+                  })()}
+                </tbody>
+              </table>
+              <PremiumPreview title="Growth chart" what="See measurements on the growth curve, the likely range ahead, and where each size starts." note={`${child.name}'s chart, shown blurred`}>
+                <ForecastChart f={f} sex={child.growth_reference as Sex} offset={offset} sizeLabel={nameOf} />
+              </PremiumPreview>
+            </>
+          )}
           <details className="text-sm">
             <summary className="cursor-pointer font-bold text-accent">How to read this</summary>
             <div className="mt-2 flex flex-col gap-2 text-muted">

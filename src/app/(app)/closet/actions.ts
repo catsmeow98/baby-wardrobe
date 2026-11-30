@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
 import { getContext, type Ctx } from '@/lib/context';
+import { limitMessage } from '@/lib/plan';
 import { safeBack, withParams } from '@/lib/back';
 import type { CategoryRow } from '@/lib/db';
 import { itemSchema, COLOR_VALUES, GENDER_VALUES, STATUS_VALUES } from '@/lib/validation/items';
@@ -138,7 +139,7 @@ export async function saveItem(formData: FormData) {
     return redirect(backTo);
   }
   const { data: made, error } = await ctx.supabase.from('inventory_items').insert({ ...row, child_id: ctx.active.id }).select('id').single();
-  if (error || !made) return fail(path, 'We could not save that item. Check the sizes and try again.');
+  if (error || !made) return fail(path, limitMessage(error) ?? 'We could not save that item. Check the sizes and try again.');
   const tagsSaved = await saveTags(ctx, tags.length ? [{ item: made.id as string, tags }] : []);
   // Photos were uploaded by the browser while the form was open. Attach them now that the item exists.
   const wanted = formData.getAll('photoPath').map(String);
@@ -314,7 +315,7 @@ export async function bulkCreate(formData: FormData) {
     error = res.error;
     made = (res.data as { id: string }[] | null) ?? null;
   }
-  if (error) return fail(path, 'We could not save those items. Nothing was added. Try again.');
+  if (error) return fail(path, limitMessage(error) ? `${limitMessage(error)} Nothing was added.` : 'We could not save those items. Nothing was added. Try again.');
   // Attach each row's photos. Rows come back in the order they were sent, so index i matches sourceRow[i].
   let photoProblem = false;
   if (made && made.length === rows.length) {

@@ -1,3 +1,4 @@
+import { planFrom, type PlanRow } from '@/lib/plan';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
@@ -14,7 +15,7 @@ export async function getContext() {
   } = await supabase.auth.getUser();
   if (!user) redirect('/login');
 
-  const [{ data: childRows }, { data: sizeData }, { data: catData }, { data: groupData }, { data: catPrefData }, { data: groupPrefData }, { data: settingsRow }] = await Promise.all([
+  const [{ data: childRows }, { data: sizeData }, { data: catData }, { data: groupData }, { data: catPrefData }, { data: groupPrefData }, { data: settingsRow }, { data: planRow }] = await Promise.all([
     supabase.from('children').select('*').order('created_at'),
     supabase.from('sizes').select('id, label, alias, sort_order').order('sort_order'),
     supabase.from('categories').select('id, name, sort_order, owner_id, group_id'),
@@ -22,7 +23,10 @@ export async function getContext() {
     supabase.from('user_category_prefs').select('category_id, name, group_id, hidden'),
     supabase.from('user_group_prefs').select('group_id, name, hidden'),
     supabase.from('user_settings').select('remove_background, place_name, month_classes, setup_dismissed_at').maybeSingle(),
+    // The plan (starting the 14-day trial on a first visit). Before migration 29 this errors, and the plan counts as Premium.
+    supabase.rpc('my_plan'),
   ]);
+  const plan = planFrom((planRow as PlanRow | null) ?? null);
   const children = (childRows ?? []) as ChildRow[];
   const sizes = (sizeData ?? []) as SizeRow[];
   // The person's own renames, moves and hides are applied on top of the shared built-ins here, once, for every page.
@@ -82,7 +86,7 @@ export async function getContext() {
     setupDismissedAt: s?.setup_dismissed_at ?? null,
   };
 
-  return { supabase, user, settings, children, active, sizes, categories, allCategories, groups, allGroups, orderOf, sizeById, sizeByOrder, catById, currentSize, currentSizeTo, sizesOf, wearers, kids, everyone, toneOf };
+  return { supabase, user, plan, settings, children, active, sizes, categories, allCategories, groups, allGroups, orderOf, sizeById, sizeByOrder, catById, currentSize, currentSizeTo, sizesOf, wearers, kids, everyone, toneOf };
 }
 export interface Settings {
   /** Remove the background from photos as they are added. */

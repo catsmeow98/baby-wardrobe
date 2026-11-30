@@ -1,5 +1,6 @@
 'use client';
 
+import { Crown, PremiumLock } from '@/components/premium';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
@@ -50,11 +51,13 @@ function Screen({ title, why, children }: { title: string; why?: string; childre
  * browser's Back button steps back one screen. At the end the answers go into the address of the results page, which works out
  * the suggestions on the server with the same engine as before.
  */
-export function SurveyWizard({ initial, startStep, options, gearOptions, windows, currentSize, monthClasses, placeName, hasBirthDate, childName, back, note, fresh = false, reseason = false }: {
+export function SurveyWizard({ initial, startStep, options, gearOptions, windows, currentSize, monthClasses, placeName, hasBirthDate, childName, back, note, fresh = false, reseason = false, premium = true }: {
   /** A first survey: start seasonal clothes with suggestions for each size's months. */
   fresh?: boolean;
   /** A new location: every size's seasonal clothes are suggested again. */
   reseason?: boolean;
+  /** Cold-weather swaps are Premium: without it the section is a locked line. */
+  premium?: boolean;
   /** Shown under the progress bar: whose goals these are, or that a saved survey was picked up. */
   note?: React.ReactNode;
   initial: Answers;
@@ -423,7 +426,11 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
               <button type="button" className={btnGhostCls} onClick={() => { setCombos(size, occ, (l) => [...l, { cats: [], freq: l.length ? '3-4' : '7' }]); setPicking({ occ, index: list.length }); }}>Add a combination</button>
             </div>
           )}
-          {list.some((x) => x.cats.length > 0) && (
+          {list.some((x) => x.cats.length > 0) && !premium && (
+            <PremiumLock title="Swap items in cold weather" what="Say what changes in cool and cold months, like long sleeves for short, and the counts follow the months each size is worn."
+              className="flex items-center justify-between gap-2 rounded-xl border border-line bg-surface p-3 text-left font-semibold text-ink">Swap items in cold weather? <Crown /></PremiumLock>
+          )}
+          {list.some((x) => x.cats.length > 0) && premium && (
             <div className="flex flex-col gap-2 rounded-xl border border-line bg-surface p-3">
               <p className="font-semibold text-ink">Swap items in cold weather?</p>
               <p className="text-sm text-muted">For cool and cold months, such as a long-sleeve bodysuit in place of a short-sleeve one. Leave a piece as it is if it&apos;s worn all year.</p>

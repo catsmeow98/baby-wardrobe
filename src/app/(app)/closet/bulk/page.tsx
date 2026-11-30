@@ -1,6 +1,9 @@
+import Link from 'next/link';
 import type { Metadata } from 'next';
 import { getContext } from '@/lib/context';
 import { NoChild } from '@/components/no-child';
+import { Crown, UpgradeLine } from '@/components/premium';
+import { FREE_LIMITS } from '@/lib/plan';
 import { BulkBuilder, SharedDetails, type BulkSeed } from '@/components/bulk-builder';
 import { labelCls } from '@/components/ui';
 import { GENDERS, STATUSES } from '@/lib/db';
@@ -66,6 +69,21 @@ export default async function BulkPage({ searchParams }: { searchParams: Promise
   );
   const defaultTag = ctx.active.current_size_id ? labels.filter((l) => l.size_id === ctx.active!.current_size_id).sort((a, b) => b.sort_order - a.sort_order)[0]?.id : '';
 
+  // Free plan at its item limit: say so here too (Home and trips link straight to this page).
+  if (!ctx.plan.premium) {
+    const { count } = await ctx.supabase.from('inventory_items').select('id', { count: 'exact', head: true }).in('child_id', ctx.children.map((c) => c.id));
+    if ((count ?? 0) >= FREE_LIMITS.items) {
+      return (
+        <>
+          <Link href={back} className="text-sm text-accent underline">← Back</Link>
+          <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-4">
+            <h1 className="flex items-center gap-2 font-display text-xl font-bold">Your closet is full on the free plan <Crown /></h1>
+            <UpgradeLine what={`The free plan holds ${FREE_LIMITS.items} closet items, and you have ${count}. Premium has no limit; everything you have stays either way.`} />
+          </section>
+        </>
+      );
+    }
+  }
   return (
     <form action={bulkCreate}>
       <input type="hidden" name="back" value={back} />

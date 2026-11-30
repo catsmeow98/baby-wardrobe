@@ -35,6 +35,7 @@ export default async function CalculatorPage({ searchParams }: { searchParams: P
         </p>
       </div>
 
+      <p className="text-sm"><Link className="text-accent underline" href="/size-timeline">What size when? See the months for each size from a birth date</Link></p>
       <form method="get" className="grid gap-4 rounded-xl border border-line bg-surface p-4 sm:grid-cols-2">
         <input type="hidden" name="touched" value="1" />
         <LifestyleFields answers={answers} />

@@ -19,6 +19,7 @@ import { loadOpenOrders } from '@/lib/orders-data';
 import { iconForType } from '@/lib/item-icons';
 import { NeedBadge } from '@/components/needs-cart';
 import { NavSelect } from '@/components/nav-select';
+import { Crown } from '@/components/premium';
 import { AddToCart } from '@/components/add-to-cart';
 import { HandDownRows, type HandDownGroup } from '@/components/hand-down';
 import { initialOf, loadHousehold } from '@/lib/household-data';
@@ -188,6 +189,13 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
     <>
       <SetupBanner ctx={ctx} />
       <h1 className="sr-only">Home</h1>
+      {/* Trial reminders: 3 days before it ends and on the last day (no email yet). */}
+      {ctx.plan.tier === 'trial' && ctx.plan.trialDaysLeft !== null && ctx.plan.trialDaysLeft <= 3 && (
+        <Link href="/settings?s=plan" className="flex items-center justify-between gap-3 rounded-xl border border-[#EF9F27] bg-[#FAEEDA] px-4 py-3 text-sm text-[#633806]">
+          <span className="flex items-center gap-2"><Crown /><span><b>{ctx.plan.trialDaysLeft <= 1 ? 'Your Premium trial ends today.' : `Your Premium trial ends in ${ctx.plan.trialDaysLeft} days.`}</b> Nothing is deleted after it ends.</span></span>
+          <span className="shrink-0 font-bold">See plans ›</span>
+        </Link>
+      )}
       <FormMessage error={sp.error} message={sp.ok} />
 
       {items.length === 0 && (

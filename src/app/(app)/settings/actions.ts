@@ -57,6 +57,7 @@ export async function markOutgrown(formData: FormData) {
 }
 
 const done = (m: string, section = ''): never => redirect(`/settings?${section ? `s=${section}&` : ''}ok=${encodeURIComponent(m)}`);
+const fail = (m: string, section = ''): never => redirect(`/settings?${section ? `s=${section}&` : ''}error=${encodeURIComponent(m)}`);
 
 /** Whether photo backgrounds are removed as photos are added. */
 export async function savePhotoSettings(formData: FormData) {
@@ -137,4 +138,14 @@ export async function deleteTag(formData: FormData) {
   if (error) return tagDone(`error=${encodeURIComponent('That tag could not be deleted. Try again.')}`);
   ['/closet', '/settings'].forEach((p) => revalidatePath(p));
   return tagDone(`ok=${encodeURIComponent('Tag deleted.')}`);
+}
+
+/** Which child stays editable on the free plan. */
+export async function keepChild(formData: FormData) {
+  const id = z.string().uuid().safeParse(formData.get('childId'));
+  if (!id.success) return fail('Choose a child.', 'plan');
+  const ctx = await getContext();
+  const { error } = await ctx.supabase.rpc('keep_child', { p_child: id.data });
+  if (error) return fail('That could not be saved. Try again.', 'plan');
+  return done(`${ctx.children.find((c) => c.id === id.data)?.name ?? 'That child'} stays editable.`, 'plan');
 }

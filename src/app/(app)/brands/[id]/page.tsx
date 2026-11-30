@@ -7,6 +7,7 @@ import type { ItemRow } from '@/lib/db';
 import { sizeName } from '@/lib/db';
 import { pickItems } from '@/lib/outfit-data';
 import { RateFit } from '@/components/rate-fit';
+import { PremiumPreview } from '@/components/premium';
 import { TypeIcon } from '@/components/item-icon';
 
 export const metadata: Metadata = { title: 'Rate fit' };
@@ -23,6 +24,20 @@ export default async function BrandItemsPage({ params }: { params: Promise<{ id:
   const picks = new Map((await pickItems(ctx, rows)).map((p) => [p.id, p]));
   const sizeOf = (sid: string | null) => { const z0 = sid ? ctx.sizeById.get(sid) : undefined; return z0 ? sizeName(z0) : ''; };
   const rated = rows.filter((r) => r.fit_feedback !== null).length;
+  if (!ctx.plan.premium) {
+    // Fit ratings are Premium: a preview of the rating list.
+    return (
+      <>
+        <Link href="/brands" className="text-sm text-accent underline">← Brands</Link>
+        <h1 className="font-display text-2xl font-bold">{brand.name as string}</h1>
+        <PremiumPreview title="Rate fit" what="Rate how each item fits, and the size forecast adjusts for brands that run small or large." note="Sample items">
+          <ul className="text-sm">
+            {['Bodysuit', 'Pants', 'Sleeper'].map((n) => <li key={n} className="flex justify-between border-b border-line py-2 last:border-b-0"><span>{n}</span><span>Small · True · Large</span></li>)}
+          </ul>
+        </PremiumPreview>
+      </>
+    );
+  }
   return (
     <>
       <Link href="/brands" className="text-sm text-accent underline">← Brands</Link>

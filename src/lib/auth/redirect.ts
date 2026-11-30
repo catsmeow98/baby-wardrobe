@@ -9,7 +9,7 @@ export function safeNext(next: string | null | undefined, fallback = '/settings'
   return next;
 }
 
-export const PUBLIC_PATHS = ['/login', '/signup', '/forgot-password', '/calculator'];
+export const PUBLIC_PATHS = ['/login', '/signup', '/forgot-password', '/calculator', '/size-timeline'];
 
 export const isPublicPath = (pathname: string): boolean =>
   PUBLIC_PATHS.includes(pathname) || pathname.startsWith('/auth/');

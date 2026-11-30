@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { createClient } from '@/lib/supabase/server';
 import { childSchema } from '@/lib/validation/children';
 import { safeNext } from '@/lib/auth/redirect';
+import { limitMessage } from '@/lib/plan';
 
 const back = (error?: string): never => redirect(error ? `/settings?s=children&error=${encodeURIComponent(error)}` : '/settings?s=children');
 const refresh = () => ['/settings', '/dashboard', '/closet', '/goals', '/shopping', '/forecast', '/survey'].forEach((p) => revalidatePath(p));
@@ -48,7 +49,7 @@ export async function createChild(formData: FormData) {
     due_date: parsed.data.birthDate ? null : (parsed.data.dueDate ?? null),
     color: parsed.data.color ?? null,
   }).select('id').single();
-  if (error) return fail('We could not save that. Check the size and try again.');
+  if (error) return fail(limitMessage(error) ?? 'We could not save that. Check the size and try again.');
   if (length !== null) {
     const { error: mErr } = await supabase.from('measurements').insert({ child_id: (made as { id: string }).id, measured_on: measuredOn, length_in: length });
     if (mErr) { refresh(); return redirect(`/settings?s=children&added=${(made as { id: string }).id}&error=${encodeURIComponent('Child added, but the length was not saved. Add it on Forecast.')}`); }

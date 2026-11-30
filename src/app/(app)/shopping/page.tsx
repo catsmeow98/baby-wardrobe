@@ -11,6 +11,7 @@ import { Initial, initialsCls } from '@/components/initial';
 import { currentUrl } from '@/lib/back';
 import { GroupPick, NeedsCart } from '@/components/needs-cart';
 import { NavSelect } from '@/components/nav-select';
+import { Crown, PremiumLock, PremiumPreview } from '@/components/premium';
 import { TripCard } from '@/components/trip-card';
 import { ReceiveOrder } from '@/components/receive-order';
 import { LocalTime } from '@/components/local-time';
@@ -80,7 +81,8 @@ export default async function ShoppingPage({ searchParams }: { searchParams: Pro
   // what 12-18M needs now. The current size starts today; with no dates known, a child counts as now.
   const today = new Date().toISOString().slice(0, 10);
   const WHEN = [['now', 'Now', 0], ['3', '3 months', 3], ['6', '6 months', 6], ['all', 'All', null]] as const;
-  const whenKey = WHEN.some(([k]) => k === sp.when) ? sp.when! : '3';
+  // The time filter is Premium; the free plan shows every need (Any time).
+  const whenKey = !ctx.plan.premium ? 'all' : WHEN.some(([k]) => k === sp.when) ? sp.when! : '3';
   const whenMonths = WHEN.find(([k]) => k === whenKey)![2];
   const cutoff = (() => {
     if (whenMonths === null || mode === 'goals') return '9999-12-31';
@@ -117,11 +119,11 @@ export default async function ShoppingPage({ searchParams }: { searchParams: Pro
   const typeName = (id: string) => ctx.catById.get(id)?.name ?? 'Item';
   const sizeOf = (id: string) => { const z = ctx.sizeById.get(id); return z ? sizeName(z) : ''; };
   // One row of tabs: Shop and Goals are the two views of what is needed, then Orders and History.
-  const tabs: { key: string; label: string; href: string; on: boolean }[] = [
+  const tabs: { key: string; label: React.ReactNode; href: string; on: boolean }[] = [
     { key: 'shop', label: `Shop${needCount ? ` · ${needCount}` : ''}`, href: needHref({ mode: '', all: false }), on: tab === 'need' && mode === 'shop' },
     { key: 'goals', label: 'Goals', href: needHref({ mode: 'goals' }), on: tab === 'need' && mode === 'goals' },
-    { key: 'orders', label: `Orders${orders.length ? ` · ${orders.length}` : ''}`, href: '/shopping?tab=orders', on: tab === 'orders' },
-    { key: 'history', label: 'History', href: '/shopping?tab=history', on: tab === 'history' },
+    { key: 'orders', label: ctx.plan.premium ? `Orders${orders.length ? ` · ${orders.length}` : ''}` : <span className="inline-flex items-center gap-1">Orders <Crown /></span>, href: '/shopping?tab=orders', on: tab === 'orders' },
+    { key: 'history', label: ctx.plan.premium ? 'History' : <span className="inline-flex items-center gap-1">History <Crown /></span>, href: '/shopping?tab=history', on: tab === 'history' },
   ];
   const allSizes = ctx.sizes.map((z) => ({ sizeId: z.id, label: sizeName(z) }));
   const types = ctx.categories.map((c) => ({ id: c.id, name: c.name, icon: iconForType(c) }));
@@ -263,7 +265,11 @@ export default async function ShoppingPage({ searchParams }: { searchParams: Pro
           filters={<>
             {many && <NavSelect label="Whose" value={kidF?.id ?? ''}
               options={[{ value: '', label: 'All children', href: needHref({ kid: null }) }, ...ctx.children.map((c) => ({ value: c.id, label: c.name, href: needHref({ kid: c.id }) }))]} />}
-            {mode === 'shop' && <NavSelect label="Needed by" value={whenKey} base="3"
+            {mode === 'shop' && !ctx.plan.premium && (
+              <PremiumLock title="Needed by" what="See only what's needed now, in the next 3 months or the next 6, so you buy at the right time."
+                className="flex h-10 w-full items-center justify-between rounded-full border border-line bg-surface px-3 text-sm">Any time <Crown /></PremiumLock>
+            )}
+            {mode === 'shop' && ctx.plan.premium && <NavSelect label="Needed by" value={whenKey} base="3"
               options={[['now', 'Needed now'], ['3', 'Next 3 months'], ['6', 'Next 6 months'], ['all', 'Any time']].map(([k, l]) => ({ value: k, label: l, href: needHref({ when: k }) }))} />}
           </>}
           nowBy={many ? Object.fromEntries(ctx.sizes.map((z) => [z.sort_order, ctx.children.filter((c) => { const r = ctx.sizesOf.get(c.id); return r && r.from !== null && z.sort_order >= r.from && z.sort_order <= (r.to ?? r.from); }).map((c) => whoOf(c.id))])) : undefined}
@@ -283,7 +289,17 @@ export default async function ShoppingPage({ searchParams }: { searchParams: Pro
         />
       )}
 
-      {tab === 'orders' && (orders.length === 0 ? (
+      {(tab === 'orders' || tab === 'history') && !ctx.plan.premium && (
+        // Orders and History are Premium: a preview with sample orders.
+        <PremiumPreview title={tab === 'orders' ? 'Orders' : 'History'} what="Check out from the cart, track what you ordered, check it in as it arrives, and see what you bought before." note="Sample orders">
+          <ul className="text-sm">
+            <li className="flex justify-between border-b border-line py-2"><span>Online order · 8 pieces</span><span>3 of 8 here</span></li>
+            <li className="flex justify-between border-b border-line py-2"><span>Store trip · 5 pieces</span><span>Received</span></li>
+            <li className="flex justify-between py-2"><span>Hand-me-down bag · 12 pieces</span><span>Checked in</span></li>
+          </ul>
+        </PremiumPreview>
+      )}
+      {tab === 'orders' && ctx.plan.premium && (orders.length === 0 ? (
         <p className="rounded-xl border border-dashed border-line p-6 text-center text-muted">Nothing on order. Put things in the cart on Need, then Check out and Mark ordered.</p>
       ) : orders.map((o) => {
         const total = o.lines.reduce((t, l) => t + l.ordered, 0);
@@ -319,7 +335,7 @@ export default async function ShoppingPage({ searchParams }: { searchParams: Pro
         );
       }))}
 
-      {tab === 'history' && (
+      {tab === 'history' && ctx.plan.premium && (
         <section className="rounded-xl border border-line bg-surface px-4 py-1">
           {history.length === 0 ? (
             <p className="py-4 text-sm text-muted">Finished orders and store trips show here.</p>

@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
+import { limitMessage } from '@/lib/plan';
 import { getContext } from '@/lib/context';
 
 const MAX_ITEMS = 12;
@@ -37,7 +38,7 @@ export async function saveOutfit(formData: FormData) {
     await ctx.supabase.from('outfit_items').delete().eq('outfit_id', id.data);
   } else {
     const { data, error } = await ctx.supabase.from('outfits').insert({ name: v.name, notes: v.notes || null }).select('id').single();
-    if (error || !data) return fail('We could not save that outfit. Try again.');
+    if (error || !data) return fail(limitMessage(error) ?? 'We could not save that outfit. Try again.');
     outfitId = data.id as string;
   }
   const { error: itemsError } = await ctx.supabase.from('outfit_items').insert(v.items.map((item_id, i) => ({ outfit_id: outfitId, item_id, sort_order: i })));

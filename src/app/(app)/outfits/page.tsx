@@ -8,6 +8,8 @@ import { btnCls } from '@/components/ui';
 import type { ItemRow } from '@/lib/db';
 import { pickItems } from '@/lib/outfit-data';
 import { Initial, initialsCls } from '@/components/initial';
+import { Crown, PremiumLock } from '@/components/premium';
+import { FREE_LIMITS } from '@/lib/plan';
 import { toInventory } from '@/lib/context';
 import { canWear, fitStateFor } from '@/lib/domain';
 import { initialOf } from '@/lib/household-data';
@@ -53,7 +55,9 @@ export default async function OutfitsPage({ searchParams }: { searchParams: Prom
     <>
       <div className="flex items-center justify-between gap-3">
         <h1 className="font-display text-2xl font-bold">Outfits</h1>
-        <Link className={btnCls} href="/outfits/new">+ New</Link>
+        {!ctx.plan.premium && outfits.length >= FREE_LIMITS.outfits
+          ? <PremiumLock title="More outfits" what={`The free plan has ${FREE_LIMITS.outfits} outfits. Premium has no limit.`} className={`${btnCls} inline-flex items-center gap-1.5`}>+ New <Crown /></PremiumLock>
+          : <Link className={btnCls} href="/outfits/new">+ New</Link>}
       </div>
       <FormMessage error={sp.error} message={sp.ok} />
       {outfits.length > 0 && (

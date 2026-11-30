@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
+import { canEditChild } from '@/lib/plan';
 import { getContext } from '@/lib/context';
 import { safeBack, withParams } from '@/lib/back';
 
@@ -46,6 +47,8 @@ export async function setGoal(categoryId: string, sizeId: string, target: number
   // Whose goal: the one given (Everyone shows every child's rows), else the picked child.
   const kid = childId ? ctx.children.find((c) => c.id === childId) : ctx.active;
   if (!kid) return 'Add a child first.';
+  // After Premium ends, only the kept child's goals change (the others stay as they were).
+  if (!canEditChild(ctx.plan, ctx.children.map((c) => c.id), kid.id)) return `On the free plan only one child's goals can change. Pick which in Settings → Plan, or upgrade.`;
   if (!ctx.catById.has(categoryId) || ctx.orderOf.get(sizeId) === undefined) return 'That goal could not be found.';
   const { error } = n
     ? await ctx.supabase.from('wardrobe_goals').upsert({ child_id: kid.id, category_id: categoryId, size_id: sizeId, target_quantity: n.data }, { onConflict: 'child_id,category_id,size_id' })

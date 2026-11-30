@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { FormMessage } from '@/components/form-message';
 import { Pill } from '@/components/pill';
+import { Crown } from '@/components/premium';
 import { btnCls, btnGhostCls, inputCls } from '@/components/ui';
 import type { Ctx } from '@/lib/context';
 import { fitWord } from '@/lib/domain';
@@ -41,7 +42,7 @@ export async function BrandsSection({ ctx, error, ok }: { ctx: Ctx; error?: stri
               </div>
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
                 <span>{n} item{n === 1 ? '' : 's'} · {b.stats.n} fit rating{b.stats.n === 1 ? '' : 's'}{b.stats.n > 0 ? ` (${b.stats.small} small, ${b.stats.true} true, ${b.stats.large} large)` : ''}</span>
-                {n > 0 && <Link className="font-semibold text-accent" href={`/brands/${b.id}`}>{b.stats.n < n ? 'Rate fit ›' : 'View items ›'}</Link>}
+                {n > 0 && <Link className="inline-flex items-center gap-1 font-semibold text-accent" href={`/brands/${b.id}`}>{b.stats.n < n ? 'Rate fit' : 'View items'}{!ctx.plan.premium && <Crown />} ›</Link>}
               </div>
               {b.editable && (
                 <details className="text-sm">

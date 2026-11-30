@@ -4,6 +4,8 @@ import { z } from 'zod';
 import { getContext } from '@/lib/context';
 import { FormMessage } from '@/components/form-message';
 import { PopupSheet } from '@/components/popup-sheet';
+import { Crown, PremiumLock } from '@/components/premium';
+import { FREE_LIMITS, PRICE, canEditChild } from '@/lib/plan';
 import { todayIso } from '@/lib/forecast-data';
 import { safeNext } from '@/lib/auth/redirect';
 import { btnCls, btnGhostCls, inputCls, labelCls } from '@/components/ui';
@@ -13,7 +15,7 @@ import { searchPlaces, type Place } from '@/lib/weather';
 import { activeItems, doneWith } from '@/lib/outgrown';
 import { signOut } from '../../(auth)/actions';
 import { CHILD_COLORS, Initial, Swatch } from '@/components/initial';
-import { clearLocation, cleanupPhotos, deleteAccount, deleteTag, markOutgrown, renameTag, saveLocation, savePhotoSettings } from './actions';
+import { clearLocation, cleanupPhotos, deleteAccount, deleteTag, keepChild, markOutgrown, renameTag, saveLocation, savePhotoSettings } from './actions';
 import { loadTags } from '@/lib/tags';
 import { ColorBackfill } from '@/components/color-backfill';
 
@@ -22,6 +24,7 @@ export const metadata: Metadata = { title: 'Account' };
 const TITLES: Record<string, string> = { children: 'Children', photos: 'Photos', location: 'Location', tags: 'Tags', data: 'Your data', delete: 'Delete account' };
 /** The Settings index: [address, label, one line on what is there]. */
 const INDEX: readonly (readonly [string, string, string])[] = [
+  ['/settings?s=plan', 'Plan', 'Free, trial or Premium'],
   ['/settings?s=children', 'Children', 'Names, birth dates, sizes and measurements'],
   ['/categories', 'Item types', 'The kinds of clothes, and how they are grouped'],
   ['/brands', 'Brands', 'How each brand fits compared with the size chart'],
@@ -34,7 +37,7 @@ const INDEX: readonly (readonly [string, string, string])[] = [
 
 export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ s?: string; error?: string; ok?: string; next?: string; outgrown?: string; place?: string; added?: string; add?: string; moved?: string }> }) {
   const { s: rawSection, error, ok, next, outgrown, place, added, add, moved } = await searchParams;
-  const SECTIONS = ['children', 'photos', 'location', 'tags', 'data', 'delete'] as const;
+  const SECTIONS = ['plan', 'children', 'photos', 'location', 'tags', 'data', 'delete'] as const;
   const section = (SECTIONS as readonly string[]).includes(rawSection ?? '') ? rawSection! : null;
   const show = (k: string) => section === k;
   const dest = safeNext(next, '');
@@ -142,6 +145,45 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         </section>
       )}
 
+      {show('plan') && <section id="plan" className="flex scroll-mt-4 flex-col gap-3">
+        <h2 className="font-display text-lg font-bold">Plan</h2>
+        <div className="flex flex-col gap-2 rounded-xl border border-line bg-surface p-4">
+          <p className="flex items-center gap-2 text-lg font-bold">
+            {ctx.plan.tier === 'free' ? 'Free' : ctx.plan.tier === 'trial' ? 'Premium trial' : 'Premium'}
+            {ctx.plan.tier !== 'free' && <Crown />}
+          </p>
+          <p className="text-sm text-muted">
+            {ctx.plan.tier === 'trial' ? `${ctx.plan.trialDaysLeft} day${ctx.plan.trialDaysLeft === 1 ? '' : 's'} left. After that, the free plan: one child, ${FREE_LIMITS.items} closet items and ${FREE_LIMITS.outfits} outfits. Nothing is deleted.`
+              : ctx.plan.tier === 'free' ? `One child, ${FREE_LIMITS.items} closet items and ${FREE_LIMITS.outfits} outfits. Premium adds more children, no limits, the time filter, orders, the growth chart and more.`
+              : 'Everything is on.'}
+          </p>
+          {ctx.plan.tier !== 'premium' && (
+            <div className="flex flex-col gap-2 border-t border-line pt-3">
+              <div className="grid grid-cols-2 gap-2">
+                <div className="rounded-xl border border-line p-3"><b className="text-lg">${PRICE.month}</b><span className="text-sm text-muted"> a month</span></div>
+                <div className="rounded-xl border-2 border-accent p-3"><b className="text-lg">${PRICE.year}</b><span className="text-sm text-muted"> a year</span><span className="block text-xs text-accent">Two months free</span></div>
+              </div>
+              <p className="text-sm text-muted">Paying online opens soon. Until then, your trial and everything you add are kept.</p>
+            </div>
+          )}
+        </div>
+        {!ctx.plan.premium && ctx.children.length > 1 && (
+          // Several children from Premium: the person picks which one stays editable.
+          <form action={keepChild} className="flex flex-col gap-2 rounded-xl border border-line bg-surface p-4">
+            <b>Child you can keep editing</b>
+            <span className="text-sm text-muted">The free plan edits one child. The others stay, and you can still see them.</span>
+            <div className="flex flex-wrap gap-2">
+              {ctx.children.map((c) => (
+                <label key={c.id} className="flex cursor-pointer items-center gap-2 rounded-full border border-line px-3 py-1.5 text-sm has-[:checked]:border-accent has-[:checked]:bg-accent-soft">
+                  <input type="radio" name="childId" value={c.id} defaultChecked={canEditChild(ctx.plan, ctx.children.map((x) => x.id), c.id)} className="accent-accent" />{c.name}
+                </label>
+              ))}
+            </div>
+            <div><button className={btnGhostCls} type="submit">Save</button></div>
+          </form>
+        )}
+      </section>}
+
       {show('children') && <section id="children" className="flex scroll-mt-4 flex-col gap-3">
         <div>
           <h2 className="font-display text-xl font-bold">Children</h2>
@@ -228,6 +270,10 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
 
         {/* Adding a child opens over the page: the essentials first, the rest under More details. */}
         <div>
+          {!ctx.plan.premium && ctx.children.length >= FREE_LIMITS.children ? (
+            <PremiumLock title="Add a child" what="Premium adds brothers and sisters to one shared closet, with twins counted together and hand-downs between children."
+              className={`${btnGhostCls} inline-flex items-center gap-1.5`}>+ Add a child <Crown /></PremiumLock>
+          ) : (
           <PopupSheet label="Add a child" button="+ Add a child" buttonClass={btnCls} defaultOpen={Boolean(dest) || add === '1' || ctx.children.length === 0}>
             <form action={createChild} className="flex flex-col gap-4">
               <input type="hidden" name="next" value={dest} />
@@ -293,6 +339,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
               <div><button className={btnCls} type="submit">Add child</button></div>
             </form>
           </PopupSheet>
+          )}
         </div>
       </section>}
 
@@ -312,7 +359,8 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
 
       {show('location') && <section id="location" className="flex scroll-mt-4 flex-col gap-3 rounded-xl border border-line bg-surface p-4">
         <h2 className="font-display text-lg font-bold">Location</h2>
-        {moved === '1' && ctx.children.length > 0 && ctx.settings.placeName && (() => {
+        {/* The review after a move is Premium (with the cold-weather swaps). */}
+        {moved === '1' && ctx.plan.premium && ctx.children.length > 0 && ctx.settings.placeName && (() => {
           // Each child's survey opens on seasonal clothes, suggested again for the new weather; saving goes to the next child.
           const start = (i: number): string => {
             const next = i + 1 < ctx.children.length ? start(i + 1) : '/settings?s=location';
