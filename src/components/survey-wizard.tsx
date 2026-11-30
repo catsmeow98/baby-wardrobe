@@ -95,7 +95,12 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
 
   // The browser's Back button steps back through the screens.
   useEffect(() => {
-    window.history.replaceState({ ...window.history.state, s: first.current }, '');
+    // Opened part-way (a survey saved for later): lay down the screens before it, so Back goes to the screen before rather
+    // than out of the survey.
+    const at = steps.findIndex((x) => x.id === first.current);
+    const before = at > 0 ? steps.slice(0, at).map((x) => x.id) : [];
+    window.history.replaceState({ ...window.history.state, s: before[0] ?? first.current }, '');
+    for (const id of [...before.slice(1), ...(before.length ? [first.current] : [])]) window.history.pushState({ ...window.history.state, s: id }, '');
     const onPop = (e: PopStateEvent) => {
       const s = (e.state as { s?: string } | null)?.s;
       if (s) {
@@ -106,7 +111,7 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
     };
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
-  }, []);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps -- once, on opening
 
   const go = (id: string) => {
     setPicking(null);
