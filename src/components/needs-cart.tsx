@@ -430,7 +430,7 @@ export function NeedsCart({ childId, legacyIds = [], kids = [], forDefault = {},
                 <p className="text-xs text-muted">
                   Goal {openInfo.goal} · {Math.min(openInfo.owned, openInfo.goal || openInfo.owned)} covered
                   {openInfo.incoming > 0 ? ` · ${openInfo.incoming} on order` : ''} ·{' '}
-                  <button type="button" className="text-accent underline" onClick={() => showCloset(open.categoryId, open.sizeId)}>What fits in the closet</button>
+                  <button type="button" className="text-accent underline" onClick={() => showCloset(open.categoryId, open.sizeId)}>View closet</button>
                 </p>
               ) : <p className="text-xs text-muted">Checking the closet…</p>}
             </div>
