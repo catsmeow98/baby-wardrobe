@@ -114,6 +114,9 @@ export function NeedsCart({ childId, legacyIds = [], kids = [], forDefault = {},
   }, []);
   // Adding something not on the list, from a section: that section's size (by size) or item type (by item) filled in.
   const [adding, setAdding] = useState<{ categoryId?: string; sizeId?: string } | null>(null);
+  // + Add to cart starts on the size picked in the filter (set below, once the filters are known).
+  const startRef = { size: '' as string | undefined };
+  const startAdding = () => setAdding({ sizeId: startRef.size || undefined });
   const router = useRouter();
   const [cart, setCart] = useState<Cart>({});
   const [loaded, setLoaded] = useState(false);
@@ -291,6 +294,7 @@ export function NeedsCart({ childId, legacyIds = [], kids = [], forDefault = {},
   }])).values()];
   const itemOpts = [...new Set(list.map((g) => types[g.categoryId]?.group ?? ''))].filter(Boolean).map((x) => ({ value: x, label: x }));
   const sizeF = sizeOpts.some((o) => o.value === sizePick) ? sizePick : '';
+  startRef.size = sizeF ? list.find((g) => String(g.sizeOrder) === sizeF)?.sizeId : undefined;
   const itemF = itemOpts.some((o) => o.value === itemPick) ? itemPick : '';
   const shown = list.filter((g) => (!sizeF || String(g.sizeOrder) === sizeF) && (!itemF || types[g.categoryId]?.group === itemF));
   const sections: { key: string; title: string; rows: NeedsListRow[] }[] = [];
@@ -314,9 +318,9 @@ export function NeedsCart({ childId, legacyIds = [], kids = [], forDefault = {},
       {/* One row of drop-downs: the page's (whose, how soon), then size or item group. */}
       {/* One way to put anything in the cart, needed or not: a floating button above the cart bar; starts on the size
           picked in the filter. */}
-      {!goals && !open && !showCart && !adding && (
-        <button type="button" onClick={() => setAdding({ sizeId: sizeF ? list.find((g) => String(g.sizeOrder) === sizeF)?.sizeId : undefined })}
-          className={`fixed right-4 z-30 flex h-12 items-center gap-1 rounded-full bg-accent px-5 text-sm font-bold text-accent-ink shadow-lg md:right-8 ${pieces > 0 ? 'bottom-[calc(var(--nav-h,0px)+5.25rem)] md:bottom-24' : 'bottom-[calc(var(--nav-h,0px)+0.75rem)] md:bottom-6'}`}>
+      {!goals && !open && !showCart && !adding && pieces === 0 && (
+        <button type="button" onClick={startAdding}
+          className="fixed bottom-[calc(var(--nav-h,0px)+0.75rem)] right-4 z-30 flex h-12 items-center gap-1 rounded-full bg-accent px-5 text-sm font-bold text-accent-ink shadow-lg md:bottom-6 md:right-8">
           <span aria-hidden="true" className="text-lg leading-none">+</span> Add to cart
         </button>
       )}
@@ -421,17 +425,24 @@ export function NeedsCart({ childId, legacyIds = [], kids = [], forDefault = {},
       )}
 
       {/* Room at the end of the page so the cart bar never covers the last lines. */}
-      {!goals && <div aria-hidden="true" className={pieces > 0 ? "h-32" : "h-16"} />}
+      {!goals && <div aria-hidden="true" className="h-16" />}
       {/* The cart bar, above the phone's bottom navigation. */}
       {pieces > 0 && !goals && !open && !showCart && (
+        // The cart bar, with + Add to cart as a round button to its left.
+        <div className="fixed inset-x-3 bottom-[calc(var(--nav-h,0px)+0.75rem)] z-30 mx-auto flex max-w-md items-stretch gap-2 md:bottom-6">
+        {!adding && (
+          <button type="button" onClick={startAdding} aria-label="Add something to the cart"
+            className="flex w-14 shrink-0 items-center justify-center rounded-2xl bg-accent text-2xl font-bold text-accent-ink shadow-lg">+</button>
+        )}
         <button type="button" onClick={() => setShowCart(true)}
-          className="fixed inset-x-3 bottom-[calc(var(--nav-h,0px)+0.75rem)] z-30 mx-auto flex max-w-md items-center justify-between gap-3 rounded-2xl bg-ink py-2 pl-4 pr-2 text-left text-bg shadow-lg md:bottom-6">
+          className="flex min-w-0 flex-1 items-center justify-between gap-3 rounded-2xl bg-ink py-2 pl-4 pr-2 text-left text-bg shadow-lg">
           <span className="flex min-w-0 flex-col">
             <b>Cart · {pieces} piece{pieces === 1 ? '' : 's'}</b>
             <span className="truncate text-xs opacity-75">{lines.map((l) => `${name(l.categoryId)}${l.qty > 1 ? ` ×${l.qty}` : ''}`).join(', ')}</span>
           </span>
           <span className="shrink-0 rounded-xl bg-hi px-4 py-2.5 text-sm font-extrabold text-hi-ink">Check out</span>
         </button>
+        </div>
       )}
 
       {/* One item and size: how many are in the cart. */}
