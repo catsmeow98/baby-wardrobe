@@ -31,11 +31,35 @@ export interface NeedsListRow {
   /** The children here wear the size at different times, so pieces are handed down and the need is the biggest one, not the sum. */
   shared?: boolean;
 }
-type MonthsBy = Record<number, { who: { id: string; initial: string; name: string; tone: number | string }; label: string }[]>;
+type MonthsBy = Record<number, { who: { id: string; initial: string; name: string; tone: number | string }[]; label: string }[]>;
 export interface CellInfo { goal: number; owned: number; incoming: number }
 export interface TypeInfo { name: string; icon: string; group: string }
 
 const GROUP_KEY = 'bw-needs-group';
+const GROUP_EVENT = 'bw-needs-group';
+
+/** "Group by size / item" for the page's ⋯ menu: remembered on this device, and the list follows at once. */
+export function GroupPick() {
+  const [g, setG] = useState<'size' | 'item'>('size');
+  useEffect(() => {
+    try { if (window.localStorage.getItem(GROUP_KEY) === 'item') setG('item'); } catch { /* by size */ }
+  }, []);
+  const pick = (v: 'size' | 'item') => {
+    setG(v);
+    try { window.localStorage.setItem(GROUP_KEY, v); } catch { /* not remembered */ }
+    window.dispatchEvent(new CustomEvent(GROUP_EVENT, { detail: v }));
+  };
+  return (
+    <div className="flex items-center justify-between gap-2 px-3 py-2">
+      <span>Group by</span>
+      <div role="group" aria-label="Group needs by" className="inline-grid w-36 grid-cols-2 gap-1 rounded-xl bg-line/70 p-1 font-bold">
+        {(['size', 'item'] as const).map((v) => (
+          <button key={v} type="button" aria-pressed={g === v} onClick={() => pick(v)} className={`h-8 rounded-lg ${g === v ? 'bg-surface text-ink shadow-sm' : 'text-muted'}`}>{v === 'size' ? 'Size' : 'Item'}</button>
+        ))}
+      </div>
+    </div>
+  );
+}
 
 /**
  * What is still to buy, as a list grouped by size or by item type, made for shopping in a store. The −/+ on each line sets
@@ -77,15 +101,12 @@ export function NeedsCart({ childId, legacyIds = [], kids = [], forDefault = {},
       // No storage: by size.
     }
   }, [initialChip]);
-  const pickGroup = (g: 'size' | 'item') => {
-    setGroup(g);
-    setChip('');
-    try {
-      window.localStorage.setItem(GROUP_KEY, g);
-    } catch {
-      // Not remembered, which is fine.
-    }
-  };
+  // Changed from the page's ⋯ menu (see GroupPick).
+  useEffect(() => {
+    const on = (e: Event) => { setGroup((e as CustomEvent<'size' | 'item'>).detail); setChip(''); };
+    window.addEventListener(GROUP_EVENT, on);
+    return () => window.removeEventListener(GROUP_EVENT, on);
+  }, []);
   // Adding something not on the list, from a section: that section's size (by size) or item type (by item) filled in.
   const [adding, setAdding] = useState<{ categoryId?: string; sizeId?: string } | null>(null);
   const router = useRouter();
@@ -224,7 +245,7 @@ export function NeedsCart({ childId, legacyIds = [], kids = [], forDefault = {},
   const differs = (g: NeedsListRow) => Boolean(g.members && g.members.length > 0);
   /** Each child's months for a size, as initials with months. */
   const whoMonths = (order: number, cls = '') => (monthsBy[order]?.length
-    ? <span className={`inline-flex flex-wrap items-center gap-x-2 gap-y-0.5 font-normal normal-case tracking-normal ${cls}`}>{monthsBy[order].map((m) => <span key={m.who.id} className="inline-flex items-center gap-1"><Initial letter={m.who.initial} name={m.who.name} tone={m.who.tone} />{m.label}</span>)}</span>
+    ? <span className={`inline-flex flex-wrap items-center gap-x-2 gap-y-0.5 font-normal normal-case tracking-normal ${cls}`}>{monthsBy[order].map((m) => <span key={m.who[0].id} className="inline-flex items-center gap-1"><span className="flex gap-0.5">{m.who.map((w) => <Initial key={w.id} letter={w.initial} name={w.name} tone={w.tone} />)}</span>{m.label}</span>)}</span>
     : null);
   const isFolded = (g: NeedsListRow) => (goals ? g.tracked === false || g.goal === 0 : g.need === 0 && inCart(g.categoryId, g.sizeId) === 0);
   // Chips: sizes (grouped by size) or item groups (grouped by item), only ones that have needs.
@@ -251,15 +272,6 @@ export function NeedsCart({ childId, legacyIds = [], kids = [], forDefault = {},
   return (
     <>
       {message && <p role={message.bad ? 'alert' : 'status'} className={`text-sm ${message.bad ? 'text-bad' : 'text-good'}`}>{message.text}</p>}
-      <div className="flex items-center justify-between gap-3">
-        <span className="text-sm text-muted">Group by</span>
-        <div role="group" aria-label="Group needs by" className="inline-grid w-44 grid-cols-2 gap-1 rounded-xl bg-line/70 p-1 text-sm font-bold">
-          {(['size', 'item'] as const).map((g) => (
-            <button key={g} type="button" aria-pressed={group === g} onClick={() => pickGroup(g)}
-              className={`h-8 rounded-lg ${group === g ? 'bg-surface text-ink shadow-sm' : 'text-muted'}`}>{g === 'size' ? 'Size' : 'Item'}</button>
-          ))}
-        </div>
-      </div>
       {chips.length > 1 && (
         <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1" role="group" aria-label={group === 'size' ? 'Size' : 'Item group'}>
           {[{ key: '', label: group === 'size' ? 'All sizes' : 'All' }, ...chips].map((c) => (
@@ -331,8 +343,7 @@ export function NeedsCart({ childId, legacyIds = [], kids = [], forDefault = {},
                       <button type="button" onClick={() => setOpen({ categoryId: g.categoryId, sizeId: g.sizeId, need: g.need, info: { goal: g.goal, owned: g.owned, incoming: g.incoming }, goalRow: g })}
                         className="flex shrink-0 flex-col items-center" aria-label={`Goal for ${name(g.categoryId)} ${g.sizeLabel}: ${goalTotal(g)} (${g.members!.map((m) => `${m.who.name} ${m.tracked ? m.goal : 'none'}`).join(', ')}). Change`}>
                         <span className="text-[11px] font-semibold uppercase tracking-wide text-muted" aria-hidden="true">Goal</span>
-                        <span className="flex items-center gap-1.5 rounded-full border border-line py-1 pl-1.5 pr-2 text-sm font-bold">
-                          <span className="flex gap-0.5">{g.members!.filter((m) => m.tracked && m.goal > 0).map((m) => <Initial key={m.who.id} letter={m.who.initial} name={m.who.name} tone={m.who.tone} />)}</span>
+                        <span className="flex items-center gap-1.5 rounded-full border border-line py-1 pl-3 pr-2 text-sm font-bold">
                           <span className="tabular-nums">{goalTotal(g)}</span>
                           <span className="text-accent" aria-hidden="true">›</span>
                         </span>
@@ -447,6 +458,7 @@ export function NeedsCart({ childId, legacyIds = [], kids = [], forDefault = {},
                   </li>
                 ))}
               </ul>
+              <p className="text-xs text-muted">Goals save as you tap.</p>
               <div className="flex items-center justify-between gap-3 pt-1">
                 <Link className="text-sm text-accent underline" href="/survey?pick=1">Retake goal survey</Link>
                 <button type="button" className={btnCls} onClick={() => setOpen(null)}>Done</button>

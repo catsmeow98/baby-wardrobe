@@ -9,7 +9,7 @@ import { sizeName } from '@/lib/db';
 import { canWear, countsTowardSize, incomingFor, nextFitKids, poolTotals, type GoalProgress } from '@/lib/domain';
 import { Initial } from '@/components/initial';
 import { currentUrl } from '@/lib/back';
-import { NeedsCart } from '@/components/needs-cart';
+import { GroupPick, NeedsCart } from '@/components/needs-cart';
 import { TripCard } from '@/components/trip-card';
 import { ReceiveOrder } from '@/components/receive-order';
 import { LocalTime } from '@/components/local-time';
@@ -94,7 +94,13 @@ export default async function ShoppingPage({ searchParams }: { searchParams: Pro
 
   const typeName = (id: string) => ctx.catById.get(id)?.name ?? 'Item';
   const sizeOf = (id: string) => { const z = ctx.sizeById.get(id); return z ? sizeName(z) : ''; };
-  const tabs: [Tab, string][] = [['need', `Need${needCount ? ` · ${needCount}` : ''}`], ['orders', `Orders${orders.length ? ` · ${orders.length}` : ''}`], ['history', 'History']];
+  // One row of tabs: Shop and Goals are the two views of what is needed, then Orders and History.
+  const tabs: { key: string; label: string; href: string; on: boolean }[] = [
+    { key: 'shop', label: `Shop${needCount ? ` · ${needCount}` : ''}`, href: needHref({ mode: '', all: false }), on: tab === 'need' && mode === 'shop' },
+    { key: 'goals', label: 'Goals', href: needHref({ mode: 'goals' }), on: tab === 'need' && mode === 'goals' },
+    { key: 'orders', label: `Orders${orders.length ? ` · ${orders.length}` : ''}`, href: '/shopping?tab=orders', on: tab === 'orders' },
+    { key: 'history', label: 'History', href: '/shopping?tab=history', on: tab === 'history' },
+  ];
   const allSizes = ctx.sizes.map((z) => ({ sizeId: z.id, label: sizeName(z) }));
   const types = ctx.categories.map((c) => ({ id: c.id, name: c.name, icon: iconForType(c) }));
   // Goals mode: the picked child's goals, or with Everyone, every child's (each row marked with their initial), from each
@@ -148,8 +154,18 @@ export default async function ShoppingPage({ searchParams }: { searchParams: Pro
   }
   const goalList = merged.sort((a, b) => a.sizeOrder - b.sizeOrder || (ctx.catById.get(a.categoryId)?.sort_order ?? 0) - (ctx.catById.get(b.categoryId)?.sort_order ?? 0) || (kidOrder.get(a.who?.id ?? '') ?? 0) - (kidOrder.get(b.who?.id ?? '') ?? 0));
   // Each child's expected months in each size they have not outgrown, for labelling sizes when there are several children.
-  const monthsBy: Record<number, { who: Who; label: string }[]> = many
-    ? Object.fromEntries(ctx.sizes.map((z) => [z.sort_order, ctx.children.filter((c) => (!kidF || c.id === kidF.id) && notPast(c.id, z.sort_order) && h.spans.get(c.id)?.[z.sort_order]).map((c) => ({ who: whoOf(c.id), label: h.spans.get(c.id)![z.sort_order].label }))]))
+  // Children with the same months (twins) share one label.
+  const monthsBy: Record<number, { who: Who[]; label: string }[]> = many
+    ? Object.fromEntries(ctx.sizes.map((z) => {
+      const out: { who: Who[]; label: string }[] = [];
+      for (const c of ctx.children) {
+        const sp = h.spans.get(c.id)?.[z.sort_order];
+        if ((kidF && c.id !== kidF.id) || !notPast(c.id, z.sort_order) || !sp) continue;
+        const same = out.find((x) => x.label === sp.label);
+        if (same) same.who.push(whoOf(c.id)); else out.push({ who: [whoOf(c.id)], label: sp.label });
+      }
+      return [z.sort_order, out];
+    }))
     : {};
   const copyFrom = ctx.sizes.filter((z) => goals.some((g) => g.size === z.sort_order && g.target > 0));
   const menuItem = 'rounded-lg px-3 py-2.5 hover:bg-accent-soft';
@@ -161,7 +177,13 @@ export default async function ShoppingPage({ searchParams }: { searchParams: Pro
         <details className="relative">
           <summary className="flex size-10 cursor-pointer list-none items-center justify-center rounded-full border border-line bg-surface text-xl leading-none [&::-webkit-details-marker]:hidden" aria-label="More shopping options">⋯</summary>
           <div className="absolute right-0 z-20 mt-2 flex w-72 flex-col gap-1 rounded-xl border border-line bg-surface p-2 text-sm shadow-lg">
-            {mode === 'goals' ? (
+            {tab === 'need' && <GroupPick />}
+            {tab !== 'need' ? (
+              <div className="flex flex-col gap-2 p-1">
+                <span className="text-muted">Everything still to buy, as text for a note or message.</span>
+                <CopyButton text={listText} label="Copy shopping list" />
+              </div>
+            ) : mode === 'goals' ? (
               <>
                 <Link className={menuItem} href={kidF ? `/survey/start?child=${kidF.id}` : many ? '/survey?pick=1' : '/survey'}>{goals.length ? 'Retake goal survey' : 'Take goal survey'}</Link>
                 <Link className={menuItem} href={needHref({ all: !showAll })}>{showAll ? 'Show only item types with goals' : 'Show all item types'}</Link>
@@ -195,22 +217,13 @@ export default async function ShoppingPage({ searchParams }: { searchParams: Pro
         <TripCard trip={justReceived} typeName={typeName} sizeName={sizeOf} back={here} prompt laterHref={here} />
       )}
 
-      <nav aria-label="Shopping" className="grid grid-cols-3 gap-1 rounded-xl bg-line/70 p-1">
-        {tabs.map(([t, label]) => (
-          <Link key={t} href={t === 'need' ? '/shopping' : `/shopping?tab=${t}`} aria-current={tab === t ? 'page' : undefined}
-            className={`flex h-10 items-center justify-center rounded-lg text-sm font-bold ${tab === t ? 'bg-surface text-ink shadow-sm' : 'text-muted'}`}>{label}</Link>
+      <nav aria-label="Shopping" className="grid grid-cols-4 gap-1 rounded-xl bg-line/70 p-1">
+        {tabs.map((t) => (
+          <Link key={t.key} href={t.href} aria-current={t.on ? 'page' : undefined}
+            className={`flex h-10 items-center justify-center whitespace-nowrap rounded-lg px-1 text-sm font-bold ${t.on ? 'bg-surface text-ink shadow-sm' : 'text-muted'}`}>{t.label}</Link>
         ))}
       </nav>
 
-      {tab === 'need' && (
-        <div className="flex items-center justify-between gap-3">
-          <div role="group" aria-label="Shop or edit goals" className="inline-grid w-48 grid-cols-2 gap-1 rounded-xl border border-line bg-surface p-1 text-sm font-bold">
-            <Link href={needHref({ mode: '' , all: false })} aria-current={mode === 'shop' ? 'true' : undefined} className={`flex h-8 items-center justify-center rounded-lg ${mode === 'shop' ? 'bg-accent text-accent-ink' : 'text-muted'}`}>🛒 Shop</Link>
-            <Link href={needHref({ mode: 'goals' })} aria-current={mode === 'goals' ? 'true' : undefined} className={`flex h-8 items-center justify-center rounded-lg ${mode === 'goals' ? 'bg-hi text-hi-ink' : 'text-muted'}`}>◎ Goals</Link>
-          </div>
-          {mode === 'goals' && <span className="text-right text-xs text-muted">Goals save as you tap</span>}
-        </div>
-      )}
       {tab === 'need' && many && (
         <nav aria-label="Whose needs" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
           <Link href={needHref({ kid: null })} aria-current={!kidF ? 'true' : undefined}

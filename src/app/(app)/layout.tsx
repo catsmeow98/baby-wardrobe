@@ -1,8 +1,7 @@
-import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { Nav } from './nav';
-import { SettingsLink } from '@/components/settings-link';
+import { AppHeader } from '@/components/settings-link';
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   // The middleware already redirects signed-out visitors. This is the second check, close to the data.
@@ -16,13 +15,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const accountName = meta.full_name || meta.name || (user.email ?? '').split('@')[0] || 'Account';
 
   return (
-    <div className="mx-auto max-w-4xl px-4 pb-[calc(7rem+var(--safe-bottom))] md:pb-16">
-      <header className="flex items-center justify-between gap-3 pt-3">
-        <Link href="/dashboard" className="font-display text-xl font-bold">Baby Wardrobe</Link>
-        <SettingsLink accountName={accountName} />
-      </header>
+    <div className="relative mx-auto max-w-4xl px-4 pb-[calc(7rem+var(--safe-bottom))] md:pb-16">
+      <AppHeader accountName={accountName} />
       <Nav />
-      <main className="flex flex-col gap-6 pt-4 md:pt-6">{children}</main>
+      {/* On a phone the first row of each page leaves room for the gear in its corner (see AppHeader). */}
+      <main className="flex flex-col gap-6 pt-4 max-md:[&>*:first-child]:pr-12 md:pt-6">{children}</main>
     </div>
   );
 }
