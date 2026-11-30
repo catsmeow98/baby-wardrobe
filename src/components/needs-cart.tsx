@@ -247,37 +247,33 @@ export function NeedsCart({ childId, legacyIds = [], kids = [], forDefault = {},
   // A line's goal: the household's with several children (already combined), else the child's.
   const goalTotal = (g: NeedsListRow) => (g.tracked === false ? 0 : g.goal);
   type Member = NonNullable<NeedsListRow['members']>[number];
-  /**
-   * A household line's children for its sheet. Children in the size at the same time (twins) form a group; groups at different
-   * times hand pieces down, so the goal is the bigger group's. With one group there is nothing to explain: plain rows. With
-   * more, each group gets a heading (its months, "together" for two or more, its goal) and the bigger group is named below.
-   * Children not counted (no goal, or later than the time picked) follow as plain rows.
-   */
-  const memberGroups = (members: Member[], row: (m: Member, months: boolean) => React.ReactNode) => {
-    const counted = members.filter((m) => !m.later && m.tracked && m.goal > 0);
+  /** Children in the size at the same time (twins) form a group; groups wear it at different times. Soonest first. */
+  const groupsOf = (counted: Member[]) => {
     const groups: Member[][] = [];
     for (const m of counted) {
       const g = groups.find((x) => m.pool && x[0].pool === m.pool);
       if (g) g.push(m); else groups.push([m]);
     }
+    return groups.sort((x, y) => (x[0].start ?? '').localeCompare(y[0].start ?? ''));
+  };
+  /**
+   * Goals sheet rows. With one group (one child, twins) just the rows, months on each. With more, a small heading per group
+   * (its months, "together" for two or more); children not counted (no goal yet) follow as plain rows.
+   */
+  const memberGroups = (members: Member[], row: (m: Member, months: boolean) => React.ReactNode) => {
+    const counted = members.filter((m) => !m.later && m.tracked && m.goal > 0);
+    const groups = groupsOf(counted);
     if (groups.length < 2) return <ul className="flex flex-col">{members.map((m) => row(m, true))}</ul>;
     const rest = members.filter((m) => !counted.includes(m));
-    const sum = (g: Member[]) => g.reduce((t, m) => t + m.goal, 0);
-    // Soonest first.
-    groups.sort((x, y) => (x[0].start ?? '').localeCompare(y[0].start ?? ''));
     return (
-      <div className="flex flex-col gap-2">
+      <div className="flex flex-col gap-1">
         {groups.map((g) => (
           <div key={g[0].who.id}>
-            <div className="flex items-center justify-between gap-2 text-xs font-semibold uppercase tracking-wide text-muted">
-              <span>{[...new Set(g.map((m) => m.months).filter(Boolean))].join(', ') || 'When unknown'}{g.length > 1 ? ' · together' : ''}</span>
-              <span className="tabular-nums">{sum(g)}</span>
-            </div>
-            <ul className="flex flex-col pl-2">{g.map((m) => row(m, false))}</ul>
+            <p className="pt-1 text-xs text-muted">{[...new Set(g.map((m) => m.months).filter(Boolean))].join(', ') || 'When unknown'}{g.length > 1 ? ' · together' : ''}</p>
+            <ul className="flex flex-col">{g.map((m) => row(m, false))}</ul>
           </div>
         ))}
         {rest.length > 0 && <ul className="flex flex-col">{rest.map((m) => row(m, true))}</ul>}
-        <p className="text-xs text-muted">Goal {Math.max(...groups.map(sum))} · the bigger group (clothes get handed down)</p>
       </div>
     );
   };
@@ -442,54 +438,54 @@ export function NeedsCart({ childId, legacyIds = [], kids = [], forDefault = {},
             <span className="text-accent"><ItemIcon itemKey={icon(open.categoryId)} size={40} /></span>
             <div>
               <p className="font-display text-lg font-bold">{name(open.categoryId)}</p>
-              <p className="text-sm text-muted">{sizeLabels[open.sizeId] ?? ''} · {open.need ? `Need ${open.need}` : open.goalRow ? 'Covered' : 'Not needed for your goals'}</p>
-              {openInfo ? (
-                <p className="text-xs text-muted">
-                  Goal {openInfo.goal} · have {Math.min(openInfo.owned, openInfo.goal || openInfo.owned)}
-                  {openInfo.incoming > 0 ? ` · ${openInfo.incoming} on order` : ''} ·{' '}
-                  <button type="button" className="text-accent underline" onClick={() => showCloset(open.categoryId, open.sizeId)}>View closet</button>
-                </p>
-              ) : <p className="text-xs text-muted">Checking the closet…</p>}
+              {/* One line: size, then Goal (Goals) or Need (Shop), what you have, what's coming, and the closet. */}
+              <p className="text-sm text-muted">
+                {sizeLabels[open.sizeId] ?? ''}
+                {open.goalRow ? ` · Goal ${openInfo?.goal ?? goalTotal(open.goalRow)}` : open.need ? ` · Need ${open.need}` : ' · Not needed for your goals'}
+                {openInfo ? <> · have {Math.min(openInfo.owned, openInfo.goal || openInfo.owned)}{openInfo.incoming > 0 ? ` · ${openInfo.incoming} on order` : ''}</> : ' · …'}
+                {' · '}<button type="button" className="text-accent underline" onClick={() => showCloset(open.categoryId, open.sizeId)}>View closet</button>
+              </p>
             </div>
           </div>
           {!open.goalRow && (() => {
-            // Shop: each child's goal here, with when they wear the size.
+            // Shop: one row per group of children who wear the size at the same time: their months, who, and what they need.
+            // The group that needs the most sets the number (bold); the others get its pieces handed down. One child: nothing.
             const row = list.find((g) => g.categoryId === open.categoryId && g.sizeId === open.sizeId);
-            if (!row?.members?.length) return null;
+            const counted = (row?.members ?? []).filter((m) => !m.later && m.tracked && m.goal > 0);
+            if (!row || counted.length < 2) return null;
+            const groups = groupsOf(counted);
+            const needOf = (g: Member[]) => g.reduce((t, m) => t + (row.split?.find((x) => x.name === m.who.name)?.n ?? 0), 0);
+            const top = groups.reduce((best, g) => (needOf(g) > needOf(best) ? g : best), groups[0]);
             return (
-              <div className="rounded-xl border border-line px-3 py-2 text-sm">
-                {memberGroups(row.members, (m, months) => (
-                  <li key={m.who.id} className={`flex items-center justify-between gap-3 border-t border-line py-2 first:border-t-0 ${m.later ? 'opacity-60' : ''}`}>
+              <ul className="flex flex-col text-sm">
+                {groups.map((g) => (
+                  <li key={g[0].who.id} className={`flex items-center justify-between gap-3 py-1.5 ${g === top ? 'font-semibold' : ''}`}>
                     <span className="flex items-center gap-2">
-                      <Initial letter={m.who.initial} name={m.who.name} tone={m.who.tone} />
-                      <span><b>{m.who.name}</b>{months && m.months && <span className="text-muted"> · {m.months}</span>}</span>
+                      <span className="font-normal text-muted">{[...new Set(g.map((m) => m.months).filter(Boolean))].join(', ') || 'When unknown'}</span>
+                      <span className={initialsCls}>{g.map((m) => <Initial key={m.who.id} letter={m.who.initial} name={m.who.name} tone={m.who.tone} />)}</span>
                     </span>
-                    <span className="shrink-0 text-right tabular-nums">
-                      {m.tracked && m.goal > 0 ? `Goal ${m.goal}` : <span className="text-muted">No goal</span>}
-                      {m.later
-                        ? <span className="block text-xs text-muted">later, not counted</span>
-                        : (() => { const n = row.split?.find((x) => x.name === m.who.name)?.n ?? 0; return m.tracked && m.goal > 0 ? <span className={`block text-xs ${n ? 'font-semibold text-warn' : 'text-muted'}`}>{n ? `needs ${n}` : 'covered'}</span> : null; })()}
-                    </span>
+                    {g === top || groups.length === 1
+                      ? <span className="text-warn">{needOf(g) ? `need ${needOf(g)}` : 'covered'}</span>
+                      : <span className="font-normal text-muted">{needOf(g) ? `need ${needOf(g)} · ` : ''}handed down</span>}
                   </li>
                 ))}
-              </div>
+              </ul>
             );
           })()}
           {open.goalRow && differs(open.goalRow) ? (
             <>
               {memberGroups(open.goalRow.members!, (m, months) => (
-                <li key={m.who.id} className="flex min-h-14 items-center justify-between gap-3 border-t border-line py-2 first:border-t-0">
-                  <span className="flex items-center gap-2">
-                    <Initial letter={m.who.initial} name={m.who.name} tone={m.who.tone} size="md" />
-                    <span className="flex flex-col"><b>{m.who.name}</b>{months && m.months && <span className="text-xs text-muted">{m.months}</span>}</span>
+                <li key={m.who.id} className="flex min-h-12 items-center justify-between gap-3 border-t border-line/60 py-1.5 first:border-t-0">
+                  <span className="flex min-w-0 items-center gap-2">
+                    <Initial letter={m.who.initial} name={m.who.name} tone={m.who.tone} />
+                    <span className="truncate"><b>{m.who.name}</b>{months && m.months && <span className="text-xs text-muted"> · {m.months}</span>}</span>
                   </span>
                   <GoalStepper key={`sheet:${open.categoryId}:${open.sizeId}:${m.who.id}`} childId={m.who.id} categoryId={open.categoryId} sizeId={open.sizeId}
                     target={m.tracked ? m.goal : null} label={`${m.who.name}’s ${name(open.categoryId)} ${open.goalRow!.sizeLabel}`} />
                 </li>
               ))}
-              <p className="text-xs text-muted">Goals save as you tap.</p>
               <div className="flex items-center justify-between gap-3 pt-1">
-                <Link className="text-sm text-accent underline" href="/survey?pick=1">Retake goal survey</Link>
+                <span className="text-xs text-muted">Saves as you tap · <Link className="text-accent underline" href="/survey?pick=1">Retake survey</Link></span>
                 <button type="button" className={btnCls} onClick={() => setOpen(null)}>Done</button>
               </div>
             </>
@@ -517,10 +513,13 @@ export function NeedsCart({ childId, legacyIds = [], kids = [], forDefault = {},
             <button type="button" className={stepBtn} aria-label="One more" disabled={inCart(open.categoryId, open.sizeId) >= MAX_IN_CART}
               onClick={() => set(open.categoryId, open.sizeId, inCart(open.categoryId, open.sizeId) + 1)}>+</button>
           </div>
-          <p className="text-center text-sm text-muted">
-            {open.need === 0 ? 'Extra: this is beyond your goals, and that is fine.'
-              : leftToFind(open.need, inCart(open.categoryId, open.sizeId)) === 0 ? 'That covers it.' : `${leftToFind(open.need, inCart(open.categoryId, open.sizeId))} still to find.`}
-          </p>
+          {/* Only once something is in the cart: with none, it would just repeat the need. */}
+          {inCart(open.categoryId, open.sizeId) > 0 && (
+            <p className="text-center text-sm text-muted">
+              {open.need === 0 ? 'Extra: this is beyond your goals, and that is fine.'
+                : leftToFind(open.need, inCart(open.categoryId, open.sizeId)) === 0 ? 'That covers it.' : `${leftToFind(open.need, inCart(open.categoryId, open.sizeId))} still to find.`}
+            </p>
+          )}
           <div className="flex items-center justify-between gap-3 pt-1">
             {inCart(open.categoryId, open.sizeId) > 0
               ? <button type="button" className="text-sm text-bad underline" onClick={() => { set(open.categoryId, open.sizeId, 0); setOpen(null); }}>Remove from cart</button>
