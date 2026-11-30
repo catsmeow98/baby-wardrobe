@@ -28,7 +28,7 @@ export interface NeedsListRow {
    * Goals with several children: every child who has not outgrown the size, with their own goal and expected months. The
    * line's goal is the household's (see poolTotals) and tapping it opens a stepper per child.
    */
-  members?: { who: { id: string; initial: string; name: string; tone: number | string }; goal: number; tracked: boolean; months?: string; later?: boolean; pool?: string }[];
+  members?: { who: { id: string; initial: string; name: string; tone: number | string }; goal: number; tracked: boolean; months?: string; start?: string; later?: boolean; pool?: string }[];
   /** The children here wear the size at different times, so pieces are handed down and the need is the biggest one, not the sum. */
   shared?: boolean;
 }
@@ -246,23 +246,40 @@ export function NeedsCart({ childId, legacyIds = [], kids = [], forDefault = {},
   const goals = mode === 'goals';
   // A line's goal: the household's with several children (already combined), else the child's.
   const goalTotal = (g: NeedsListRow) => (g.tracked === false ? 0 : g.goal);
+  type Member = NonNullable<NeedsListRow['members']>[number];
   /**
-   * Why a household line's goal is what it is: children in the size at the same time add up (twins); groups at different
-   * times hand pieces down, so the biggest group counts. Children not counted (later, or no goal) are left out.
+   * A household line's children for its sheet. Children in the size at the same time (twins) form a group; groups at different
+   * times hand pieces down, so the goal is the bigger group's. With one group there is nothing to explain: plain rows. With
+   * more, each group gets a heading (its months, "together" for two or more, its goal) and the bigger group is named below.
+   * Children not counted (no goal, or later than the time picked) follow as plain rows.
    */
-  const poolNote = (members: NonNullable<NeedsListRow['members']>, size: string): string | null => {
+  const memberGroups = (members: Member[], row: (m: Member, months: boolean) => React.ReactNode) => {
     const counted = members.filter((m) => !m.later && m.tracked && m.goal > 0);
-    if (!counted.length) return null;
-    const groups: (typeof counted)[] = [];
+    const groups: Member[][] = [];
     for (const m of counted) {
       const g = groups.find((x) => m.pool && x[0].pool === m.pool);
       if (g) g.push(m); else groups.push([m]);
     }
-    const names = (g: typeof counted) => (g.length <= 2 ? g.map((m) => m.who.name).join(' and ') : `${g.slice(0, -1).map((m) => m.who.name).join(', ')} and ${g[g.length - 1].who.name}`);
-    const sum = (g: typeof counted) => g.reduce((t, m) => t + m.goal, 0);
-    if (groups.length === 1) return counted.length > 1 ? `${names(counted)} wear ${size} at the same time, so their goals add up: ${sum(counted)}.` : null;
-    const parts = groups.map((g) => (g.length > 1 ? `${names(g)} together (${sum(g)})` : `${g[0].who.name} (${g[0].goal})`));
-    return `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]} wear ${size} at different times, so pieces get handed down. The goal is the biggest of these: ${Math.max(...groups.map(sum))}.`;
+    if (groups.length < 2) return <ul className="flex flex-col">{members.map((m) => row(m, true))}</ul>;
+    const rest = members.filter((m) => !counted.includes(m));
+    const sum = (g: Member[]) => g.reduce((t, m) => t + m.goal, 0);
+    // Soonest first.
+    groups.sort((x, y) => (x[0].start ?? '').localeCompare(y[0].start ?? ''));
+    return (
+      <div className="flex flex-col gap-2">
+        {groups.map((g) => (
+          <div key={g[0].who.id}>
+            <div className="flex items-center justify-between gap-2 text-xs font-semibold uppercase tracking-wide text-muted">
+              <span>{[...new Set(g.map((m) => m.months).filter(Boolean))].join(', ') || 'When unknown'}{g.length > 1 ? ' · together' : ''}</span>
+              <span className="tabular-nums">{sum(g)}</span>
+            </div>
+            <ul className="flex flex-col pl-2">{g.map((m) => row(m, false))}</ul>
+          </div>
+        ))}
+        {rest.length > 0 && <ul className="flex flex-col">{rest.map((m) => row(m, true))}</ul>}
+        <p className="text-xs text-muted">Goal {Math.max(...groups.map(sum))} · the bigger group (clothes get handed down)</p>
+      </div>
+    );
   };
   // A household line: one goal for everyone, changed per child in its sheet.
   const differs = (g: NeedsListRow) => Boolean(g.members && g.members.length > 0);
@@ -440,12 +457,12 @@ export function NeedsCart({ childId, legacyIds = [], kids = [], forDefault = {},
             const row = list.find((g) => g.categoryId === open.categoryId && g.sizeId === open.sizeId);
             if (!row?.members?.length) return null;
             return (
-              <ul className="flex flex-col rounded-xl border border-line px-3 py-1 text-sm">
-                {row.members.map((m) => (
+              <div className="rounded-xl border border-line px-3 py-2 text-sm">
+                {memberGroups(row.members, (m, months) => (
                   <li key={m.who.id} className={`flex items-center justify-between gap-3 border-t border-line py-2 first:border-t-0 ${m.later ? 'opacity-60' : ''}`}>
                     <span className="flex items-center gap-2">
                       <Initial letter={m.who.initial} name={m.who.name} tone={m.who.tone} />
-                      <span><b>{m.who.name}</b>{m.months && <span className="text-muted"> · {m.months}</span>}</span>
+                      <span><b>{m.who.name}</b>{months && m.months && <span className="text-muted"> · {m.months}</span>}</span>
                     </span>
                     <span className="shrink-0 text-right tabular-nums">
                       {m.tracked && m.goal > 0 ? `Goal ${m.goal}` : <span className="text-muted">No goal</span>}
@@ -455,30 +472,21 @@ export function NeedsCart({ childId, legacyIds = [], kids = [], forDefault = {},
                     </span>
                   </li>
                 ))}
-                <li className="border-t border-line py-2 text-xs text-muted">
-                  {poolNote(row.members, row.sizeLabel) ?? 'Change goals in Goals.'}
-                </li>
-              </ul>
+              </div>
             );
           })()}
           {open.goalRow && differs(open.goalRow) ? (
             <>
-              <p className="rounded-xl bg-accent-soft px-3 py-2 text-sm">
-                {poolNote(open.goalRow.members!, open.goalRow.sizeLabel) ?? <>Household goal: <b>{goalTotal(open.goalRow)}</b>. Set a goal for each child who will wear {open.goalRow.sizeLabel}.</>}
-                {' '}A piece only covers one child at a time, so one that fits but is worn by another child then doesn&apos;t count here.
-              </p>
-              <ul className="flex flex-col">
-                {open.goalRow.members!.map((m) => (
-                  <li key={m.who.id} className="flex min-h-14 items-center justify-between gap-3 border-t border-line py-2 first:border-t-0">
-                    <span className="flex items-center gap-2">
-                      <Initial letter={m.who.initial} name={m.who.name} tone={m.who.tone} size="md" />
-                      <span className="flex flex-col"><b>{m.who.name}</b>{m.months && <span className="text-xs text-muted">{m.months}</span>}</span>
-                    </span>
-                    <GoalStepper key={`sheet:${open.categoryId}:${open.sizeId}:${m.who.id}`} childId={m.who.id} categoryId={open.categoryId} sizeId={open.sizeId}
-                      target={m.tracked ? m.goal : null} label={`${m.who.name}’s ${name(open.categoryId)} ${open.goalRow!.sizeLabel}`} />
-                  </li>
-                ))}
-              </ul>
+              {memberGroups(open.goalRow.members!, (m, months) => (
+                <li key={m.who.id} className="flex min-h-14 items-center justify-between gap-3 border-t border-line py-2 first:border-t-0">
+                  <span className="flex items-center gap-2">
+                    <Initial letter={m.who.initial} name={m.who.name} tone={m.who.tone} size="md" />
+                    <span className="flex flex-col"><b>{m.who.name}</b>{months && m.months && <span className="text-xs text-muted">{m.months}</span>}</span>
+                  </span>
+                  <GoalStepper key={`sheet:${open.categoryId}:${open.sizeId}:${m.who.id}`} childId={m.who.id} categoryId={open.categoryId} sizeId={open.sizeId}
+                    target={m.tracked ? m.goal : null} label={`${m.who.name}’s ${name(open.categoryId)} ${open.goalRow!.sizeLabel}`} />
+                </li>
+              ))}
               <p className="text-xs text-muted">Goals save as you tap.</p>
               <div className="flex items-center justify-between gap-3 pt-1">
                 <Link className="text-sm text-accent underline" href="/survey?pick=1">Retake goal survey</Link>
