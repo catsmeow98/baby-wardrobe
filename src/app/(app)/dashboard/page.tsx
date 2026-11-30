@@ -70,6 +70,20 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   // Each hand-down is for one child or several in the same size (twins): "Tessa and Nessa".
   const namesOf = (key: string) => { const n = key.split(',').map(nameOfKid); return n.length <= 2 ? n.join(' and ') : `${n.slice(0, -1).join(', ')} and ${n[n.length - 1]}`; };
   const pcs = (list: readonly { quantity: number }[]) => { const n = list.reduce((t, i) => t + i.quantity, 0); return `${n} piece${n === 1 ? '' : 's'}`; };
+  // Packing away and unpacking don't flip-flop: a piece is only suggested for packing away when the child grows into it more
+  // than two months from now, and stored pieces are only suggested for unpacking within a month of the child's next size.
+  const daysUntil = (iso: string | undefined) => (iso ? (new Date(`${iso}T00:00:00Z`).getTime() - Date.now()) / 86400000 : null);
+  const growsInAt = (kidId: string, i: { fitFrom: number | null }) => {
+    const r = ctx.sizesOf.get(kidId);
+    const size = Math.max(i.fitFrom ?? 0, (r?.to ?? r?.from ?? 0) + 1);
+    return daysUntil(h.spans.get(kidId)?.[size]?.start);
+  };
+  const PACK_AFTER_DAYS = 60;
+  const UNPACK_WITHIN_DAYS = 30;
+  for (const [key, list] of hd.store) {
+    const kept = list.filter((i) => key.split(',').every((id) => { const d = growsInAt(id, i); return d === null || d > PACK_AFTER_DAYS; }));
+    if (kept.length) hd.store.set(key, kept); else hd.store.delete(key);
+  }
   const handDownGroups: HandDownGroup[] = [
     ...[...hd.store.entries()].map(([key, list]) => ({
       key: `store:${key}`, childId: key.split(','), mode: 'store' as const, ids: list.map((i) => i.id),
@@ -132,6 +146,9 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
     const r = range(kid.id);
     if (r.from === null) return [];
     const next = (r.to ?? r.from) + 1;
+    // Only close to the move: within a month of the next size (no dates known: as before).
+    const d = daysUntil(h.spans.get(kid.id)?.[next]?.start ?? t?.next?.date);
+    if (d !== null && d > UNPACK_WITHIN_DAYS) return [];
     const wears = ctx.kids.find((k) => k.id === kid.id)?.wears ?? 'any';
     const list = items.filter((i) => i.status === 'stored' && i.fitFrom !== null && i.fitTo !== null && i.fitFrom <= next && next <= i.fitTo && canWear(wears, i.gender));
     const n = list.reduce((s, i) => s + i.quantity, 0);
