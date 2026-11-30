@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   CATEGORY_NAMES, CAT_KEYS, FREQ_KEYS, SURVEY_SIZES, answersToParams, comboToString, defaultAnswers, defaultSizes, defaultStages, gearQty, monthClass, parseAnswers,
-  parseCombo, laterSizes, weekCover, effectiveStages, normalizeGroups, typicalFor, seasonForSize, seasonOfMonth, sizeWindow, suggest, suggestAll, suggestGear, type Answers, type Combo, type Freq,
+  parseCombo, laterSizes, weekCover, copyAnswers, effectiveStages, normalizeGroups, typicalFor, seasonForSize, seasonOfMonth, sizeWindow, suggest, suggestAll, suggestGear, type Answers, type Combo, type Freq,
 } from './survey';
 
 const base = (): Answers => defaultAnswers(0);
@@ -455,4 +455,39 @@ test('weekCover flags days that do not make a week', () => {
 
 test('typical day answers make a week for every size', () => {
   for (const s of [0, 2, 4, 7]) assert.equal(weekCover(typicalFor(s).day).fits, true);
+});
+
+test('copying a sibling keeps their routine on this child sizes, filling unanswered sizes from the nearest one', () => {
+  const sib = defaultAnswers(3, [4, 5]);
+  sib.laundry = 9;
+  sib.changes = 'three-plus';
+  sib.stages[5].day = [combo('7', 'romper')];
+  sib.stages[5].gear = ['coat'];
+  sib.groups = { sleep: [[4], [5]], day: [[5], [4]], dressy: [[4, 5]] };
+  const mine = defaultAnswers(8, [6, 7]);
+  const out = copyAnswers(sib, mine);
+  assert.equal(out.laundry, 9);
+  assert.equal(out.changes, 'three-plus');
+  assert.equal(out.birthMonth, 8);
+  assert.deepEqual(out.sizes, [6, 7]);
+  assert.deepEqual(out.stages[5].day, [combo('7', 'romper')]); // answered
+  assert.deepEqual(out.stages[4].day, typicalFor(4).day); // its own round, left typical
+  assert.deepEqual(out.stages[6].day, typicalFor(6).day); // toddler band: none answered
+  assert.deepEqual(out.stages[3].day, typicalFor(3).day);
+  const near = copyAnswers({ ...sib, sizes: [5] }, defaultAnswers(0, [4]));
+  assert.deepEqual(near.stages[4].day, [combo('7', 'romper')]); // nearest in the same band
+  assert.deepEqual(near.stages[4].gear, []); // seasonal clothes follow the months
+});
+
+test('copied answers keep each size its own outfits through the rounds', () => {
+  const sib = defaultAnswers(3, [6, 7]);
+  sib.groups = undefined;
+  sib.stages[6].day = [combo('7', 'romper')];
+  sib.stages[7].day = [combo('7', 'top', 'pants')];
+  const out = copyAnswers(sib, defaultAnswers(0, [6, 7]));
+  const eff = effectiveStages(out);
+  assert.deepEqual(eff[6].day, [combo('7', 'romper')]);
+  assert.deepEqual(eff[7].day, [combo('7', 'top', 'pants')]);
+  assert.deepEqual(out.groups?.day, [[6], [7]]);
+  assert.deepEqual(out.groups?.sleep, [[6, 7]]);
 });

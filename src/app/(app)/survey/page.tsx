@@ -6,7 +6,7 @@ import { FormMessage } from '@/components/form-message';
 import { SurveyResults } from '@/components/survey-results';
 import { SurveyWizard } from '@/components/survey-wizard';
 import { btnCls, btnGhostCls } from '@/components/ui';
-import { OUTFIT_OCCASIONS, SURVEY_SIZES, allTogether, typicalFor, answersToParams, defaultSizes, displaySize, normalizeGroups, parseAnswers, sizeWindow } from '@/lib/domain';
+import { OUTFIT_OCCASIONS, SURVEY_SIZES, allTogether, copyAnswers, answersToParams, defaultSizes, displaySize, normalizeGroups, parseAnswers, sizeWindow } from '@/lib/domain';
 import { SIZE_KINDS, sizeStepId } from '@/lib/survey-flow';
 import { applySurvey } from './actions';
 import { safeBackAny } from '@/lib/back';
@@ -48,7 +48,8 @@ export default async function SurveyPage({ searchParams }: { searchParams: Promi
   // size, seasonal clothes), but this child's own birth month and sizes. A size the sibling never answered starts typical.
   const copyFrom = ctx.everyone && first(sp.copy) ? ctx.children.find((c) => c.id === first(sp.copy) && c.id !== child?.id && c.survey_answers) : undefined;
   const copied = copyFrom ? new URLSearchParams(copyFrom.survey_answers!) : null;
-  const copiedSizes = copied ? copied.getAll('size').map(Number) : [];
+  // The sibling's answers as they saved them (their sizes), before they are put onto this child's sizes.
+  const sibling = copied ? parseAnswers((k) => copied.get(k), (k) => copied.getAll(k)) : null;
   if (copied) for (const k of ['birth', 'size', 'draft', 'step']) copied.delete(k);
   const saved = copied ?? (child?.survey_answers ? new URLSearchParams(child.survey_answers) : null);
   // Siblings whose answers can be copied, offered at the start.
@@ -62,8 +63,8 @@ export default async function SurveyPage({ searchParams }: { searchParams: Promi
     const v = sp[k];
     return v === undefined ? [] : Array.isArray(v) ? v : [v];
   };
-  const answers = parseAnswers(get, getAll, defaultBirthMonth(child?.birth_date ?? child?.due_date ?? undefined), defaultSizes(ctx.currentSize));
-  if (copied) for (const s of answers.sizes) if (!copiedSizes.includes(s)) answers.stages[s] = typicalFor(s);
+  const parsed = parseAnswers(get, getAll, defaultBirthMonth(child?.birth_date ?? child?.due_date ?? undefined), defaultSizes(ctx.currentSize));
+  const answers = sibling ? copyAnswers(sibling, parsed) : parsed;
   // From Home's "Set goals for 9-12M": plan just that size.
   const only = Number(first(sp.only));
   if (first(sp.only) !== undefined && SURVEY_SIZES.includes(only) && first(sp.touched) === undefined) {
@@ -87,7 +88,7 @@ export default async function SurveyPage({ searchParams }: { searchParams: Promi
         note={<>
           {whose}
           {draft && <p className="rounded-lg bg-accent-soft px-3 py-2 text-sm text-accent">Picking up where you left off. Your saved answers are filled in.</p>}
-          {copyFrom && <p className="rounded-lg bg-accent-soft px-3 py-2 text-sm text-accent">Started from {copyFrom.name}&apos;s answers. The birth month and sizes are {child?.name}&apos;s own. Change anything that differs.</p>}
+          {copyFrom && <p className="rounded-lg bg-accent-soft px-3 py-2 text-sm text-accent">Started from {copyFrom.name}&apos;s answers. The birth month and sizes are {child?.name}&apos;s own. Sizes {copyFrom.name} didn&apos;t answer use the nearest size {copyFrom.name} did. Change anything that differs.</p>}
           {copyable.length > 0 && (
             <p className="flex flex-wrap items-center gap-2 text-sm text-muted">
               Copy all answers from

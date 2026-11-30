@@ -286,7 +286,36 @@ const TYPICAL: readonly StageAnswers[] = [
     swaps: { day: [sw('top', 'lst'), sw('shorts', 'pants')], dressy: [sw('dress', 'ldress')] },
   },
 ];
-export const typicalFor = (size: number): StageAnswers => cloneStage(TYPICAL[size <= 1 ? 0 : size <= 3 ? 1 : size <= 5 ? 2 : 3]);
+/** Which typical routine a size starts from: 0 newborn and 0-3M, 1 to 9M, 2 to 18M, 3 toddlers. */
+export const typicalBand = (size: number): number => (size <= 1 ? 0 : size <= 3 ? 1 : size <= 5 ? 2 : 3);
+export const typicalFor = (size: number): StageAnswers => cloneStage(TYPICAL[typicalBand(size)]);
+
+/**
+ * Answers copied from a sibling onto this child's: the sibling's laundry, outfit changes, spares, weather and rounds, with
+ * this child's birth month and sizes. Every size gets outfits, so any size ticked later is filled too: the sibling's own
+ * answers where they answered that size, else those of the sibling's nearest answered size with the same kind of routine
+ * (a toddler's outfits are not a newborn's), else typical ones. Seasonal clothes are only kept where the sibling answered
+ * the size, since they follow the months.
+ */
+export function copyAnswers(from: Answers, mine: Answers): Answers {
+  const stages: Record<number, StageAnswers> = {};
+  for (const s of SURVEY_SIZES) {
+    if (from.sizes.includes(s)) { stages[s] = cloneStage(effectiveStages(from)[s]); continue; }
+    const near = [...from.sizes].filter((x) => typicalBand(x) === typicalBand(s)).sort((p, q) => Math.abs(p - s) - Math.abs(q - s) || p - q)[0];
+    stages[s] = near === undefined ? typicalFor(s) : { ...cloneStage(effectiveStages(from)[near]), gear: [] };
+  }
+  // Rounds: for each question, this child's sizes whose copied answers match (and share a kind of routine) go together.
+  const sizes = [...mine.sizes].sort((p, q) => p - q);
+  const groups = Object.fromEntries(OUTFIT_OCCASIONS.map((occ) => {
+    const rounds: number[][] = [];
+    for (const s of sizes) {
+      const r = rounds.find((g) => typicalBand(g[0]) === typicalBand(s) && partText(stages[g[0]], occ) === partText(stages[s], occ));
+      if (r) r.push(s); else rounds.push([s]);
+    }
+    return [occ, rounds];
+  })) as Record<Occasion, number[][]>;
+  return { ...from, birthMonth: mine.birthMonth, sizes, groups, stages };
+}
 
 const outfitsText = (st: StageAnswers) => JSON.stringify([st.sleep, st.day, st.dressy, st.pj]);
 
