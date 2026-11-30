@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import { getContext } from '@/lib/context';
 import { NoChild } from '@/components/no-child';
 import { SetupBanner } from '@/components/setup-banner';
-import { btnCls, btnGhostCls } from '@/components/ui';
+import { btnGhostCls } from '@/components/ui';
 import { FormMessage } from '@/components/form-message';
 import { sizeName } from '@/lib/db';
 import { loadSizeMonths } from '@/lib/size-months';
@@ -19,9 +19,9 @@ import { loadOpenOrders } from '@/lib/orders-data';
 import { iconForType } from '@/lib/item-icons';
 import { NeedBadge } from '@/components/needs-cart';
 import { AddToCart } from '@/components/add-to-cart';
-import { HandDowns, type HandDownGroup } from '@/components/hand-down';
+import { HandDownRows, type HandDownGroup } from '@/components/hand-down';
 import { initialOf, loadHousehold } from '@/lib/household-data';
-import { Initial } from '@/components/initial';
+import { Initial, initialsCls } from '@/components/initial';
 
 export const metadata: Metadata = { title: 'Home' };
 
@@ -129,8 +129,6 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
     const n = list.reduce((s, i) => s + i.quantity, 0);
     return n ? [{ kid, n, next, when: t?.next ? monthOf(t.next.date) : null }] : [];
   });
-  // Pieces on the way across open orders.
-  const onTheWay = orders.reduce((s, o) => s + o.outstanding, 0);
   // A new size coming up (within about two months, by the forecast): set its goals, or look over the ones already set.
   const soon = nowCards.flatMap(({ kid, t }) => {
     if (!t?.next || !SURVEY_SIZES.includes(t.next.size)) return [];
@@ -151,17 +149,14 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   }
   const names = (ks: readonly { name: string }[]) => (ks.length <= 2 ? ks.map((k) => k.name).join(' and ') : `${ks.slice(0, -1).map((k) => k.name).join(', ')} and ${ks[ks.length - 1].name}`);
   const Initials = ({ kids: ks }: { kids: readonly { id: string; name: string }[] }) => (
-    <span className="flex gap-0.5">{ks.map((k) => <Initial key={k.id} letter={initialOf(k.name)} name={k.name} tone={ctx.toneOf.get(k.id) ?? 0} size={ks.length > 1 ? undefined : 'md'} />)}</span>
+    <span className={initialsCls}>{ks.map((k) => <Initial key={k.id} letter={initialOf(k.name)} name={k.name} tone={ctx.toneOf.get(k.id) ?? 0} size={ks.length > 1 ? undefined : 'md'} />)}</span>
   );
-  const todo = orders.length + trips.filter((x) => x.id !== justReceived?.id).length + (noPhoto.length ? 1 : 0) + (noFit ? 1 : 0) + (noGoals.length ? 1 : 0) + soon.length;
+  const todo = orders.length + trips.filter((x) => x.id !== justReceived?.id).length + (noPhoto.length ? 1 : 0) + (noFit ? 1 : 0) + (noGoals.length ? 1 : 0) + soon.length + handDownGroups.length + unpackSoon.length;
 
   return (
     <>
       <SetupBanner ctx={ctx} />
-      <div className="flex items-end justify-between gap-3">
-        <h1 className="font-display text-2xl font-bold">{ctx.everyone ? 'Everyone’s wardrobe' : `${child.name}’s wardrobe`}</h1>
-        <Link className={btnCls} href="/closet/bulk?back=%2Fdashboard">+ Add items</Link>
-      </div>
+      <h1 className="sr-only">Home</h1>
       <FormMessage error={sp.error} message={sp.ok} />
 
       {items.length === 0 && (
@@ -169,29 +164,6 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
           <p className="mb-3 text-muted">The closet is empty. Add what {ctx.everyone ? 'the children already have' : `${child.name} already has`}, then set goals.</p>
           <Link className={btnGhostCls} href="/shopping?mode=goals">Set goals</Link>
         </div>
-      )}
-
-      {/* Moving things around the closet: what is arriving, what to unpack soon, and hand-downs to pack away or take out. */}
-      {(handDownGroups.length > 0 || unpackSoon.length > 0 || onTheWay > 0) && (
-        <HandDowns groups={handDownGroups} extra={(unpackSoon.length > 0 || onTheWay > 0) ? (
-          <>
-            {onTheWay > 0 && (
-              <Link href="/shopping?tab=orders" className="flex items-center justify-between gap-3 text-sm">
-                <span><b>{onTheWay} piece{onTheWay === 1 ? '' : 's'} on the way</b> <span className="text-muted">· {orders.length} order{orders.length === 1 ? '' : 's'}</span></span>
-                <span className="text-accent" aria-hidden="true">›</span>
-              </Link>
-            )}
-            {unpackSoon.map(({ kid, n, next, when }) => (
-              <Link key={kid.id} href="/closet?status=stored&f=1" className="flex items-center justify-between gap-3 text-sm">
-                <span className="flex items-center gap-2">
-                  {ctx.children.length > 1 && <Initial letter={initialOf(kid.name)} name={kid.name} tone={ctx.toneOf.get(kid.id)} size="md" />}
-                  <span><b>Unpack soon: {n} stored piece{n === 1 ? '' : 's'}</b> <span className="text-muted">fit {kid.name}&apos;s next size, {ctx.sizeByOrder.get(next)?.label}{when ? `, around ${when}` : ''}</span></span>
-                </span>
-                <span className="text-accent" aria-hidden="true">›</span>
-              </Link>
-            ))}
-          </>
-        ) : undefined} />
       )}
 
       {justReceived && <TripCard trip={justReceived} typeName={typeName} sizeName={sizeOf} back="/dashboard" prompt laterHref="/dashboard" />}
@@ -230,6 +202,13 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
                 note="A few questions about laundry and seasons suggest how many of each to have"
                 action={<Link className="text-sm font-semibold text-accent" href={noGoals.length === 1 ? `/survey/start?child=${noGoals[0].id}` : '/survey?pick=1'}>Start</Link>} />
             )}
+            {/* Hand-downs and stored pieces to unpack before a child's next size. Orders on the way are their own rows above. */}
+            <HandDownRows groups={handDownGroups} icon={box} />
+            {unpackSoon.map(({ kid, n, next, when }) => (
+              <TodoRow key={`unpack-${kid.id}`} icon={box} tone="accent" title={`Unpack soon: ${n} stored piece${n === 1 ? '' : 's'}`}
+                note={`Fit ${kid.name}’s next size, ${ctx.sizeByOrder.get(next)?.label}${when ? `, around ${when}` : ''}`}
+                action={<Link className="text-sm font-semibold text-accent" href="/closet?status=stored&f=1">View</Link>} />
+            ))}
             {noFit > 0 && (
               <TodoRow icon={ruler} tone="muted" title={`${noFit} item${noFit === 1 ? '' : 's'} with no size`}
                 note="They don't count toward goals yet"

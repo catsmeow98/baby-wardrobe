@@ -15,7 +15,7 @@ import { signedUrls } from '@/lib/photos';
 import { FilterSheet, SelectToggle, SortSelect } from '@/components/closet-filters';
 import { currentUrl } from '@/lib/back';
 import { canWear, cardTitle, filterItems, fitStateFor, householdFit, parseTagRange, type FitState, type HouseholdFit } from '@/lib/domain';
-import { Initial } from '@/components/initial';
+import { Initial, initialsCls } from '@/components/initial';
 import { initialOf } from '@/lib/household-data';
 import { tagFitText } from '@/lib/fit-text';
 import { ClosetGrid } from '@/components/closet-grid';
@@ -218,7 +218,7 @@ export default async function ClosetPage({ searchParams }: { searchParams: Promi
           <Link href={link({ who: ['all'] })} aria-current={view === 'all' ? 'true' : undefined} className={chipCls(view === 'all')}>All items</Link>
           <Link href={link({ who: ['fits'] })} aria-current={view === 'fits' ? 'true' : undefined} className={chipCls(view === 'fits')}
             aria-label={`Fits ${ctx.children.map((c) => c.name).join(', ')} or any of them`}>
-            Fits <span className="flex -space-x-1">{ctx.children.map((c) => <Initial key={c.id} letter={initialOf(c.name)} name={c.name} tone={ctx.toneOf.get(c.id)} size="md" />)}</span>
+            Fits <span className={initialsCls}>{ctx.children.map((c) => <Initial key={c.id} letter={initialOf(c.name)} name={c.name} tone={ctx.toneOf.get(c.id)} size="md" />)}</span>
           </Link>
           {ctx.kids.map((k) => (
             <Link key={k.id} href={link({ who: [k.id] })} aria-current={whoKid?.id === k.id ? 'true' : undefined} className={chipCls(whoKid?.id === k.id)}>
@@ -308,7 +308,7 @@ export default async function ClosetPage({ searchParams }: { searchParams: Promi
                       <Pill tone={hf.kind === 'fits' ? 'fits' : hf.kind === 'between' || hf.kind === 'ahead' ? 'notyet' : hf.kind === 'outgrown' ? 'outgrown' : 'unknown'}>
                         <span className="inline-flex items-center gap-1">
                           {{ fits: 'Fits', between: 'Between kids · next', ahead: 'Next for', outgrown: 'Outgrown by all', style: 'Nobody’s style', unknown: 'Size unknown' }[hf.kind]}
-                          {hf.kids.slice(0, 4).map((k) => <Initial key={k.id} letter={initialOf(k.name)} name={k.name} tone={ctx.toneOf.get(k.id) ?? 0} />)}
+                          <span className={initialsCls}>{hf.kids.slice(0, 4).map((k) => <Initial key={k.id} letter={initialOf(k.name)} name={k.name} tone={ctx.toneOf.get(k.id) ?? 0} />)}</span>
                         </span>
                       </Pill>
                     ) : view === 'kid' && many ? null : <Pill tone={state}>{FIT_LABELS[state]}</Pill>}

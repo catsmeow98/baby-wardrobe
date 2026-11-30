@@ -32,7 +32,10 @@ export function AppHeader({ accountName }: { accountName: string }) {
     <>
       <header className={`${home ? 'flex' : 'hidden md:flex'} items-center justify-between gap-3 pt-3`}>
         <Link href="/dashboard" className="font-display text-xl font-bold">Baby Wardrobe</Link>
-        <SettingsLink accountName={accountName} />
+        <span className="flex items-center gap-2">
+          {home && <Link href="/closet/bulk?back=%2Fdashboard" className="flex h-10 items-center rounded-full bg-accent px-4 text-sm font-bold text-accent-ink">+ Add items</Link>}
+          <SettingsLink accountName={accountName} compact={home} />
+        </span>
       </header>
       {!home && <div className="absolute right-4 top-4 z-10 md:hidden"><SettingsLink accountName={accountName} compact /></div>}
     </>

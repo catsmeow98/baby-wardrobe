@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { ItemIcon } from '@/components/item-icon';
 import { Sheet } from '@/components/sheet';
 import { GoalStepper } from '@/components/goal-stepper';
-import { Initial } from '@/components/initial';
+import { Initial, initialsCls } from '@/components/initial';
 import { defaultOrderName } from '@/components/order-select';
 import { btnCls, btnGhostCls, inputCls } from '@/components/ui';
 import { MAX_IN_CART, cartKey, cartLines, cartPieces, cartStorageKey, leftToFind, mergeCarts, parseCart, setInCart, type Cart } from '@/lib/cart';
@@ -245,7 +245,7 @@ export function NeedsCart({ childId, legacyIds = [], kids = [], forDefault = {},
   const differs = (g: NeedsListRow) => Boolean(g.members && g.members.length > 0);
   /** Each child's months for a size, as initials with months. */
   const whoMonths = (order: number, cls = '') => (monthsBy[order]?.length
-    ? <span className={`inline-flex flex-wrap items-center gap-x-2 gap-y-0.5 font-normal normal-case tracking-normal ${cls}`}>{monthsBy[order].map((m) => <span key={m.who[0].id} className="inline-flex items-center gap-1"><span className="flex gap-0.5">{m.who.map((w) => <Initial key={w.id} letter={w.initial} name={w.name} tone={w.tone} />)}</span>{m.label}</span>)}</span>
+    ? <span className={`inline-flex flex-wrap items-center gap-x-2 gap-y-0.5 font-normal normal-case tracking-normal ${cls}`}>{monthsBy[order].map((m) => <span key={m.who[0].id} className="inline-flex items-center gap-1"><span className={initialsCls}>{m.who.map((w) => <Initial key={w.id} letter={w.initial} name={w.name} tone={w.tone} />)}</span>{m.label}</span>)}</span>
     : null);
   const isFolded = (g: NeedsListRow) => (goals ? g.tracked === false || g.goal === 0 : g.need === 0 && inCart(g.categoryId, g.sizeId) === 0);
   // Chips: sizes (grouped by size) or item groups (grouped by item), only ones that have needs.
@@ -278,7 +278,7 @@ export function NeedsCart({ childId, legacyIds = [], kids = [], forDefault = {},
             <button key={c.key} type="button" aria-pressed={chip === c.key} onClick={() => setChip(c.key)}
               className={`flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm ${chip === c.key ? 'border-accent bg-accent text-accent-ink' : 'border-line bg-surface'}`}>
               {c.label}
-              {c.now && c.now.length > 0 && <span className="flex items-center gap-1" aria-label={`${c.now.map((k) => k.name).join(' and ')} now`}>·<span className="flex gap-0.5">{c.now.map((k) => <Initial key={k.id} letter={k.initial} name={k.name} tone={k.tone} />)}</span>now</span>}
+              {c.now && c.now.length > 0 && <span className="flex items-center gap-1" aria-label={`${c.now.map((k) => k.name).join(' and ')} now`}>·<span className={initialsCls}>{c.now.map((k) => <Initial key={k.id} letter={k.initial} name={k.name} tone={k.tone} />)}</span>now</span>}
             </button>
           ))}
         </div>
@@ -468,7 +468,7 @@ export function NeedsCart({ childId, legacyIds = [], kids = [], forDefault = {},
             <>
               <div className="flex flex-wrap items-center justify-center gap-2 py-2 text-sm text-muted">
                 {open.goalRow.twins
-                  ? <span className="flex items-center gap-1">{open.goalRow.twins.map((t) => <Initial key={t.id} letter={t.initial} name={t.name} tone={t.tone} size="md" />)} goal each</span>
+                  ? <span className="flex items-center gap-1"><span className={initialsCls}>{open.goalRow.twins.map((t) => <Initial key={t.id} letter={t.initial} name={t.name} tone={t.tone} size="md" />)}</span> goal each</span>
                   : open.goalRow.who && <span className="flex items-center gap-1"><Initial letter={open.goalRow.who.initial} name={open.goalRow.who.name} tone={open.goalRow.who.tone} size="md" />{open.goalRow.who.name}&apos;s goal</span>}
               </div>
               <div className="flex justify-center">
@@ -640,7 +640,7 @@ export function NeedBadge({ need, split, shared, hasGoal }: { need: number; spli
         // In the size at the same time: each child's own need, by initial.
         ? parts.map((x) => <span key={x.initial + x.name} className="inline-flex items-center gap-0.5"><Initial letter={x.initial} name={x.name} tone={x.tone} /><span className="tabular-nums">{x.n}</span></span>)
         // One child, or children at different times (one purchase covers them in turn): the number, then whose it is.
-        : <><span className="tabular-nums">{need}</span>{parts.length > 0 && <span className="flex gap-0.5">{parts.map((x) => <Initial key={x.initial + x.name} letter={x.initial} name={x.name} tone={x.tone} />)}</span>}</>}
+        : <><span className="tabular-nums">{need}</span>{parts.length > 0 && <span className={initialsCls}>{parts.map((x) => <Initial key={x.initial + x.name} letter={x.initial} name={x.name} tone={x.tone} />)}</span>}</>}
     </span>
   );
 }

@@ -7,7 +7,7 @@ import { FormMessage } from '@/components/form-message';
 import { NoChild } from '@/components/no-child';
 import { sizeName } from '@/lib/db';
 import { canWear, countsTowardSize, incomingFor, nextFitKids, poolTotals, type GoalProgress } from '@/lib/domain';
-import { Initial } from '@/components/initial';
+import { Initial, initialsCls } from '@/components/initial';
 import { currentUrl } from '@/lib/back';
 import { GroupPick, NeedsCart } from '@/components/needs-cart';
 import { TripCard } from '@/components/trip-card';
@@ -285,7 +285,7 @@ export default async function ShoppingPage({ searchParams }: { searchParams: Pro
                 return (
                   <span key={l.item} className="inline-flex items-center gap-1">
                     {i > 0 && <span aria-hidden="true">·</span>}
-                    {forKids.map((kid) => <Initial key={kid.id} letter={initialOf(kid.name)} name={kid.name} tone={ctx.toneOf.get(kid.id)} />)}
+                    <span className={initialsCls}>{forKids.map((kid) => <Initial key={kid.id} letter={initialOf(kid.name)} name={kid.name} tone={ctx.toneOf.get(kid.id)} />)}</span>
                     {typeName(l.categoryId)} {sizeOf(l.sizeId)}{l.ordered > 1 ? ` ×${l.ordered}` : ''}
                   </span>
                 );

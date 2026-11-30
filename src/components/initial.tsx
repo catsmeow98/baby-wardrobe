@@ -35,6 +35,9 @@ export function Initial({ letter, name, tone = 0, size = 'sm' }: { letter: strin
   );
 }
 
+/** Several children's initials together, just touching: each overlaps the next slightly at the edge. */
+export const initialsCls = 'inline-flex shrink-0 -space-x-0.5';
+
 /** A color swatch, for picking a child's color. */
 export function Swatch({ tone }: { tone: string }) {
   return <span aria-hidden="true" className={`inline-block size-5 rounded-full ring-2 ring-surface ${TONES[toneKey(tone)]}`} />;

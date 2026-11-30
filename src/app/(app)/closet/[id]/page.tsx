@@ -13,7 +13,7 @@ import { MAX_PHOTOS_PER_ITEM, signedUrls } from '@/lib/photos';
 import { ItemForm } from '../item-form';
 import { householdFit, whoCanWear } from '@/lib/domain';
 import { HandDownButton } from '@/components/hand-down';
-import { Initial } from '@/components/initial';
+import { Initial, initialsCls } from '@/components/initial';
 import { initialOf } from '@/lib/household-data';
 import { deletePhoto } from '../photo-actions';
 import { deleteItem, saveItem } from '../actions';
@@ -85,7 +85,7 @@ export default async function EditItemPage({
         <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-4">
           <h2 className="text-xs font-semibold uppercase tracking-wide text-muted">Who wears it</h2>
           <p className="flex flex-wrap items-center gap-1.5">
-            {[...hf.kids].map((k) => <Initial key={k.id} letter={initialOf(k.name)} name={k.name} tone={ctx.toneOf.get(k.id)} size="md" />)}
+            <span className={initialsCls}>{[...hf.kids].map((k) => <Initial key={k.id} letter={initialOf(k.name)} name={k.name} tone={ctx.toneOf.get(k.id)} size="md" />)}</span>
             <span>{{
               fits: `Fits ${kidLabel(hf.kids)} now.`,
               between: `Between kids: ${kidLabel(w.past)} ${w.past.length === 1 ? 'has' : 'have'} outgrown it; ${kidLabel(hf.kids)} will grow into it.`,

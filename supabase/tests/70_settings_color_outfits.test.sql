@@ -37,7 +37,12 @@ begin
   insert into public.outfits (child_id, name) values (c1, 'Second') returning id into o;
   insert into public.outfit_items (outfit_id, item_id) values (o, i1);
   perform t.ok((select count(*) from public.outfit_items where item_id = i1) = 2, 'an item can be in several outfits');
-  perform t.fails(format($q$insert into public.outfit_items (outfit_id, item_id) values (%L, %L)$q$, o, i3), 'an outfit cannot hold another child''s item', '42501');
+  -- Outfits belong to the household: a sibling's piece can go in, and an outfit needs no child.
+  insert into public.outfit_items (outfit_id, item_id) values (o, i3);
+  perform t.ok((select count(*) from public.outfit_items where outfit_id = o) = 2, 'an outfit can hold a sibling''s item');
+  insert into public.outfits (name) values ('Everyone') returning id into o;
+  perform t.ok((select owner_id from public.outfits where id = o) = auth.uid(), 'an outfit without a child belongs to the account');
+  insert into public.outfit_items (outfit_id, item_id) values (o, i3);
   perform t.fails($q$insert into public.outfits (child_id, name) values (gen_random_uuid(), 'x')$q$, 'an outfit needs a child of yours', '42501');
   perform t.fails(format($q$insert into public.outfits (child_id, name) values (%L, '  ')$q$, c1), 'an outfit needs a name', '23514');
 end $$;
@@ -64,9 +69,10 @@ begin
   reset role; perform t.as_user('N');
   perform t.ok((select count(*) from public.outfits) = 0 and (select count(*) from public.outfit_items) = 0 and (select count(*) from public.user_settings) = 0, 'another account sees none of it');
 
-  -- deleting a child removes its outfits
+  -- deleting a child keeps the household's outfits (minus that child's pieces)
   reset role; perform t.as_user('M');
   perform t.ok(t.affected(format($q$delete from public.children where id = %L$q$, c1)) = 1, 'a child can be deleted');
-  perform t.ok((select count(*) from public.outfits) = 0, 'its outfits go with it');
+  perform t.ok((select count(*) from public.outfits where id = o) = 1 and (select child_id from public.outfits where id = o) is null, 'outfits made under that child stay');
+  perform t.ok((select count(*) from public.outfit_items where outfit_id = o) = 0, 'that child''s pieces leave them');
 end $$;
 select 'SETTINGS COLOR OUTFITS TESTS PASSED' as result;
