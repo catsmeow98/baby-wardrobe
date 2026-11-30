@@ -195,12 +195,13 @@ export function handDowns(items: readonly InventoryItem[], kids: readonly Kid[])
   const add = (m: Map<string, InventoryItem[]>, k: string, i: InventoryItem) => m.set(k, [...(m.get(k) ?? []), i]);
   for (const i of items) {
     const w = whoCanWear(i, kids);
+    // Keyed by the children it is for (comma-separated ids): twins in the same size share one key.
     if (i.status === 'active' && w.now.length === 0 && w.later.length > 0) {
-      // For the child who gets there first: the one with the largest current size below it.
-      const next = [...w.later].sort((a, b) => (b.from ?? 0) - (a.from ?? 0))[0];
-      add(store, next.id, i);
+      // For whoever gets there first: the largest current size below it (everyone in that size).
+      const top = Math.max(...w.later.map((k) => k.from ?? 0));
+      add(store, w.later.filter((k) => (k.from ?? 0) === top).map((k) => k.id).sort().join(','), i);
     } else if (i.status === 'stored' && w.now.length > 0) {
-      add(unpack, w.now[0].id, i);
+      add(unpack, w.now.map((k) => k.id).sort().join(','), i);
     }
   }
   return { store, unpack };

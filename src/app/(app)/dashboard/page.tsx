@@ -66,15 +66,18 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   const hd: ReturnType<typeof handDowns> = ctx.kids.length > 1 ? handDowns(items, ctx.kids) : { store: new Map(), unpack: new Map() };
   const nameOfKid = (id: string) => ctx.children.find((c) => c.id === id)?.name ?? '';
   const sizesText = (list: readonly { fitTo: number | null }[]) => [...new Set<number>(list.map((i) => i.fitTo).filter((o): o is number => o !== null))].sort((a, b) => a - b).map((o) => ctx.sizeByOrder.get(o)?.label).filter(Boolean).join(', ');
+  // Each hand-down is for one child or several in the same size (twins): "Tessa and Nessa".
+  const namesOf = (key: string) => { const n = key.split(',').map(nameOfKid); return n.length <= 2 ? n.join(' and ') : `${n.slice(0, -1).join(', ')} and ${n[n.length - 1]}`; };
+  const pcs = (list: readonly { quantity: number }[]) => { const n = list.reduce((t, i) => t + i.quantity, 0); return `${n} piece${n === 1 ? '' : 's'}`; };
   const handDownGroups: HandDownGroup[] = [
-    ...[...hd.store.entries()].map(([kid, list]) => ({
-      key: `store:${kid}`, childId: kid, mode: 'store' as const, ids: list.map((i) => i.id),
-      title: `${list.reduce((t, i) => t + i.quantity, 0)} piece${list.reduce((t, i) => t + i.quantity, 0) === 1 ? '' : 's'} nobody fits now are ahead for ${nameOfKid(kid)}`,
-      note: `${sizesText(list)}. Pack them away for ${nameOfKid(kid)}? They stay in the closet as Stored, tagged “For ${nameOfKid(kid)}”, and still count toward goals.`,
+    ...[...hd.store.entries()].map(([key, list]) => ({
+      key: `store:${key}`, childId: key.split(','), mode: 'store' as const, ids: list.map((i) => i.id),
+      title: `${pcs(list)} nobody fits now are ahead for ${namesOf(key)}`,
+      note: `${sizesText(list)}. Pack away for ${namesOf(key)}? They stay in the closet as Stored and still count toward goals.`,
     })),
-    ...[...hd.unpack.entries()].map(([kid, list]) => ({
-      key: `unpack:${kid}`, childId: kid, mode: 'unpack' as const, ids: list.map((i) => i.id),
-      title: `${list.reduce((t, i) => t + i.quantity, 0)} stored piece${list.reduce((t, i) => t + i.quantity, 0) === 1 ? '' : 's'} fit ${nameOfKid(kid)} now`,
+    ...[...hd.unpack.entries()].map(([key, list]) => ({
+      key: `unpack:${key}`, childId: key.split(','), mode: 'unpack' as const, ids: list.map((i) => i.id),
+      title: `${list.length === 1 && list[0].quantity === 1 ? '1 stored piece fits' : `${pcs(list).replace('piece', 'stored piece')} fit`} ${namesOf(key)} now`,
       note: `${sizesText(list)}. Take them out so they show as in use?`,
     })),
   ];

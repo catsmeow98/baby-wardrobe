@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { handDown } from '@/app/(app)/closet/actions';
 import { btnCls, btnGhostCls } from '@/components/ui';
 
-export interface HandDownGroup { key: string; childId: string; mode: 'store' | 'unpack'; ids: string[]; title: string; note: string }
+export interface HandDownGroup { key: string; childId: string | string[]; mode: 'store' | 'unpack'; ids: string[]; title: string; note: string }
 
 const SEEN_KEY = 'bw-handdown-later';
 
