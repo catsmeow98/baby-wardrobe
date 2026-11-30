@@ -312,13 +312,17 @@ export function NeedsCart({ childId, legacyIds = [], kids = [], forDefault = {},
     <>
       {message && <p role={message.bad ? 'alert' : 'status'} className={`text-sm ${message.bad ? 'text-bad' : 'text-good'}`}>{message.text}</p>}
       {/* One row of drop-downs: the page's (whose, how soon), then size or item group. */}
-      {(filters || sizeOpts.length > 1 || itemOpts.length > 1 || !goals) && (
-        <div className="flex flex-wrap items-center gap-2">
-          {/* One way to put anything in the cart, needed or not; starts on the size picked in the filter. */}
-          {!goals && (
-            <button type="button" onClick={() => setAdding({ sizeId: sizeF ? list.find((g) => String(g.sizeOrder) === sizeF)?.sizeId : undefined })}
-              className="flex h-9 shrink-0 items-center rounded-full bg-accent px-3.5 text-sm font-bold text-accent-ink">+ Add to cart</button>
-          )}
+      {/* One way to put anything in the cart, needed or not: a floating button above the cart bar; starts on the size
+          picked in the filter. */}
+      {!goals && !open && !showCart && !adding && (
+        <button type="button" onClick={() => setAdding({ sizeId: sizeF ? list.find((g) => String(g.sizeOrder) === sizeF)?.sizeId : undefined })}
+          className={`fixed right-4 z-30 flex h-12 items-center gap-1 rounded-full bg-accent px-5 text-sm font-bold text-accent-ink shadow-lg md:right-8 ${pieces > 0 ? 'bottom-[calc(var(--nav-h,0px)+5.25rem)] md:bottom-24' : 'bottom-[calc(var(--nav-h,0px)+0.75rem)] md:bottom-6'}`}>
+          <span aria-hidden="true" className="text-lg leading-none">+</span> Add to cart
+        </button>
+      )}
+      {(filters || sizeOpts.length > 1 || itemOpts.length > 1) && (
+        // Every filter the same size: two to a row.
+        <div className="grid grid-cols-2 gap-2">
           {filters}
           {sizeOpts.length > 1 && <FilterSelect label="Size" value={sizeF} onChange={setSizePick} options={[{ value: '', label: 'All sizes' }, ...sizeOpts]} />}
           {itemOpts.length > 1 && <FilterSelect label="Item group" value={itemF} onChange={setItemPick} options={[{ value: '', label: 'All items' }, ...itemOpts]} />}
@@ -417,7 +421,7 @@ export function NeedsCart({ childId, legacyIds = [], kids = [], forDefault = {},
       )}
 
       {/* Room at the end of the page so the cart bar never covers the last lines. */}
-      {pieces > 0 && !goals && <div aria-hidden="true" className="h-16" />}
+      {!goals && <div aria-hidden="true" className={pieces > 0 ? "h-32" : "h-16"} />}
       {/* The cart bar, above the phone's bottom navigation. */}
       {pieces > 0 && !goals && !open && !showCart && (
         <button type="button" onClick={() => setShowCart(true)}

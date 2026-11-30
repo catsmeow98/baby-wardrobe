@@ -14,7 +14,7 @@ export function FilterSelect({ label, value, options, onChange, base }: { label:
   const on = value !== (base ?? options[0]?.value ?? '');
   return (
     <select aria-label={label} value={value} onChange={(e) => onChange(e.target.value)}
-      className={`h-9 min-w-0 max-w-[48%] shrink rounded-full border px-3 pr-8 text-sm sm:max-w-none ${on ? 'border-accent bg-accent-soft font-semibold text-accent' : 'border-line bg-surface'}`}>
+      className={`h-10 w-full min-w-0 truncate rounded-full border px-3 pr-8 text-sm ${on ? 'border-accent bg-accent-soft font-semibold text-accent' : 'border-line bg-surface'}`}>
       {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
     </select>
   );
