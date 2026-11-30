@@ -28,7 +28,7 @@ export interface NeedsListRow {
    * Goals with several children: every child who has not outgrown the size, with their own goal and expected months. The
    * line's goal is the household's (see poolTotals) and tapping it opens a stepper per child.
    */
-  members?: { who: { id: string; initial: string; name: string; tone: number | string }; goal: number; tracked: boolean; months?: string }[];
+  members?: { who: { id: string; initial: string; name: string; tone: number | string }; goal: number; tracked: boolean; months?: string; later?: boolean }[];
   /** The children here wear the size at different times, so pieces are handed down and the need is the biggest one, not the sum. */
   shared?: boolean;
 }
@@ -424,12 +424,12 @@ export function NeedsCart({ childId, legacyIds = [], kids = [], forDefault = {},
             return (
               <ul className="flex flex-col rounded-xl border border-line px-3 py-1 text-sm">
                 {row.members.map((m) => (
-                  <li key={m.who.id} className="flex items-center justify-between gap-3 border-t border-line py-2 first:border-t-0">
+                  <li key={m.who.id} className={`flex items-center justify-between gap-3 border-t border-line py-2 first:border-t-0 ${m.later ? 'opacity-60' : ''}`}>
                     <span className="flex items-center gap-2">
                       <Initial letter={m.who.initial} name={m.who.name} tone={m.who.tone} />
                       <span><b>{m.who.name}</b>{m.months && <span className="text-muted"> · {m.months}</span>}</span>
                     </span>
-                    <span className="shrink-0 tabular-nums">{m.tracked && m.goal > 0 ? `Goal ${m.goal}` : <span className="text-muted">No goal</span>}</span>
+                    <span className="shrink-0 text-right tabular-nums">{m.tracked && m.goal > 0 ? `Goal ${m.goal}` : <span className="text-muted">No goal</span>}{m.later && <span className="block text-xs text-muted">later, not counted</span>}</span>
                   </li>
                 ))}
                 <li className="border-t border-line py-2 text-xs text-muted">

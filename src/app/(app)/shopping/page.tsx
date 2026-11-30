@@ -72,8 +72,24 @@ export default async function ShoppingPage({ searchParams }: { searchParams: Pro
   // to cover the biggest need (see poolTotals).
   const byLine = new Map<string, GoalProgress[]>();
   for (const p of live) byLine.set(`${p.categoryId}|${p.size}`, [...(byLine.get(`${p.categoryId}|${p.size}`) ?? []), p]);
+  // Shop's time filter: Now, within 3 months (the default), within 6 months, or All. Each includes everything sooner. Only the
+  // children who are in a size by then count toward its line: a younger child reaching 12-18M in February is not part of
+  // what 12-18M needs now. The current size starts today; with no dates known, a child counts as now.
+  const today = new Date().toISOString().slice(0, 10);
+  const WHEN = [['now', 'Now', 0], ['3', '3 months', 3], ['6', '6 months', 6], ['all', 'All', null]] as const;
+  const whenKey = WHEN.some(([k]) => k === sp.when) ? sp.when! : '3';
+  const whenMonths = WHEN.find(([k]) => k === whenKey)![2];
+  const cutoff = (() => {
+    if (whenMonths === null || mode === 'goals') return '9999-12-31';
+    const d = new Date(`${today}T00:00:00Z`);
+    d.setUTCMonth(d.getUTCMonth() + whenMonths);
+    return d.toISOString().slice(0, 10);
+  })();
+  const inTime = (p: GoalProgress) => (h.spans.get(p.childId)?.[p.size]?.start ?? today) <= cutoff;
   const pooled = new Map<string, { categoryId: string; size: number; target: number; owned: number; incoming: number; remaining: number; shared: boolean; split: { initial: string; name: string; n: number; tone: string }[] }>();
-  for (const [k, rows] of byLine) {
+  for (const [k, all] of byLine) {
+    const rows = all.filter(inTime);
+    if (!rows.length) continue;
     const t = poolTotals(rows);
     // Whose need it is, by initial, when there is more than one child.
     const split = ctx.children.length > 1
@@ -81,31 +97,9 @@ export default async function ShoppingPage({ searchParams }: { searchParams: Pro
       : [];
     pooled.set(k, { categoryId: rows[0].categoryId, size: rows[0].size, ...t, split });
   }
-  // How soon each line is needed: when the first child still short (or, for a covered line, any child) starts that size.
-  // The current size starts today. No dates known: now.
-  const today = new Date().toISOString().slice(0, 10);
-  const needBy = new Map<string, string>();
-  for (const [k, rows] of byLine) {
-    const short = rows.filter((p) => p.remaining > 0);
-    const starts = (short.length ? short : rows).map((p) => h.spans.get(p.childId)?.[p.size]?.start ?? today);
-    needBy.set(k, starts.sort()[0] ?? today);
-  }
-  // Shop's time filter: Now, within 3 months (the default), within 6 months, or All. Each includes everything sooner.
-  const WHEN = [['now', 'Now', 0], ['3', '3 months', 3], ['6', '6 months', 6], ['all', 'All', null]] as const;
-  const whenKey = WHEN.some(([k]) => k === sp.when) ? sp.when! : '3';
-  const cutoffOf = (months: number | null) => {
-    if (months === null) return '9999-12-31';
-    const d = new Date(`${today}T00:00:00Z`);
-    d.setUTCMonth(d.getUTCMonth() + months);
-    return d.toISOString().slice(0, 10);
-  };
-  const within = (k: string, months: number | null) => (needBy.get(k) ?? today) <= cutoffOf(months);
-  const whenMonths = WHEN.find(([k]) => k === whenKey)![2];
-  const lineKey = (p: { categoryId: string; size: number }) => `${p.categoryId}|${p.size}`;
-  const allGaps = [...pooled.values()].filter((p) => p.remaining > 0);
-  const gaps = allGaps.filter((p) => within(lineKey(p), whenMonths)).sort((a, b) => a.size - b.size || b.remaining - a.remaining);
+  const gaps = [...pooled.values()].filter((p) => p.remaining > 0).sort((a, b) => a.size - b.size || b.remaining - a.remaining);
   // Shop also lists goals that are covered, folded away under each section (see NeedsCart).
-  const covered = [...pooled.values()].filter((p) => p.remaining === 0 && p.target > 0 && within(lineKey(p), whenMonths));
+  const covered = [...pooled.values()].filter((p) => p.remaining === 0 && p.target > 0);
   const history = tab === 'history' ? await loadHistory(ctx, ctx.children.map((c) => c.id), 200) : [];
 
   // Plain text for pasting into a note or message: what is still to buy, from the gaps and from list entries not yet ordered.
@@ -275,7 +269,8 @@ export default async function ShoppingPage({ searchParams }: { searchParams: Pro
             // With several children: each child's goal and months here, shown when the line is tapped.
             const members = many ? ctx.children.filter((c) => (!kidF || c.id === kidF.id) && notPast(c.id, g.size)).map((c) => {
               const goal = h.goals.find((x) => x.childId === c.id && x.categoryId === g.categoryId && x.size === g.size);
-              return { who: whoOf(c.id), goal: goal?.target ?? 0, tracked: goal !== undefined, months: h.spans.get(c.id)?.[g.size]?.label };
+              const start = h.spans.get(c.id)?.[g.size]?.start ?? today;
+              return { who: whoOf(c.id), goal: goal?.target ?? 0, tracked: goal !== undefined, months: h.spans.get(c.id)?.[g.size]?.label, later: start > cutoff };
             }) : undefined;
             return z ? [{ categoryId: g.categoryId, sizeId: z.id, sizeOrder: g.size, sizeLabel: sizeName(z), months: many ? undefined : months[g.size], goal: g.target, owned: g.owned, incoming: g.incoming, need: g.remaining, split: g.split, shared: g.shared, members }] : [];
           })}
