@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { z } from 'zod';
 import { getContext } from '@/lib/context';
 import { FormMessage } from '@/components/form-message';
+import { todayIso } from '@/lib/forecast-data';
 import { safeNext } from '@/lib/auth/redirect';
 import { btnCls, btnGhostCls, inputCls, labelCls } from '@/components/ui';
 import { WEARS, sizeName } from '@/lib/db';
@@ -264,6 +265,18 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
               <select className={inputCls} name="wears" defaultValue="any">{WEARS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
               <span className="text-xs">Which clothes count for them in the shared closet.</span>
             </label>
+            <fieldset className="flex flex-col gap-2 sm:col-span-2">
+              <legend className="text-sm font-semibold">Latest length (optional)</legend>
+              <div className="flex flex-wrap gap-3">
+                <label className={labelCls}>Length in inches
+                  <input className={`${inputCls} w-32`} type="number" name="length" min={10} max={60} step={0.25} inputMode="decimal" placeholder="e.g. 24.5" />
+                </label>
+                <label className={labelCls}>Measured on
+                  <input className={`${inputCls} w-44`} type="date" name="measuredOn" defaultValue={todayIso()} max={todayIso()} />
+                </label>
+              </div>
+              <span className="text-xs">Starts their size forecast, so sizes show when they&apos;ll likely be worn.</span>
+            </fieldset>
             <label className={labelCls}>
               Growth reference (optional)
               <select className={inputCls} name="growthReference" defaultValue="">

@@ -24,6 +24,17 @@ export async function createChild(formData: FormData) {
     color: formData.get('color'),
   });
   if (!parsed.success) return fail(parsed.error.issues[0].message);
+  // An optional first length, with the day it was measured (today unless changed).
+  const rawLength = String(formData.get('length') ?? '').trim();
+  const measuredOn = String(formData.get('measuredOn') ?? '').trim() || new Date().toISOString().slice(0, 10);
+  let length: number | null = null;
+  if (rawLength) {
+    length = Number(rawLength);
+    if (!Number.isFinite(length) || length < 10 || length > 60) return fail('Enter a length between 10 and 60 inches.');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(measuredOn)) return fail('Enter a valid measurement date.');
+    if (measuredOn > new Date().toISOString().slice(0, 10)) return fail('The measurement date cannot be in the future.');
+    if (parsed.data.birthDate && measuredOn < parsed.data.birthDate) return fail('The measurement date cannot be before the birth date.');
+  }
 
   const supabase = await createClient();
   // owner_id defaults to auth.uid() in the database, and row-level security rejects anything else.
@@ -37,6 +48,10 @@ export async function createChild(formData: FormData) {
     color: parsed.data.color ?? null,
   }).select('id').single();
   if (error) return fail('We could not save that. Check the size and try again.');
+  if (length !== null) {
+    const { error: mErr } = await supabase.from('measurements').insert({ child_id: (made as { id: string }).id, measured_on: measuredOn, length_in: length });
+    if (mErr) { refresh(); return redirect(`/settings?s=children&added=${(made as { id: string }).id}&error=${encodeURIComponent('Child added, but the length was not saved. Add it on Forecast.')}`); }
+  }
   refresh();
   // Next: set up their goals (the survey, or a sibling's goals), unless the form was sent from elsewhere.
   return dest ? redirect(dest) : redirect(`/settings?s=children&added=${(made as { id: string }).id}`);
