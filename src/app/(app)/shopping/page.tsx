@@ -27,7 +27,7 @@ export const metadata: Metadata = { title: 'Shopping' };
 
 type Tab = 'need' | 'orders' | 'history';
 
-export default async function ShoppingPage({ searchParams }: { searchParams: Promise<{ error?: string; ok?: string; trip?: string; tab?: string; mode?: string; all?: string; size?: string; kid?: string }> }) {
+export default async function ShoppingPage({ searchParams }: { searchParams: Promise<{ error?: string; ok?: string; trip?: string; tab?: string; mode?: string; all?: string; size?: string; kid?: string; when?: string }> }) {
   const sp = await searchParams;
   const ctx = await getContext();
   if (!ctx.active) return <NoChild />;
@@ -39,12 +39,14 @@ export default async function ShoppingPage({ searchParams }: { searchParams: Pro
   // Need: all children (default) or one, by pill.
   const kidF = ctx.children.length > 1 ? ctx.children.find((c) => c.id === sp.kid) : undefined;
   const here = currentUrl('/shopping', { tab: tab === 'need' ? undefined : tab, mode: mode === 'goals' ? 'goals' : undefined, all: showAll ? '1' : undefined, kid: kidF?.id });
-  const needHref = (o: { mode?: string; kid?: string | null; all?: boolean }) => {
+  const needHref = (o: { mode?: string; kid?: string | null; all?: boolean; when?: string }) => {
     const p = new URLSearchParams();
     const m = o.mode ?? (mode === 'goals' ? 'goals' : '');
     if (m) p.set('mode', m);
     const k = o.kid === undefined ? kidF?.id : o.kid;
     if (k) p.set('kid', k);
+    const w = o.when ?? sp.when;
+    if (w && w !== '3' && m !== 'goals') p.set('when', w);
     if (o.all ?? showAll) p.set('all', '1');
     const q = p.toString();
     return q ? `/shopping?${q}` : '/shopping';
@@ -78,9 +80,32 @@ export default async function ShoppingPage({ searchParams }: { searchParams: Pro
       : [];
     pooled.set(k, { categoryId: rows[0].categoryId, size: rows[0].size, ...t, split });
   }
-  const gaps = [...pooled.values()].filter((p) => p.remaining > 0).sort((a, b) => a.size - b.size || b.remaining - a.remaining);
+  // How soon each line is needed: when the first child still short (or, for a covered line, any child) starts that size.
+  // The current size starts today. No dates known: now.
+  const today = new Date().toISOString().slice(0, 10);
+  const needBy = new Map<string, string>();
+  for (const [k, rows] of byLine) {
+    const short = rows.filter((p) => p.remaining > 0);
+    const starts = (short.length ? short : rows).map((p) => h.spans.get(p.childId)?.[p.size]?.start ?? today);
+    needBy.set(k, starts.sort()[0] ?? today);
+  }
+  // Shop's time filter: Now, within 3 months (the default), within 6 months, or All. Each includes everything sooner.
+  const WHEN = [['now', 'Now', 0], ['3', '3 months', 3], ['6', '6 months', 6], ['all', 'All', null]] as const;
+  const whenKey = WHEN.some(([k]) => k === sp.when) ? sp.when! : '3';
+  const cutoffOf = (months: number | null) => {
+    if (months === null) return '9999-12-31';
+    const d = new Date(`${today}T00:00:00Z`);
+    d.setUTCMonth(d.getUTCMonth() + months);
+    return d.toISOString().slice(0, 10);
+  };
+  const within = (k: string, months: number | null) => (needBy.get(k) ?? today) <= cutoffOf(months);
+  const whenMonths = WHEN.find(([k]) => k === whenKey)![2];
+  const lineKey = (p: { categoryId: string; size: number }) => `${p.categoryId}|${p.size}`;
+  const allGaps = [...pooled.values()].filter((p) => p.remaining > 0);
+  const whenCounts = Object.fromEntries(WHEN.map(([k, , m]) => [k, allGaps.filter((p) => within(lineKey(p), m)).reduce((t, p) => t + p.remaining, 0)]));
+  const gaps = allGaps.filter((p) => within(lineKey(p), whenMonths)).sort((a, b) => a.size - b.size || b.remaining - a.remaining);
   // Shop also lists goals that are covered, folded away under each section (see NeedsCart).
-  const covered = [...pooled.values()].filter((p) => p.remaining === 0 && p.target > 0);
+  const covered = [...pooled.values()].filter((p) => p.remaining === 0 && p.target > 0 && within(lineKey(p), whenMonths));
   const history = tab === 'history' ? await loadHistory(ctx, ctx.children.map((c) => c.id), 200) : [];
 
   // Plain text for pasting into a note or message: what is still to buy, from the gaps and from list entries not yet ordered.
@@ -236,9 +261,19 @@ export default async function ShoppingPage({ searchParams }: { searchParams: Pro
           ))}
         </nav>
       )}
+      {tab === 'need' && mode === 'shop' && (
+        <nav aria-label="Needed by" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
+          {WHEN.map(([k, l]) => (
+            <Link key={k} href={needHref({ when: k })} aria-current={whenKey === k ? 'true' : undefined}
+              className={`flex h-9 shrink-0 items-center gap-1 rounded-full border px-3 text-sm ${whenKey === k ? 'border-accent bg-accent text-accent-ink' : 'border-line bg-surface'}`}>
+              {l}<span className="tabular-nums opacity-80">· {whenCounts[k]}</span>
+            </Link>
+          ))}
+        </nav>
+      )}
       {tab === 'need' && (
         <NeedsCart
-          key={mode + (showAll ? '-all' : '') + (kidF?.id ?? '')}
+          key={mode + (showAll ? '-all' : '') + (kidF?.id ?? '') + whenKey}
           mode={mode}
           initialChip={sp.size && /^\d+$/.test(sp.size) ? sp.size : ''}
           childId={ctx.user.id}

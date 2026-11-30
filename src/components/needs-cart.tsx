@@ -328,7 +328,6 @@ export function NeedsCart({ childId, legacyIds = [], kids = [], forDefault = {},
                     {g.who && <Initial letter={g.who.initial} name={g.who.name} tone={g.who.tone} size="md" />}
                     <span className="flex min-w-0 flex-col">
                       <b className="truncate text-sm">{group === 'size' ? name(g.categoryId) : g.sizeLabel}{group === 'item' && g.months && <span className="font-normal text-muted"> · {g.months}</span>}</b>
-                      {group === 'item' && whoMonths(g.sizeOrder, 'text-xs text-muted')}
                       <span className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-muted">
                         <NeedBadge need={goals ? g.need : rest} split={goals || rest === g.need ? g.split : undefined} shared={g.shared} hasGoal={g.tracked !== false && g.goal > 0} />
                         <span>

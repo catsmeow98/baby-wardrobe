@@ -14,7 +14,8 @@ export async function loadHousehold(ctx: Ctx) {
     ctx.supabase.from('inventory_items').select('*').in('child_id', ids).order('created_at', { ascending: false }),
     ctx.supabase.from('wardrobe_goals').select('*').in('child_id', ids),
     ctx.supabase.from('shopping_items').select('*').in('child_id', ids).order('created_at', { ascending: false }),
-    ctx.children.length > 1 ? loadSizeSpans(ctx) : Promise.resolve(new Map()),
+    // When each child wears each size: for sharing between children, and for how soon a need comes up.
+    loadSizeSpans(ctx),
   ]);
   const rows = (itemRows ?? []) as ItemRow[];
   const shopRows_ = (shopRows ?? []) as ShoppingRow[];
