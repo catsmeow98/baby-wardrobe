@@ -21,8 +21,9 @@ export interface HouseholdTiming {
  * it: each keeps their own goal, so together they need the sum, and any piece counts for whichever of them can wear it (by
  * gender), but only once. Pieces that only one child can wear go to that child first; the rest go to whoever is furthest
  * from their goal. Children who wear the size at different times hand pieces down, so each of them counts the whole closet.
- * Each goal's pool names the children it is shared with. A child past a size has no need in it. With one child (or no
- * timing) this is the same as counting everything that fits for everyone in the size at once.
+ * Each goal's pool names the children it is shared with. A child past a size has no need in it. With timing, pieces that
+ * fit several sizes are also shared between children in different sizes at the same time (see timedAllocation). With one
+ * child (or no timing) this is the same as counting everything that fits for everyone in the size at once.
  */
 export function householdProgress(
   goals: readonly Goal[],
@@ -53,9 +54,15 @@ export function householdProgress(
     }
     pools.push(...mine);
   }
+  const poolOf = new Map<Goal, string>();
+  for (const gs of pools) for (const g of gs) poolOf.set(g, gs.map((x) => x.childId).sort().join(','));
+  if (timing) {
+    timedAllocation(pools.flat(), items, shopping, wearsOf, timing, (g, r) => out.set(g, { ...g, ...r, pool: poolOf.get(g) }));
+    return goals.map((g) => out.get(g)!);
+  }
   for (const gs of pools) {
     const { categoryId, size } = gs[0];
-    const pool = gs.map((g) => g.childId).sort().join(',');
+    const pool = poolOf.get(gs[0])!;
     const owned = new Map(gs.map((g) => [g.childId, 0]));
     const incoming = new Map(gs.map((g) => [g.childId, 0]));
     const targetOf = new Map(gs.map((g) => [g.childId, g.target]));
@@ -85,6 +92,72 @@ export function householdProgress(
     }
   }
   return goals.map((g) => out.get(g)!);
+}
+
+/**
+ * Sharing over time. A piece can be on only one child at a time, but it can be handed down: one swimsuit that fits 6-24M
+ * covers a baby and then, later, a younger sibling, but not three children in that range at once, even when they are in
+ * different sizes. So the closet is shared out at each moment a child starts a size (from today on): the goals being worn
+ * then (each child's size at that moment) split the pieces that fit them, pieces only one of them can wear first, the rest
+ * to whoever is furthest from their goal; pieces on order count for their own size after the closet. Each goal keeps its
+ * worst moment: what it is short then is what it needs.
+ */
+function timedAllocation(
+  live: readonly Goal[],
+  items: readonly InventoryItem[],
+  shopping: readonly ShoppingItem[],
+  wearsOf: ReadonlyMap<string, Wears>,
+  timing: HouseholdTiming,
+  done: (g: Goal, r: { owned: number; incoming: number; remaining: number }) => void,
+) {
+  const byCat = new Map<string, Goal[]>();
+  for (const g of live) byCat.set(g.categoryId, [...(byCat.get(g.categoryId) ?? []), g]);
+  for (const [categoryId, gs] of byCat) {
+    const spanOf = (g: Goal) => timing.spans.get(g.childId)?.[g.size];
+    const moments = [...new Set(gs.map((g) => spanOf(g)?.start).filter((x): x is string => Boolean(x)))].sort();
+    if (!moments.length) moments.push('');
+    const worst = new Map<Goal, { owned: number; incoming: number; remaining: number }>();
+    const pieces = items.filter((i) => i.categoryId === categoryId);
+    const coming = shopping.filter((x) => x.categoryId === categoryId && (x.status === 'ordered' || x.status === 'partially_received'));
+    for (const t of moments) {
+      // Each child's goal being worn at this moment. A goal with no span counts at every moment, smallest size per child.
+      const at = new Map<string, Goal>();
+      for (const g of gs) {
+        const sp = spanOf(g);
+        const on = sp ? t !== '' && sp.start <= t && t < sp.end : true;
+        if (!on) continue;
+        const cur = at.get(g.childId);
+        if (!cur || (spanOf(cur) === undefined && (sp !== undefined || g.size < cur.size))) at.set(g.childId, g);
+      }
+      const active = [...at.values()];
+      if (!active.length) continue;
+      const owned = new Map(active.map((g) => [g, 0]));
+      const incoming = new Map(active.map((g) => [g, 0]));
+      const left = (g: Goal) => g.target - (owned.get(g) ?? 0) - (incoming.get(g) ?? 0);
+      const give = (elig: Goal[], n: number, into: Map<Goal, number>) => {
+        for (let k = 0; k < n; k++) {
+          let best = elig[0];
+          for (const g of elig) if (left(g) > left(best)) best = g;
+          into.set(best, (into.get(best) ?? 0) + 1);
+        }
+      };
+      const units = pieces
+        .map((i) => ({ n: i.quantity, elig: active.filter((g) => countsTowardSize(i, g.size) && canWear(wearsOf.get(g.childId), i.gender)) }))
+        .filter((u) => u.elig.length > 0)
+        .sort((x, y) => x.elig.length - y.elig.length);
+      for (const u of units) give(u.elig, u.n, owned);
+      for (const size of new Set(active.map((g) => g.size))) {
+        const n = coming.filter((x) => x.size === size).reduce((tot, x) => tot + Math.max(0, x.ordered - x.received), 0);
+        if (n) give(active.filter((g) => g.size === size), n, incoming);
+      }
+      for (const g of active) {
+        const r = { owned: owned.get(g) ?? 0, incoming: incoming.get(g) ?? 0, remaining: Math.max(0, left(g)) };
+        const w = worst.get(g);
+        if (!w || r.remaining > w.remaining) worst.set(g, r);
+      }
+    }
+    for (const g of gs) done(g, worst.get(g) ?? { owned: 0, incoming: 0, remaining: g.target });
+  }
 }
 
 /** A child as the shared closet sees them: their current size range (null when not set) and what they wear. */

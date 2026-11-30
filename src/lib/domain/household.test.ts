@@ -112,3 +112,27 @@ test('next for: every child in the size that gets there first', () => {
   assert.equal(f.kind, 'ahead');
   assert.deepEqual(f.kids.map((k) => k.id), ['A', 'B']);
 });
+
+test('one swimsuit for 6-24M and three children in it at once (two sizes): two more are needed', () => {
+  // A in 9-12M (order 4) now; B and C in 18-24M (order 6) now. One swimsuit fits 6-9M to 18-24M (orders 3 to 6).
+  const goals = [
+    { childId: 'A', categoryId: 'swim', size: 4, target: 1 },
+    { childId: 'B', categoryId: 'swim', size: 6, target: 1 },
+    { childId: 'C', categoryId: 'swim', size: 6, target: 1 },
+  ];
+  const items = [item('suit', null, 1, 'swim', 3, 6)];
+  const w = [{ id: 'A', wears: 'any' as const }, { id: 'B', wears: 'any' as const }, { id: 'C', wears: 'any' as const }];
+  const now = { start: '2026-11-29', end: '2027-03-01', label: '' };
+  const timing: HouseholdTiming = { spans: new Map([['A', { 4: now }], ['B', { 6: now }], ['C', { 6: now }]]), from: new Map([['A', 4], ['B', 6], ['C', 6]]) };
+  const p = householdProgress(goals, items, [], w, timing);
+  assert.equal(p.reduce((t, x) => t + x.remaining, 0), 2);
+  assert.equal(p.reduce((t, x) => t + x.owned, 0), 1);
+  // Later, A grows into a size the older two have left: the same swimsuit is handed down, nothing more needed for it.
+  const later: HouseholdTiming = {
+    spans: new Map([['A', { 6: { start: '2027-09-01', end: '2028-03-01', label: '' } }], ['B', { 6: now }], ['C', { 6: now }]]),
+    from: new Map([['A', 4], ['B', 6], ['C', 6]]),
+  };
+  const q = householdProgress([{ childId: 'A', categoryId: 'swim', size: 6, target: 1 }, goals[1], goals[2]], items, [], w, later);
+  assert.equal(q[0].remaining, 0);
+  assert.equal(q[1].remaining + q[2].remaining, 1);
+});
