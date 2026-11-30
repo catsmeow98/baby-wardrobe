@@ -3,16 +3,14 @@ import Link from 'next/link';
 import { getContext, toInventory } from '@/lib/context';
 import { NoChild } from '@/components/no-child';
 import { Pill } from '@/components/pill';
-import { btnCls, inputCls } from '@/components/ui';
+import { inputCls } from '@/components/ui';
 import { COLORS, FIT_FEEDBACK, FIT_LABELS, GENDERS, STATUSES } from '@/lib/db';
 import { loadTags } from '@/lib/tags';
 import type { ItemRow, SizeLabelRow } from '@/lib/db';
-import { MultiSelect } from '@/components/multi-select';
 import { listOf } from '@/lib/multi';
 import { TypeIcon } from '@/components/item-icon';
-import { matchesCategory } from '@/lib/categories';
 import { signedUrls } from '@/lib/photos';
-import { FilterSheet, SelectToggle, SortSelect } from '@/components/closet-filters';
+import { CategoryChips, FilterSheet, SelectToggle, SortSelect } from '@/components/closet-filters';
 import { currentUrl } from '@/lib/back';
 import { canWear, cardTitle, filterItems, fitStateFor, householdFit, parseTagRange, type FitState, type HouseholdFit } from '@/lib/domain';
 import { Initial, initialsCls } from '@/components/initial';
@@ -91,16 +89,25 @@ export default async function ClosetPage({ searchParams }: { searchParams: Promi
     items,
     {
       q: sp.q,
-      // The fit filter is applied below: against one child, or against the whole household.
-      categoryIds: cats,
+      // The fit filter is applied below: against one child, or against the whole household. Item categories and types
+      // are below too: a piece matches a ticked category or a ticked type.
       tagGroups: tagSizes.map(Number).filter(Number.isFinite),
       statuses,
     },
     fitFrom,
     fitTo,
   );
+  const stateOf = (i: (typeof items)[number]): FitState => (view === 'kid' ? fitStateFor(i, fitFrom, fitTo) : HOUSEHOLD_FIT[householdFit(i, ctx.kids).kind]);
+  // For the Filters button's live count: every piece the search and child pick allow, with what the filters look at.
+  const facets = items
+    .filter((i) => !sp.q?.trim() || `${i.name} ${i.brand ?? ''} ${i.notes ?? ''}`.toLowerCase().includes(sp.q.trim().toLowerCase()))
+    .filter((i) => !whoKid || canWear(whoKid.wears, i.gender))
+    .map((i) => ({
+      fit: stateOf(i), cat: i.categoryId, group: ctx.catById.get(i.categoryId)?.group_id ?? '', size: i.tagGroup === null ? '' : String(i.tagGroup),
+      status: i.status, color: colorOf.get(i.id) ?? 'none', gender: genderOf.get(i.id) ?? 'none', tags: tagInfo.idsByItem.get(i.id) ?? [], pic: coverPath.has(i.id) ? 'yes' : 'no',
+    }));
   const filtered = shown
-    .filter((i) => matchesCategory(ctx.catById.get(i.categoryId), { group: groupIds }))
+    .filter((i) => (!groupIds.length && !cats.length) || cats.includes(i.categoryId) || groupIds.includes(ctx.catById.get(i.categoryId)?.group_id ?? ''))
     .filter((i) => !colors.length || colors.includes(colorOf.get(i.id) ?? 'none'))
     .filter((i) => !genders.length || genders.includes(genderOf.get(i.id) ?? 'none'))
     .filter((i) => !tagPicks.length || (tagInfo.idsByItem.get(i.id) ?? []).some((t) => tagPicks.includes(t)))
@@ -110,7 +117,7 @@ export default async function ClosetPage({ searchParams }: { searchParams: Promi
     // card shows (fits someone; next for someone, or between kids; outgrown by all; unknown or nobody's style).
     .filter((i) => {
       if (whoKid && !canWear(whoKid.wears, i.gender)) return false;
-      const state: FitState = view === 'kid' ? fitStateFor(i, fitFrom, fitTo) : HOUSEHOLD_FIT[householdFit(i, ctx.kids).kind];
+      const state = stateOf(i);
       if (kidPicks.length && !ctx.kids.some((k) => kidPicks.includes(k.id) && canWear(k.wears, i.gender) && fitStateFor(i, k.from, k.to) === 'fits')) return false;
       if (fits.length) return fits.includes(state);
       if (whoKid) return state === 'fits';
@@ -158,9 +165,8 @@ export default async function ClosetPage({ searchParams }: { searchParams: Promi
   };
   const without = (k: string, x: string) => link({ [k]: base[k].filter((y) => y !== x) });
   // Fit wording: for the household in All items / Fits someone, else for the one child.
-  const fitLabels: Record<string, string> = many && view !== 'kid'
-    ? { fits: 'Fits someone now', notyet: 'Next for someone', outgrown: 'Outgrown by all', unknown: 'Unknown or nobody’s style' }
-    : FIT_LABELS;
+  // The same four for one child or the household (then: fits someone now, up next for someone, outgrown by everyone).
+  const fitLabels: Record<string, string> = { fits: 'Fits now', notyet: 'Up next', outgrown: 'Outgrown', unknown: 'Unknown' };
   const label = (k: string, x: string): string => {
     switch (k) {
       case 'kids': return `Fits ${ctx.children.find((c) => c.id === x)?.name ?? 'child'}`;
@@ -179,6 +185,7 @@ export default async function ClosetPage({ searchParams }: { searchParams: Promi
   const onChips = (['kids', 'fit', 'group', 'cat', 'size', 'status', 'gender', 'color', 'tag', 'pic'] as const).flatMap((k) => base[k].map((x) => ({ k, x })));
   const chipCls = (on: boolean) => `flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 text-sm ${on ? 'border-accent bg-accent text-accent-ink' : 'border-line bg-surface'}`;
   // Chips inside the filter sheet: ticks styled as chips.
+  const chipBox = 'flex h-9 cursor-pointer items-center rounded-full border border-line bg-surface px-3 text-sm has-[:checked]:border-accent has-[:checked]:bg-accent has-[:checked]:text-accent-ink has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-accent';
   const Checks = ({ title, name, options, picked }: { title: string; name: string; options: [string, string][]; picked: string[] }) => (
     <fieldset className="flex flex-col gap-2">
       <legend className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted">{title}</legend>
@@ -206,7 +213,7 @@ export default async function ClosetPage({ searchParams }: { searchParams: Promi
         </div>
         <div className="flex shrink-0 gap-2">
           {filtered.length > 0 && <SelectToggle />}
-          <Link className={btnCls} href={`/closet/bulk?back=${bk}`}>+ Add</Link>
+          <Link className="flex h-10 items-center rounded-[10px] bg-accent px-3.5 text-sm font-bold text-accent-ink" href={`/closet/bulk?back=${bk}`}>+ Add</Link>
         </div>
       </div>
       {sp.error && <p role="alert" className="text-sm text-bad">{sp.error}</p>}
@@ -232,18 +239,17 @@ export default async function ClosetPage({ searchParams }: { searchParams: Promi
         {sp.who && many && <input type="hidden" name="who" value={whoParam} />}
         <div className="flex gap-2">
           <input className={`${inputCls} h-11 min-w-0 flex-1 !rounded-full px-4`} type="search" name="q" defaultValue={sp.q ?? ''} placeholder="Search name, brand, notes" aria-label="Search" />
-          <FilterSheet count={activeFilters - (sort !== 'new' ? 1 : 0)} clearHref={sp.q ? `/closet?q=${encodeURIComponent(sp.q)}` : '/closet'}>
+          <FilterSheet count={activeFilters - (sort !== 'new' ? 1 : 0)} clearHref={sp.q ? `/closet?q=${encodeURIComponent(sp.q)}` : '/closet'} facets={facets} defaultFit={whoKid || view === 'fits' ? 'fits' : null}>
             <Checks title={many && view !== 'kid' ? 'Fit (anyone in the family)' : `Fit${whoKid ? ` for ${whoKid.name}` : ''}`} name="fit" options={Object.entries(fitLabels)} picked={fits} />
-            <Checks title="Item group" name="group" options={ctx.groups.map((g) => [g.id, g.name])} picked={groupIds} />
+            {/* Item type: tick a whole category, or open it for its types. */}
+            <CategoryChips chipCls={chipBox} groups={ctx.groups.map((g) => ({ id: g.id, name: g.name, types: ctx.categories.filter((c) => c.group_id === g.id) }))} pickedGroups={groupIds} pickedTypes={cats} />
             <Checks title="Tag size" name="size" options={ctx.sizes.map((z) => [String(z.sort_order), z.label])} picked={tagSizes} />
             <Checks title="Status" name="status" options={STATUSES.map(([v, l]) => [v, l])} picked={statuses} />
-            <div className="grid grid-cols-2 gap-2 [&_button]:w-full">
-              <MultiSelect label="Item type" name="cat" defaultSelected={cats} options={ctx.categories.map((c) => ({ value: c.id, label: c.name, section: c.grp }))} />
-              <MultiSelect label="Color" name="color" defaultSelected={colors} options={[...COLORS.map(([v, l]) => ({ value: v, label: l })), { value: 'none', label: 'Not set' }]} />
-              <MultiSelect label="Gender" name="gender" defaultSelected={genders} options={[...GENDERS.map(([v, l]) => ({ value: v, label: l })), { value: 'none', label: 'Not set' }]} />
-              {tagOptions.length > 0 && <MultiSelect label="Tags" name="tag" defaultSelected={tagPicks} options={tagOptions.map((t) => ({ value: t.id, label: t.name }))} />}
-              <MultiSelect label="Photo" name="pic" defaultSelected={pics} options={[{ value: 'no', label: 'No photo' }, { value: 'yes', label: 'Has a photo' }]} />
-            </div>
+            <h3 className="border-t border-line pt-3 font-display text-lg font-bold">More filters</h3>
+            <Checks title="Color" name="color" options={[...COLORS.map(([v, l]) => [v, l] as [string, string]), ['none', 'Not set']]} picked={colors} />
+            <Checks title="Gender" name="gender" options={[...GENDERS.map(([v, l]) => [v, l] as [string, string]), ['none', 'Not set']]} picked={genders} />
+            {tagOptions.length > 0 && <Checks title="Tags" name="tag" options={tagOptions.map((t) => [t.id, t.name])} picked={tagPicks} />}
+            <Checks title="Photo" name="pic" options={[['no', 'No photo'], ['yes', 'Has a photo']]} picked={pics} />
           </FilterSheet>
         </div>
         <div className="flex items-center justify-between gap-2">
