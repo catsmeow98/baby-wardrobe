@@ -18,6 +18,7 @@ import { LocalTime } from '@/components/local-time';
 import { loadOpenOrders } from '@/lib/orders-data';
 import { iconForType } from '@/lib/item-icons';
 import { NeedBadge } from '@/components/needs-cart';
+import { NavSelect } from '@/components/nav-select';
 import { AddToCart } from '@/components/add-to-cart';
 import { HandDownRows, type HandDownGroup } from '@/components/hand-down';
 import { initialOf, loadHousehold } from '@/lib/household-data';
@@ -45,7 +46,7 @@ const box = <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="
 const camera = <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M4 8h3l2-3h6l2 3h3v11H4z" /><circle cx="12" cy="13" r="3.5" /></svg>;
 const ruler = <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M3 16 16 3l5 5L8 21zM7 12l2 2M10 9l2 2M13 6l2 2" /></svg>;
 
-export default async function HomePage({ searchParams }: { searchParams: Promise<{ trip?: string; ok?: string; error?: string }> }) {
+export default async function HomePage({ searchParams }: { searchParams: Promise<{ trip?: string; ok?: string; error?: string; needs?: string }> }) {
   const sp = await searchParams;
   const ctx = await getContext();
   if (!ctx.active) return <><SetupBanner ctx={ctx} /><NoChild /></>;
@@ -117,10 +118,14 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
     return { all, target };
   };
   const range = (id: string) => ctx.sizesOf.get(id) ?? { from: null, to: null };
-  const nowGaps = bucket((p) => { const r = range(p.childId); return r.from !== null && p.size >= r.from && p.size <= (r.to ?? r.from); });
-  const nextGaps = bucket((p) => { const r = range(p.childId); return r.from !== null && p.size === (r.to ?? r.from) + 1; });
   const anyGoals = source.some((p) => p.target > 0);
-  const allNeeds = [...nowGaps.all, ...nextGaps.all.filter((x) => !nowGaps.all.some((y) => y.categoryId === x.categoryId && y.size === x.size))];
+  // Top needs, by when they're needed (as Shop's filter): Now, the next 3 months (default), 6 months, or any time. A child
+  // counts toward a size once they're in it by then; the current size starts today.
+  const WHEN: [string, string, number | null][] = [['now', 'Needed now', 0], ['3', 'Next 3 months', 3], ['6', 'Next 6 months', 6], ['all', 'Any time', null]];
+  const when = WHEN.find(([k]) => k === sp.needs) ?? WHEN[1];
+  const today = new Date().toISOString().slice(0, 10);
+  const cutoff = (() => { if (when[2] === null) return '9999-12-31'; const d = new Date(`${today}T00:00:00Z`); d.setUTCMonth(d.getUTCMonth() + when[2]); return d.toISOString().slice(0, 10); })();
+  const allNeeds = bucket((p) => { const r = range(p.childId); return r.from !== null && p.size >= r.from && (h.spans.get(p.childId)?.[p.size]?.start ?? today) <= cutoff; }).all;
   const topNeeds = allNeeds.slice(0, 5);
   // Unpack soon: stored pieces that fit a child's next size, so they come out before buying more.
   const unpackSoon = nowCards.flatMap(({ kid, t }) => {
@@ -299,10 +304,11 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
       <section className={`${cardCls} px-4 pb-1 pt-3`}>
         <div className="flex items-baseline justify-between">
           <h2 className={headCls}>Top needs</h2>
-          {topNeeds.length > 0 && <span className="text-xs text-muted">{allNeeds.reduce((t, x) => t + x.remaining, 0)} to buy</span>}
+          <NavSelect label="Needed by" value={when[0]} base="3" options={WHEN.map(([k, l]) => ({ value: k, label: l, href: k === '3' ? '/dashboard' : `/dashboard?needs=${k}` }))} />
         </div>
+        {topNeeds.length > 0 && <p className="text-xs text-muted">{allNeeds.reduce((t, x) => t + x.remaining, 0)} to buy</p>}
         {topNeeds.length === 0 ? (
-          <p className="py-4 text-center text-sm text-muted">{!anyGoals ? 'No goals yet. Set some under Shopping → Goals, or take the goal survey there.' : 'The current and next sizes are covered.'}</p>
+          <p className="py-4 text-center text-sm text-muted">{!anyGoals ? 'No goals yet. Set some under Shopping → Goals, or take the goal survey there.' : `Nothing needed ${when[0] === 'now' ? 'right now' : when[0] === 'all' ? 'for your goals' : `in the ${when[1].toLowerCase()}`}.`}</p>
         ) : (
           <ul className="mt-1">
             {topNeeds.map((x) => {
@@ -321,7 +327,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
                 </li>
               );
             })}
-            <li className="border-t border-line py-3 text-center"><Link className="text-sm text-accent underline" href="/shopping">See all in Shopping</Link></li>
+            <li className="border-t border-line py-3 text-center"><Link className="text-sm text-accent underline" href={when[0] === '3' ? '/shopping' : `/shopping?when=${when[0]}`}>See all in Shopping</Link></li>
           </ul>
         )}
       </section>
