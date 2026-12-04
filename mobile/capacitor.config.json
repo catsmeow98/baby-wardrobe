@@ -1,6 +1,6 @@
 {
   "appId": "com.babywardrobe.app",
-  "appName": "Baby Wardrobe",
+  "appName": "One Size Ahead",
   "webDir": "www",
   "server": {
     "url": "https://baby-clothes-tracker-gamma.vercel.app",

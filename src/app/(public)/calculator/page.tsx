@@ -52,7 +52,7 @@ export default async function CalculatorPage({ searchParams }: { searchParams: P
       <section className="flex flex-col gap-3 rounded-xl border border-accent bg-accent-soft p-5">
         <h2 className="font-display text-xl font-bold">Turn these numbers into a plan</h2>
         <p>
-          Baby Wardrobe tracks what your baby already owns, compares it with goals like these for every size, and turns the gaps into a shopping list.
+          One Size Ahead tracks what your baby already owns, compares it with goals like these for every size, and turns the gaps into a shopping list.
           Pieces count toward every size they fit, so you do not buy what you already have. Your answers above come with you.
         </p>
         <div><Link className={btnCls} href={signupHref}>Create a free account and save these</Link></div>

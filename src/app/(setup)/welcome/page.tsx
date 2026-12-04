@@ -91,7 +91,7 @@ export default async function WelcomePage({ searchParams }: { searchParams: Prom
       {step === 'welcome' && (
         <>
           <div>
-            <h1 className="font-display text-2xl font-bold">Let&apos;s set up your baby wardrobe</h1>
+            <h1 className="font-display text-2xl font-bold">Let&apos;s set up One Size Ahead</h1>
             <p className="mt-1 text-muted">About three minutes. Every step is optional, and you can come back any time from Account.</p>
           </div>
           <ul className="flex flex-col gap-2">

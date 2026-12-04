@@ -1,4 +1,4 @@
-# Baby Wardrobe
+# One Size Ahead
 
 A web app that tracks what a baby owns, plans what they will need for each size, and turns the gaps into a shopping list.
 Stack: Next.js (TypeScript), Supabase (Postgres, auth, row-level security, storage), Tailwind CSS, Vercel.

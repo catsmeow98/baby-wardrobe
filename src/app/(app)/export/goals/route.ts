@@ -18,5 +18,5 @@ export async function GET() {
     const s = ctx.sizeById.get(g.size_id);
     rows.push([childName.get(g.child_id) ?? '', s ? sizeName(s) : '', c?.grp ?? '', c?.name ?? '', g.target_quantity]);
   }
-  return csvResponse('baby-wardrobe-goals.csv', csvRows(rows));
+  return csvResponse('one-size-ahead-goals.csv', csvRows(rows));
 }

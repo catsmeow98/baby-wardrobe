@@ -6,7 +6,7 @@ export default function SetupLayout({ children }: { children: React.ReactNode })
   return (
     <div className="mx-auto flex min-h-dvh max-w-xl flex-col px-4 pb-[calc(7rem+var(--safe-bottom))] pt-3">
       <header className="flex items-center justify-between gap-3">
-        <Link href="/dashboard" className="font-display text-xl font-bold">Baby Wardrobe</Link>
+        <Link href="/dashboard" className="font-display text-xl font-bold">One Size Ahead</Link>
         <form action={dismissSetup}>
           <button type="submit" className="text-sm text-muted underline">Skip setup</button>
         </form>

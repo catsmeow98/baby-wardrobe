@@ -1,4 +1,4 @@
-# Android app
+# Android app (One Size Ahead)
 
 A Capacitor shell that opens the live site (`server.url` in `capacitor.config.json`), so website changes reach the app as soon as
 they are deployed, with no new app needed. A new app file is needed only for native changes (plugins, permissions, icon, app id).

@@ -6,7 +6,7 @@ const body = Nunito({ subsets: ['latin'], variable: '--font-body' });
 const display = Fraunces({ subsets: ['latin'], variable: '--font-display' });
 
 export const metadata: Metadata = {
-  title: { default: 'Baby Wardrobe', template: '%s · Baby Wardrobe' },
+  title: { default: 'One Size Ahead', template: '%s · One Size Ahead' },
   description: 'Track what your baby owns, plan what they will need, and shop for the gaps.',
 };
 

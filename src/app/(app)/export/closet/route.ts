@@ -30,5 +30,5 @@ export async function GET() {
       label(GENDERS, i.gender), label(COLORS.map(([v, l]) => [v, l] as const), i.color), (tagsOf.get(i.id) ?? []).join(', '), label(STATUSES, i.status), i.notes ?? '',
     ]);
   }
-  return csvResponse('baby-wardrobe-closet.csv', csvRows(rows));
+  return csvResponse('one-size-ahead-closet.csv', csvRows(rows));
 }

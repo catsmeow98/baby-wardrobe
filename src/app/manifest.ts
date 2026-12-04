@@ -3,8 +3,8 @@ import type { MetadataRoute } from 'next';
 /** Lets the site be added to a phone's home screen with the app icon. */
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: 'Baby Wardrobe',
-    short_name: 'Baby Wardrobe',
+    name: 'One Size Ahead',
+    short_name: 'Size Ahead',
     start_url: '/dashboard',
     display: 'standalone',
     background_color: '#faf6ef',
