@@ -160,7 +160,6 @@ async function finish(bmp: ImageBitmap, small: ReturnType<typeof canvasOf>, soft
     n++;
   }
   const pct = Math.round((kept / n) * 100);
-  console.debug('Background removal mask', { keptPercent: pct, saliencyLow: lo, saliencyHigh: hi, width: w, height: h });
   if (pct < 2 || pct > 98) throw new Error(`the mask keeps ${pct}% of the photo (model values ${lo.toFixed(3)} to ${hi.toFixed(3)})`);
 
   // Original pixels with the mask as the alpha channel.

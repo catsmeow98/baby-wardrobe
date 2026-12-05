@@ -17,7 +17,6 @@ import { signOut } from '../../(auth)/actions';
 import { CHILD_COLORS, Initial, Swatch } from '@/components/initial';
 import { clearLocation, cleanupPhotos, deleteAccount, deleteTag, keepChild, markOutgrown, renameTag, saveLocation, savePhotoSettings } from './actions';
 import { loadTags } from '@/lib/tags';
-import { ColorBackfill } from '@/components/color-backfill';
 
 export const metadata: Metadata = { title: 'Account' };
 
@@ -31,7 +30,7 @@ const INDEX: readonly (readonly [string, string, string])[] = [
   ['/settings?s=tags', 'Tags', 'Rename, merge or delete tags'],
   ['/settings?s=photos', 'Photos', 'Background removal for new photos'],
   ['/settings?s=location', 'Location', 'Your weather, for seasonal goals'],
-  ['/settings?s=data', 'Your data', 'Download, clean up photos, guess colors'],
+  ['/settings?s=data', 'Your data', 'Download your closet and goals, clean up photos'],
   ['/settings?s=delete', 'Delete account', 'Remove everything for good'],
 ];
 
@@ -54,10 +53,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
       searchError = 'The place search is not available right now. Try again in a minute.';
     }
   }
-  const [tagInfo, { count: noColor }] = await Promise.all([
-    loadTags(ctx),
-    ctx.supabase.from('inventory_items').select('id', { count: 'exact', head: true }).is('color', null),
-  ]);
+  const tagInfo = await loadTags(ctx);
   const tagCount = new Map<string, number>();
   for (const ids of tagInfo.idsByItem.values()) for (const t of ids) tagCount.set(t, (tagCount.get(t) ?? 0) + 1);
   const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -458,7 +454,6 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           <button className={btnGhostCls} type="submit">Clean up unused photos</button>
           <span className="text-sm text-muted">Removes photo files that no item uses, such as ones left by an upload that failed.</span>
         </form>
-        {(noColor ?? 0) > 0 && <ColorBackfill count={noColor ?? 0} />}
       </section>}
 
       {show('delete') && <section className="flex flex-col gap-3 rounded-xl border border-bad p-4">
