@@ -257,16 +257,17 @@ export function NeedsCart({ childId, legacyIds = [], kids = [], forDefault = {},
       const g = groups.find((x) => m.pool && x[0].pool === m.pool);
       if (g) g.push(m); else groups.push([m]);
     }
-    return groups.sort((x, y) => (x[0].start ?? '').localeCompare(y[0].start ?? ''));
+    return groups.sort((x, y) => (x[0].start ?? '\uffff').localeCompare(y[0].start ?? '\uffff'));
   };
   /**
-   * Goals sheet rows. With one group (one child, twins) just the rows, months on each. With more, a small heading per group
-   * (its months, "together" for two or more); children not counted (no goal yet) follow as plain rows.
+   * Goals sheet rows, soonest first. With one group (one child, twins) just the rows, months on each. With more, a small
+   * heading per group (its months, "together" for two or more). Grouping goes by when each child wears the size, whatever
+   * their goal, so a child at 0 still sits in their own group; children outside the time filter follow as plain rows.
    */
   const memberGroups = (members: Member[], row: (m: Member, months: boolean) => React.ReactNode) => {
-    const counted = members.filter((m) => !m.later && m.tracked && m.goal > 0);
+    const counted = members.filter((m) => !m.later);
     const groups = groupsOf(counted);
-    if (groups.length < 2) return <ul className="flex flex-col">{members.map((m) => row(m, true))}</ul>;
+    if (groups.length < 2) return <ul className="flex flex-col">{groupsOf(members).flat().map((m) => row(m, true))}</ul>;
     const rest = members.filter((m) => !counted.includes(m));
     return (
       <div className="flex flex-col gap-1">
