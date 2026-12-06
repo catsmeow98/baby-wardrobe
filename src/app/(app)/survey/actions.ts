@@ -33,8 +33,9 @@ export async function applySurvey(formData: FormData) {
     .flatMap((r) => {
       const size = ctx.sizeByOrder.get(r.size);
       if (!size) return [];
+      // Every item type the survey covers is saved, 0 included, so the size's goals match the answers exactly (and two
+      // children with the same answers, such as copied twins, get the same goals, zeros and all).
       return r.rows
-        .filter((x) => x.qty > 0)
         .flatMap((x) => {
           // A built-in is matched on its built-in name, so a person's own rename of it does not matter. Their own types are matched
           // by id. An item type they deleted is skipped.
@@ -44,7 +45,7 @@ export async function applySurvey(formData: FormData) {
           return cat ? [{ child_id: child.id, category_id: cat.id, size_id: size.id, target_quantity: x.qty }] : [];
         });
     });
-  if (goals.length === 0) return stop('There were no suggestions to save.');
+  if (!goals.some((g) => g.target_quantity > 0)) return stop('There were no suggestions to save.');
   // Item types not picked this time: their goals for the ticked sizes drop to 0.
   const sizeIds = chosen.map((n) => ctx.sizeByOrder.get(n)?.id).filter((id): id is string => Boolean(id));
   const { data: existing, error: readError } = await ctx.supabase
@@ -60,7 +61,13 @@ export async function applySurvey(formData: FormData) {
   // Remember the answers for this child, so the next retake opens pre-filled. A failure here never blocks saving goals.
   const remembered = answersToParams(answers).toString();
   if (remembered.length <= 8000) await ctx.supabase.from('children').update({ survey_answers: remembered }).eq('id', child.id);
-  const { error } = await ctx.supabase.from('wardrobe_goals').upsert([...goals, ...cleared], { onConflict: 'child_id,category_id,size_id' });
+  // One row per item type and size (an upsert refuses the same row twice); the biggest wins if two answers land on one type.
+  const byKey = new Map<string, (typeof goals)[number]>();
+  for (const g of [...goals, ...cleared]) {
+    const k = `${g.category_id}|${g.size_id}`;
+    if ((byKey.get(k)?.target_quantity ?? -1) < g.target_quantity) byKey.set(k, g);
+  }
+  const { error } = await ctx.supabase.from('wardrobe_goals').upsert([...byKey.values()], { onConflict: 'child_id,category_id,size_id' });
   if (error) return stop('We could not save those goals. Try again.');
   ['/goals', '/shopping', '/dashboard', '/survey'].forEach((path) => revalidatePath(path));
   return redirect(withParams(back, { size: String(chosen[0]), saved: '1' }));
