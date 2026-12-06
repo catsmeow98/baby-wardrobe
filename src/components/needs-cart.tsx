@@ -28,7 +28,7 @@ export interface NeedsListRow {
    * Goals with several children: every child who has not outgrown the size, with their own goal and expected months. The
    * line's goal is the household's (see poolTotals) and tapping it opens a stepper per child.
    */
-  members?: { who: { id: string; initial: string; name: string; tone: number | string }; goal: number; tracked: boolean; months?: string; start?: string; later?: boolean; pool?: string }[];
+  members?: { who: { id: string; initial: string; name: string; tone: number | string }; goal: number; tracked: boolean; months?: string; start?: string; later?: boolean; pool?: string; together?: string }[];
   /** The children here wear the size at different times, so pieces are handed down and the need is the biggest one, not the sum. */
   shared?: boolean;
 }
@@ -251,10 +251,10 @@ export function NeedsCart({ childId, legacyIds = [], kids = [], forDefault = {},
   const goalTotal = (g: NeedsListRow) => (g.tracked === false ? 0 : g.goal);
   type Member = NonNullable<NeedsListRow['members']>[number];
   /** Children in the size at the same time (twins) form a group; groups wear it at different times. Soonest first. */
-  const groupsOf = (counted: Member[]) => {
+  const groupsOf = (counted: Member[], by: 'pool' | 'together' = 'pool') => {
     const groups: Member[][] = [];
     for (const m of counted) {
-      const g = groups.find((x) => m.pool && x[0].pool === m.pool);
+      const g = groups.find((x) => m[by] && x[0][by] === m[by]);
       if (g) g.push(m); else groups.push([m]);
     }
     return groups.sort((x, y) => (x[0].start ?? '\uffff').localeCompare(y[0].start ?? '\uffff'));
@@ -266,8 +266,8 @@ export function NeedsCart({ childId, legacyIds = [], kids = [], forDefault = {},
    */
   const memberGroups = (members: Member[], row: (m: Member, months: boolean) => React.ReactNode) => {
     const counted = members.filter((m) => !m.later);
-    const groups = groupsOf(counted);
-    if (groups.length < 2) return <ul className="flex flex-col">{groupsOf(members).flat().map((m) => row(m, true))}</ul>;
+    const groups = groupsOf(counted, 'together');
+    if (groups.length < 2) return <ul className="flex flex-col">{groupsOf(members, 'together').flat().map((m) => row(m, true))}</ul>;
     const rest = members.filter((m) => !counted.includes(m));
     return (
       <div className="flex flex-col gap-1">

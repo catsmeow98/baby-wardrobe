@@ -6,7 +6,7 @@ import { CopyButton } from '@/components/copy-button';
 import { FormMessage } from '@/components/form-message';
 import { NoChild } from '@/components/no-child';
 import { sizeName } from '@/lib/db';
-import { canWear, countsTowardSize, incomingFor, nextFitKids, poolTotals, type GoalProgress } from '@/lib/domain';
+import { canWear, countsTowardSize, incomingFor, nextFitKids, poolTotals, spansOverlap, type GoalProgress } from '@/lib/domain';
 import { Initial, initialsCls } from '@/components/initial';
 import { currentUrl } from '@/lib/back';
 import { GroupPick, NeedsCart } from '@/components/needs-cart';
@@ -278,11 +278,21 @@ export default async function ShoppingPage({ searchParams }: { searchParams: Pro
           list={mode === 'goals' ? goalList : [...gaps, ...covered].sort((a, b) => catOrder(a.categoryId) - catOrder(b.categoryId) || a.size - b.size).flatMap((g) => {
             const z = ctx.sizeByOrder.get(g.size);
             // With several children: each child's goal and months here, shown when the line is tapped.
-            const members = many ? ctx.children.filter((c) => (!kidF || c.id === kidF.id) && notPast(c.id, g.size)).map((c) => {
+            // Children in this size at the same time (a chain of overlaps), whatever their goals: the sheet groups by this.
+            const kids = many ? ctx.children.filter((c) => (!kidF || c.id === kidF.id) && notPast(c.id, g.size)) : [];
+            const chains: string[][] = [];
+            for (const c of kids) {
+              const span = h.spans.get(c.id)?.[g.size];
+              const touching = chains.filter((ch) => ch.some((id) => spansOverlap(h.spans.get(id)?.[g.size], span)));
+              for (const ch of touching) chains.splice(chains.indexOf(ch), 1);
+              chains.push([c.id, ...touching.flat()]);
+            }
+            const together = new Map(chains.flatMap((ch) => ch.map((id) => [id, [...ch].sort().join(',')] as const)));
+            const members = many ? kids.map((c) => {
               const goal = h.goals.find((x) => x.childId === c.id && x.categoryId === g.categoryId && x.size === g.size);
               const start = h.spans.get(c.id)?.[g.size]?.start ?? today;
               return { who: whoOf(c.id), goal: goal?.target ?? 0, tracked: goal !== undefined, months: h.spans.get(c.id)?.[g.size]?.label, start, later: start > cutoff,
-                pool: h.progress.find((p) => p.childId === c.id && p.categoryId === g.categoryId && p.size === g.size)?.pool };
+                pool: h.progress.find((p) => p.childId === c.id && p.categoryId === g.categoryId && p.size === g.size)?.pool, together: together.get(c.id) };
             }) : undefined;
             return z ? [{ categoryId: g.categoryId, sizeId: z.id, sizeOrder: g.size, sizeLabel: sizeName(z), months: many ? undefined : months[g.size], goal: g.target, owned: g.owned, incoming: g.incoming, need: g.remaining, split: g.split, shared: g.shared, members }] : [];
           })}
