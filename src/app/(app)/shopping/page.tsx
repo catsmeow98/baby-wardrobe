@@ -159,6 +159,17 @@ export default async function ShoppingPage({ searchParams }: { searchParams: Pro
   type GoalRow_ = (typeof goalRows)[number] & { members?: { who: Who; goal: number; tracked: boolean; months?: string }[]; shared?: boolean };
   const whoOf = (id: string): Who => { const c = ctx.children.find((x) => x.id === id)!; return { id, initial: initialOf(c.name), name: c.name, tone: ctx.toneOf.get(id) ?? 0 }; };
   const notPast = (id: string, order: number) => (ctx.sizesOf.get(id)?.from ?? 0) <= order;
+  /** Children in a size at the same time (a chain of overlapping months), whatever their goals: the sheets group by this. */
+  const togetherIn = (ids: string[], order: number) => {
+    const chains: string[][] = [];
+    for (const id of ids) {
+      const span = h.spans.get(id)?.[order];
+      const touching = chains.filter((ch) => ch.some((x) => spansOverlap(h.spans.get(x)?.[order], span)));
+      for (const ch of touching) chains.splice(chains.indexOf(ch), 1);
+      chains.push([id, ...touching.flat()]);
+    }
+    return new Map(chains.flatMap((ch) => ch.map((id) => [id, [...ch].sort().join(',')] as const)));
+  };
   const merged: GoalRow_[] = [];
   for (const r of goalRows) {
     if (kidF || !many || !r.who) { merged.push(r); continue; }
@@ -166,10 +177,12 @@ export default async function ShoppingPage({ searchParams }: { searchParams: Pro
     const rows = h.progress.filter((p) => p.categoryId === r.categoryId && p.size === r.sizeOrder && notPast(p.childId, r.sizeOrder));
     const t = poolTotals(rows);
     const ownedAny = goalRows.filter((x) => x.categoryId === r.categoryId && x.sizeOrder === r.sizeOrder).reduce((m, x) => Math.max(m, x.owned), 0);
-    const members = ctx.children.filter((c) => notPast(c.id, r.sizeOrder)).map((c) => {
+    const kids = ctx.children.filter((c) => notPast(c.id, r.sizeOrder));
+    const together = togetherIn(kids.map((c) => c.id), r.sizeOrder);
+    const members = kids.map((c) => {
       const g = h.goals.find((x) => x.childId === c.id && x.categoryId === r.categoryId && x.size === r.sizeOrder);
       return { who: whoOf(c.id), goal: g?.target ?? 0, tracked: g !== undefined, months: h.spans.get(c.id)?.[r.sizeOrder]?.label, start: h.spans.get(c.id)?.[r.sizeOrder]?.start,
-        pool: h.progress.find((p) => p.childId === c.id && p.categoryId === r.categoryId && p.size === r.sizeOrder)?.pool };
+        pool: h.progress.find((p) => p.childId === c.id && p.categoryId === r.categoryId && p.size === r.sizeOrder)?.pool, together: together.get(c.id) };
     });
     merged.push({
       ...r, who: undefined, members, shared: t.shared,
@@ -280,14 +293,7 @@ export default async function ShoppingPage({ searchParams }: { searchParams: Pro
             // With several children: each child's goal and months here, shown when the line is tapped.
             // Children in this size at the same time (a chain of overlaps), whatever their goals: the sheet groups by this.
             const kids = many ? ctx.children.filter((c) => (!kidF || c.id === kidF.id) && notPast(c.id, g.size)) : [];
-            const chains: string[][] = [];
-            for (const c of kids) {
-              const span = h.spans.get(c.id)?.[g.size];
-              const touching = chains.filter((ch) => ch.some((id) => spansOverlap(h.spans.get(id)?.[g.size], span)));
-              for (const ch of touching) chains.splice(chains.indexOf(ch), 1);
-              chains.push([c.id, ...touching.flat()]);
-            }
-            const together = new Map(chains.flatMap((ch) => ch.map((id) => [id, [...ch].sort().join(',')] as const)));
+            const together = togetherIn(kids.map((c) => c.id), g.size);
             const members = many ? kids.map((c) => {
               const goal = h.goals.find((x) => x.childId === c.id && x.categoryId === g.categoryId && x.size === g.size);
               const start = h.spans.get(c.id)?.[g.size]?.start ?? today;
