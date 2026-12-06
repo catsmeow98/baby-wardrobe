@@ -5,7 +5,7 @@ import { BrandsSection } from '@/components/brands-section';
 
 export const metadata: Metadata = { title: 'Brands' };
 
-/** Brands, under Settings: add, rename, set how each runs against the size chart, or delete. */
+/** Brands, under Settings: add, rename, merge or delete. */
 export default async function BrandsPage({ searchParams }: { searchParams: Promise<{ brandError?: string; brandOk?: string }> }) {
   const sp = await searchParams;
   const ctx = await getContext();

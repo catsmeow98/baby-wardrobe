@@ -26,7 +26,7 @@ const INDEX: readonly (readonly [string, string, string])[] = [
   ['/settings?s=plan', 'Plan', 'Free, trial or Premium'],
   ['/settings?s=children', 'Children', 'Names, birth dates, sizes and measurements'],
   ['/categories', 'Item types', 'The kinds of clothes, and how they are grouped'],
-  ['/brands', 'Brands', 'How each brand fits compared with the size chart'],
+  ['/brands', 'Brands', 'Rename, merge or delete brands'],
   ['/settings?s=tags', 'Tags', 'Rename, merge or delete tags'],
   ['/settings?s=photos', 'Photos', 'Background removal for new photos'],
   ['/settings?s=location', 'Location', 'Your weather, for seasonal goals'],

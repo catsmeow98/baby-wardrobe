@@ -1,17 +1,12 @@
-import Link from 'next/link';
 import { FormMessage } from '@/components/form-message';
-import { Pill } from '@/components/pill';
-import { Crown } from '@/components/premium';
 import { btnCls, btnGhostCls, inputCls } from '@/components/ui';
 import type { Ctx } from '@/lib/context';
-import { fitWord } from '@/lib/domain';
 import { loadBrands } from '@/lib/forecast-data';
 import { addBrand, deleteBrand, mergeBrand, updateBrand } from '@/app/(app)/brands/actions';
-import { clearRatings } from '@/app/(app)/forecast/actions';
 
 /**
- * Brands under Settings: how many items each has, how many have a fit rating and what the ratings say, with a link to rate
- * its items. Most-used first; brands with no items are folded away at the end.
+ * Brands under Settings: how many items each has, with rename, merge and delete. Most-used first; brands with no items are
+ * folded away at the end. (Fit ratings are hidden for now; the data and the forecast math are kept.)
  */
 export async function BrandsSection({ ctx, error, ok }: { ctx: Ctx; error?: string; ok?: string }) {
   const [brands, { data: used }] = await Promise.all([
@@ -27,7 +22,7 @@ export async function BrandsSection({ ctx, error, ok }: { ctx: Ctx; error?: stri
     <section id="brands" className="flex scroll-mt-4 flex-col gap-3">
       <div>
         <h2 className="font-display text-xl font-bold">Brands</h2>
-        <p className="text-sm text-muted">Rate how items fit, and the size forecast adjusts for brands that run small or large.</p>
+        <p className="text-sm text-muted">The brands on your items. Rename, merge or delete your own.</p>
       </div>
       <FormMessage error={error} message={ok} />
       <ul className="rounded-xl border border-line bg-surface px-4">
@@ -38,11 +33,9 @@ export async function BrandsSection({ ctx, error, ok }: { ctx: Ctx; error?: stri
             <li key={b.id} className="flex flex-col gap-1.5 border-t border-line py-3 first:border-t-0">
               <div className="flex items-center justify-between gap-2">
                 <b className="truncate">{b.name}</b>
-                {b.stats.n > 0 && <Pill tone={b.stats.adjust <= -0.15 ? 'warn' : b.stats.adjust >= 0.15 ? 'notyet' : 'good'}>{fitWord(b.stats.adjust)}</Pill>}
               </div>
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
-                <span>{n} item{n === 1 ? '' : 's'} · {b.stats.n} fit rating{b.stats.n === 1 ? '' : 's'}{b.stats.n > 0 ? ` (${b.stats.small} small, ${b.stats.true} true, ${b.stats.large} large)` : ''}</span>
-                {n > 0 && <Link className="inline-flex items-center gap-1 font-semibold text-accent" href={`/brands/${b.id}`}>{b.stats.n < n ? 'Rate fit' : 'View items'}{!ctx.plan.premium && <Crown />} ›</Link>}
+                <span>{n} item{n === 1 ? '' : 's'}</span>
               </div>
               {b.editable && (
                 <details className="text-sm">
@@ -64,9 +57,6 @@ export async function BrandsSection({ ctx, error, ok }: { ctx: Ctx; error?: stri
                       </form>
                     )}
                     <div className="flex flex-wrap gap-4">
-                      {b.stats.n > 0 && (
-                        <form action={clearRatings}><input type="hidden" name="id" value={b.id} /><button className="text-bad underline" type="submit">Clear ratings</button></form>
-                      )}
                       <form action={deleteBrand}><input type="hidden" name="id" value={b.id} /><button className="text-bad underline" type="submit">Delete{n > 0 ? ` (${n} item${n === 1 ? '' : 's'} lose the brand)` : ''}</button></form>
                     </div>
                   </div>

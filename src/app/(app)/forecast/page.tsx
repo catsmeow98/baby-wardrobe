@@ -6,8 +6,8 @@ import { NoChild } from '@/components/no-child';
 import { Pill } from '@/components/pill';
 import { btnCls, btnGhostCls, inputCls, labelCls } from '@/components/ui';
 import { sizeName } from '@/lib/db';
-import { fitWord, sizeFor, sizeWindow, transition, MAX_AGE_MONTHS } from '@/lib/domain';
-import { forecastFor, loadBrands, loadMeasurements, todayIso } from '@/lib/forecast-data';
+import { sizeFor, sizeWindow, transition, MAX_AGE_MONTHS } from '@/lib/domain';
+import { forecastFor, loadMeasurements, todayIso } from '@/lib/forecast-data';
 import { ForecastChart } from '@/components/forecast-chart';
 import { PremiumPreview } from '@/components/premium';
 import type { Sex } from '@/lib/domain';
@@ -33,20 +33,18 @@ export default async function ForecastPage({ searchParams }: { searchParams: Pro
   const kidQ = ctx.children.length > 1 ? `kid=${child.id}&` : '';
   const horizon = HORIZONS.includes(Number(sp.h)) ? Number(sp.h) : 12;
 
-  const [measurements, brands] = await Promise.all([loadMeasurements(ctx, child.id), loadBrands(ctx)]);
-  const brand = brands.find((b) => b.id === sp.brand) ?? null;
-  const offset = brand ? brand.offset : 0;
+  const measurements = await loadMeasurements(ctx, child.id);
+  // Brand charts (fit ratings) are hidden for now: always the standard chart.
+  const offset = 0;
   const f = forecastFor(ctx, measurements, horizon, child);
   const t = f ? transition(f, offset) : null;
   const nameOf = (order: number) => {
     const s = ctx.sizeByOrder.get(order);
     return s ? sizeName(s) : '';
   };
-  const href = (b: string | null, h: number) => `/forecast?${kidQ}${b ? `brand=${b}&` : ''}h=${h}`;
+  const href = (h: number) => `/forecast?${kidQ}h=${h}`;
   const ready = Boolean(child.birth_date && child.growth_reference);
   const latest = measurements[measurements.length - 1];
-  const rated = brands.filter((b) => b.stats.n > 0);
-  const chartName = (b: (typeof brands)[number]) => `${b.name}${Math.abs(b.offset) >= 0.01 ? (b.offset > 0 ? ' · runs large' : ' · runs small') : ''}`;
   const chip = (on: boolean) => `rounded-full border px-3 py-1.5 text-sm ${on ? 'border-accent bg-accent text-accent-ink' : 'border-line bg-surface'}`;
 
   return (
@@ -57,7 +55,6 @@ export default async function ForecastPage({ searchParams }: { searchParams: Pro
           <summary className="flex size-10 cursor-pointer list-none items-center justify-center rounded-full border border-line bg-surface text-xl leading-none [&::-webkit-details-marker]:hidden" aria-label="More forecast options">⋯</summary>
           <div className="absolute right-0 z-20 mt-2 flex w-64 flex-col rounded-xl border border-line bg-surface p-1.5 text-sm shadow-lg">
             <Link className="rounded-lg px-3 py-2.5 hover:bg-accent-soft" href="/settings?s=children">Birth date and growth reference</Link>
-            <Link className="rounded-lg px-3 py-2.5 hover:bg-accent-soft" href="/brands">Brands and how they fit</Link>
           </div>
         </details>
       </div>
@@ -120,21 +117,10 @@ export default async function ForecastPage({ searchParams }: { searchParams: Pro
       {f && t && (
         <section className={`${cardCls} flex flex-col gap-3 p-4`}>
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <details className="relative">
-              <summary className="flex h-9 cursor-pointer list-none items-center gap-1 rounded-[10px] border border-accent px-3 text-sm font-bold text-accent [&::-webkit-details-marker]:hidden">
-                Chart: {brand ? brand.name : 'Standard'} <span aria-hidden="true">▾</span>
-              </summary>
-              <div className="absolute left-0 z-20 mt-2 flex w-64 flex-col rounded-xl border border-line bg-surface p-1.5 text-sm shadow-lg">
-                <Link href={href(null, horizon)} aria-current={!brand ? 'true' : undefined} className={`rounded-lg px-3 py-2.5 hover:bg-accent-soft ${!brand ? 'font-bold text-accent' : ''}`}>Standard US chart</Link>
-                {brands.map((b) => (
-                  <Link key={b.id} href={href(b.id, horizon)} aria-current={brand?.id === b.id ? 'true' : undefined}
-                    className={`rounded-lg px-3 py-2.5 hover:bg-accent-soft ${brand?.id === b.id ? 'font-bold text-accent' : ''}`}>{chartName(b)}</Link>
-                ))}
-              </div>
-            </details>
+            <span className="text-sm font-bold">Standard US chart</span>
             <div className="flex gap-1.5" role="group" aria-label="Months ahead">
               {HORIZONS.map((h) => (
-                <Link key={h} href={href(brand?.id ?? null, h)} aria-current={h === horizon ? 'true' : undefined} className={chip(h === horizon)}>{h}m</Link>
+                <Link key={h} href={href(h)} aria-current={h === horizon ? 'true' : undefined} className={chip(h === horizon)}>{h}m</Link>
               ))}
             </div>
           </div>
@@ -173,8 +159,8 @@ export default async function ForecastPage({ searchParams }: { searchParams: Pro
               <p>
                 Length is around the <b className="text-ink">{f.percentile}th percentile</b> on the {child.growth_reference} reference.{' '}
                 {t.next
-                  ? <>On the {brand ? brand.name : 'standard'} chart, {child.name} is likely to move into <b className="text-ink">{nameOf(t.next.size)}</b> around <b className="text-ink">{month(t.next.date)}</b>.</>
-                  : <>On the {brand ? brand.name : 'standard'} chart, {child.name} stays in <b className="text-ink">{nameOf(t.now)}</b> through {month(t.end)}.</>}
+                  ? <>On the standard chart, {child.name} is likely to move into <b className="text-ink">{nameOf(t.next.size)}</b> around <b className="text-ink">{month(t.next.date)}</b>.</>
+                  : <>On the standard chart, {child.name} stays in <b className="text-ink">{nameOf(t.now)}</b> through {month(t.end)}.</>}
               </p>
               <p>Grey lines are the 3rd, 50th and 97th percentiles. Dots are measurements. The dashed line is the projection and the shaded band its likely range, which widens as time passes since the last measurement. Orange dashed lines show where the chart moves up a size.</p>
               {f.rows[f.rows.length - 1].age >= MAX_AGE_MONTHS - 0.01 && <p>The growth reference ends at {MAX_AGE_MONTHS} months, so the forecast stops there.</p>}
@@ -215,15 +201,8 @@ export default async function ForecastPage({ searchParams }: { searchParams: Pro
       </section>
 
       <section className={`${cardCls} px-4`}>
-        <Link href="/brands" className="flex min-h-14 items-center justify-between gap-3 py-2">
-          <span className="flex min-w-0 flex-col">
-            <b className="text-sm">Brand fit</b>
-            <span className="truncate text-xs text-muted">{rated.length ? rated.slice(0, 3).map((b) => `${b.name} ${fitWord(b.stats.adjust).toLowerCase()}`).join(' · ') : 'Rate how items fit to tune each brand’s chart'}</span>
-          </span>
-          <span className="text-sm font-bold text-accent">Brands ›</span>
-        </Link>
         {f && (
-          <details className="border-t border-line">
+          <details>
             <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between text-sm font-bold [&::-webkit-details-marker]:hidden">Month by month <span className="text-muted" aria-hidden="true">›</span></summary>
             <div className="overflow-x-auto pb-3">
               <table className="w-full text-left text-sm">
@@ -247,7 +226,7 @@ export default async function ForecastPage({ searchParams }: { searchParams: Pro
           </details>
         )}
         {measurements.length > 1 && (
-          <details id="all-measurements" className="scroll-mt-4 border-t border-line">
+          <details id="all-measurements" className="scroll-mt-4 border-t border-line first:border-t-0">
             <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between text-sm font-bold [&::-webkit-details-marker]:hidden">All measurements <span className="text-muted" aria-hidden="true">›</span></summary>
             <ul className="pb-2">
               {[...measurements].reverse().map((m) => (
