@@ -171,17 +171,23 @@ export function AddChildSample() {
   );
 }
 
-/** How it works, step 2: one survey question, answered, and the goal it sets. */
+/** How it works, step 2: one survey question with a few answers picked, and the goals it sets. */
 export function GoalsSample() {
+  const opts: [string, string, boolean][] = [
+    ['sbs', 'Bodysuits', true], ['footy', 'Sleepers', true], ['pants', 'Pants', true],
+    ['romper', 'Rompers', false], ['dress', 'Dresses', true], ['set', 'Sets', false],
+  ];
   return (
-    <div role="img" aria-label="Example survey question: laundry every 3 days, which suggests 7 bodysuits per size" className="flex flex-col gap-2.5 rounded-xl bg-bg p-3 text-xs">
-      <b className="text-sm">How often do you do laundry?</b>
-      <span className="grid grid-cols-3 gap-1.5 text-center">
-        <span className="rounded-full border border-line py-1 text-muted">Every 2 days</span>
-        <span className="rounded-full bg-accent py-1 font-bold text-accent-ink">Every 3 days</span>
-        <span className="rounded-full border border-line py-1 text-muted">Weekly</span>
+    <div role="img" aria-label="Example survey question: what does Nora usually wear? Bodysuits, sleepers, pants and dresses picked; rompers and sets not" className="flex flex-col gap-2.5 rounded-xl bg-bg p-3 text-xs">
+      <b className="text-sm">What does Nora usually wear?</b>
+      <span className="grid grid-cols-3 gap-1.5">
+        {opts.map(([k, l, on]) => (
+          <span key={k} className={`flex items-center justify-center gap-1 rounded-full py-1 ${on ? 'bg-accent font-bold text-accent-ink' : 'border border-line text-muted'}`}>
+            <ItemIcon itemKey={k} size={14} />{l}
+          </span>
+        ))}
       </span>
-      <span className="flex items-center gap-1.5 font-bold text-accent"><ItemIcon itemKey="sbs" size={16} />Goal: 7 bodysuits per size</span>
+      <span className="font-bold text-accent">Goals set for every size</span>
     </div>
   );
 }
