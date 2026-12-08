@@ -119,8 +119,8 @@ export function NeedSample() {
 /** "See size-ups coming": this size, the next, and when. */
 export function GrowthSample() {
   return (
-    <div role="img" aria-label="Example: Ava moves from 9-12M to 12-18M around March" className="flex w-full items-center gap-2 rounded-xl bg-bg p-2.5 text-xs">
-      <Initial letter="A" name="Ava" tone="lilac" />
+    <div role="img" aria-label="Example: Nora moves from 9-12M to 12-18M around March" className="flex w-full items-center gap-2 rounded-xl bg-bg p-2.5 text-xs">
+      <Initial letter="N" name="Nora" tone="lilac" />
       <span className="rounded-full border border-line px-2 py-0.5">9-12M</span>
       <span className="flex flex-1 items-center" aria-hidden="true"><span className="h-0.5 flex-1 bg-accent/40" /><span className="text-accent">›</span></span>
       <span className="rounded-full bg-accent px-2 py-0.5 font-bold text-accent-ink">12-18M</span>
@@ -132,10 +132,10 @@ export function GrowthSample() {
 /** "Twins and siblings": who shares a size, and a hand-down. */
 export function SiblingsSample() {
   return (
-    <ul role="img" aria-label="Example: Ava and Mia share 12-18M; Leo gets hand-downs in July" className="flex w-full flex-col gap-1.5 text-left text-xs">
+    <ul role="img" aria-label="Example: Nora and Mia share 12-18M; Leo gets hand-downs in July" className="flex w-full flex-col gap-1.5 text-left text-xs">
       <li className="flex items-center gap-2 rounded-xl bg-bg p-2">
-        <span className="flex -space-x-1"><Initial letter="A" name="Ava" tone="lilac" /><Initial letter="M" name="Mia" tone="rose" /></span>
-        <span><b>Ava and Mia</b> · 12-18M together</span>
+        <span className="flex -space-x-1"><Initial letter="N" name="Nora" tone="lilac" /><Initial letter="M" name="Mia" tone="rose" /></span>
+        <span><b>Nora and Mia</b> · 12-18M together</span>
       </li>
       <li className="flex items-center gap-2 rounded-xl bg-bg p-2">
         <Initial letter="L" name="Leo" tone="sage" />
@@ -160,10 +160,10 @@ export function PackAwaySample() {
 /** How it works, step 1: a child's profile, as the app shows it once added. */
 export function AddChildSample() {
   return (
-    <div role="img" aria-label="Example child: Ava, born March 4, 2026, 27 inches, wearing 9-12M" className="flex items-center gap-3 rounded-xl bg-bg p-3">
-      <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-[#7a5aab] font-display text-lg font-bold text-white">A</span>
+    <div role="img" aria-label="Example child: Nora, born March 4, 2026, 27 inches, wearing 9-12M" className="flex items-center gap-3 rounded-xl bg-bg p-3">
+      <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-[#7a5aab] font-display text-lg font-bold text-white">N</span>
       <span className="flex min-w-0 flex-col gap-1 text-xs">
-        <b className="text-sm">Ava</b>
+        <b className="text-sm">Nora</b>
         <span className="text-muted">Born Mar 4, 2026 · 27 in</span>
         <span><span className="rounded-full bg-accent-soft px-2 py-0.5 font-bold text-accent">Wearing 9-12M</span></span>
       </span>
