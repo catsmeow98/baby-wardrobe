@@ -171,20 +171,17 @@ export function AddChildSample() {
   );
 }
 
-/** How it works, step 2: goals from a few questions about the routine. */
+/** How it works, step 2: one survey question, answered, and the goal it sets. */
 export function GoalsSample() {
   return (
-    <div role="img" aria-label="Example: laundry every 3 days and mild weather suggest 7 bodysuits, 5 sleepers and 4 pants per size" className="flex flex-col gap-2 text-xs">
-      <span className="flex flex-wrap gap-1.5">
-        <span className="rounded-full border border-line px-2.5 py-0.5">Laundry every 3 days</span>
-        <span className="rounded-full border border-line px-2.5 py-0.5">Mild weather</span>
+    <div role="img" aria-label="Example survey question: laundry every 3 days, which suggests 7 bodysuits per size" className="flex flex-col gap-2.5 rounded-xl bg-bg p-3 text-xs">
+      <b className="text-sm">How often do you do laundry?</b>
+      <span className="grid grid-cols-3 gap-1.5 text-center">
+        <span className="rounded-full border border-line py-1 text-muted">Every 2 days</span>
+        <span className="rounded-full bg-accent py-1 font-bold text-accent-ink">Every 3 days</span>
+        <span className="rounded-full border border-line py-1 text-muted">Weekly</span>
       </span>
-      <span className="text-muted">Goals for each size</span>
-      <span className="flex flex-wrap gap-1.5">
-        {([['sbs', '7 bodysuits'], ['footy', '5 sleepers'], ['pants', '4 pants']] as const).map(([k, l]) => (
-          <span key={k} className="flex items-center gap-1 rounded-full bg-accent-soft py-0.5 pl-1.5 pr-2.5 font-bold text-accent"><ItemIcon itemKey={k} size={14} />{l}</span>
-        ))}
-      </span>
+      <span className="flex items-center gap-1.5 font-bold text-accent"><ItemIcon itemKey="sbs" size={16} />Goal: 7 bodysuits per size</span>
     </div>
   );
 }
