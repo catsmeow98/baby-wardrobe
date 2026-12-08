@@ -26,10 +26,17 @@ export function ShoppingListSample({ compact = false, className = '' }: { compac
   const rows = compact ? LIST.slice(0, 3) : LIST;
   return (
     <div role="img" aria-label="Example shopping list for the next size" className={`${shell} w-full p-4 shadow-sm ${className}`}>
-      <div className="flex items-baseline justify-between gap-2">
-        <b className={`font-display ${compact ? 'text-base' : 'text-lg'}`}>Next size: 12-18M</b>
-        <span className="rounded-full bg-accent-soft px-2.5 py-0.5 text-xs font-bold text-accent">in 6 weeks</span>
-      </div>
+      {compact ? (
+        <div className="flex flex-col">
+          <b className="whitespace-nowrap font-display text-base">Next size: 12-18M</b>
+          <span className="text-xs font-bold text-accent">in 6 weeks</span>
+        </div>
+      ) : (
+        <div className="flex items-baseline justify-between gap-2">
+          <b className="whitespace-nowrap font-display text-lg">Next size: 12-18M</b>
+          <span className="whitespace-nowrap rounded-full bg-accent-soft px-2.5 py-0.5 text-xs font-bold text-accent">in 6 weeks</span>
+        </div>
+      )}
       <ul className={`mt-3 flex flex-col ${compact ? 'gap-2' : 'gap-3'}`}>
         {rows.map((r) => {
           const done = r.have >= r.goal;
@@ -37,7 +44,7 @@ export function ShoppingListSample({ compact = false, className = '' }: { compac
             <li key={r.key} className="flex items-center gap-3">
               <span className={`${iconBox} ${compact ? 'size-8' : 'size-9'}`}><ItemIcon itemKey={r.key} size={compact ? 18 : 22} /></span>
               <span className="flex min-w-0 flex-1 flex-col gap-1">
-                <span className="flex justify-between text-sm"><span>{r.name}</span><span className={done ? 'font-bold text-accent' : 'text-muted'}>{done ? 'Covered' : `Need ${r.goal - r.have}`}</span></span>
+                <span className="flex justify-between gap-2 whitespace-nowrap text-sm"><span>{r.name}</span><span className={done ? 'font-bold text-accent' : 'text-muted'}>{done ? 'Covered' : `Need ${r.goal - r.have}`}</span></span>
                 <Bar have={r.have} goal={r.goal} />
               </span>
             </li>
@@ -56,32 +63,39 @@ const SIZES = [
   { size: '9-12M', months: 'Jan–Mar' },
 ];
 
-/** A strip of sizes with their months. `full` shows all five with a "now" marker. */
+/** A timeline of sizes: dots on a line, the size above and its months below. `full` adds a "now" marker. */
 export function TimelineSample({ full = false }: { full?: boolean }) {
   const rows = full ? SIZES : SIZES.slice(0, 4);
+  const now = full ? 1 : -1;
   return (
     <div role="img" aria-label="Example size timeline: each size with the months it's worn" className={full ? `${shell} p-4` : ''}>
-      {full && <p className="mb-3 text-sm text-muted">Example for a baby due in March</p>}
-      <ol className="flex gap-1.5">
+      {full && <p className="mb-2 text-sm text-muted">Example for a baby due in March</p>}
+      <ol className="relative flex">
+        <span className="absolute left-0 right-0 top-[1.56rem] h-0.5 rounded-full bg-accent/30" aria-hidden="true" />
         {rows.map((r, i) => (
-          <li key={r.size} className={`flex min-w-0 flex-1 flex-col items-center gap-0.5 rounded-lg px-1 py-1.5 text-center ${i === 1 && full ? 'bg-accent text-accent-ink' : 'bg-accent-soft text-accent'}`}>
-            <b className="text-xs sm:text-sm">{r.size}</b>
-            <span className={`truncate text-[11px] ${i === 1 && full ? 'opacity-90' : 'text-muted'}`}>{r.months}</span>
+          <li key={r.size} className="relative flex min-w-0 flex-1 flex-col items-center gap-1 text-center">
+            <b className={`text-xs ${i === now ? 'text-accent' : ''}`}>{r.size}</b>
+            <span className={`z-10 rounded-full border-2 border-surface ${i === now ? 'size-4 bg-accent ring-4 ring-accent/20' : i < now ? 'size-3 bg-accent/40' : 'size-3 bg-accent'}`} />
+            <span className="truncate text-[11px] text-muted">{i === now ? 'Now' : r.months}</span>
           </li>
         ))}
       </ol>
-      {full && <p className="mt-2 text-xs text-muted">Highlighted: the size worn now.</p>}
     </div>
   );
 }
 
-/** A few counts from the calculator, as chips. */
-export function CountsSample() {
+/** A shopping list with checkboxes, a couple already ticked. */
+export function ChecklistSample() {
+  const rows: [string, string, boolean][] = [['sbs', '7 bodysuits', true], ['footy', '5 sleepers', false], ['pants', '4 pants', true], ['socks', '6 pairs of socks', false]];
   return (
-    <ul role="img" aria-label="Example counts: 7 bodysuits, 5 sleepers, 4 pants" className="flex flex-wrap gap-1.5">
-      {[['sbs', 7, 'bodysuits'], ['footy', 5, 'sleepers'], ['pants', 4, 'pants']].map(([k, n, name]) => (
-        <li key={k as string} className="flex items-center gap-1.5 rounded-full bg-accent-soft py-1 pl-1.5 pr-2.5 text-xs text-accent">
-          <ItemIcon itemKey={k as string} size={16} /><b>{n}</b> {name}
+    <ul role="img" aria-label="Example shopping list: 7 bodysuits and 4 pants checked off; 5 sleepers and 6 pairs of socks to go" className="flex flex-col gap-1.5 text-sm">
+      {rows.map(([k, label, done]) => (
+        <li key={k} className="flex items-center gap-2.5">
+          <span className={`flex size-4.5 shrink-0 items-center justify-center rounded border-2 ${done ? 'border-accent bg-accent text-accent-ink' : 'border-muted/50'}`}>
+            {done && <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5l4 4 10-10" /></svg>}
+          </span>
+          <span className="text-accent"><ItemIcon itemKey={k} size={16} /></span>
+          <span className={done ? 'text-muted line-through' : ''}>{label}</span>
         </li>
       ))}
     </ul>
@@ -102,18 +116,16 @@ export function NeedSample() {
   );
 }
 
-/** "See size-ups coming": a growth curve crossing into the next size. */
+/** "See size-ups coming": this size, the next, and when. */
 export function GrowthSample() {
   return (
-    <svg role="img" aria-label="Example growth curve: moves into 12-18M around March" viewBox="0 0 200 84" className="w-full">
-      <rect x="0" y="0" width="200" height="40" rx="6" className="fill-accent-soft" />
-      <text x="8" y="14" fontSize="9" className="fill-muted">12-18M</text>
-      <text x="8" y="76" fontSize="9" className="fill-muted">9-12M</text>
-      <line x1="0" y1="40" x2="200" y2="40" strokeDasharray="3 3" strokeWidth="1" className="stroke-line" />
-      <path d="M6 70 C 60 62, 100 50, 128 40 S 180 24, 196 20" fill="none" strokeWidth="2.5" strokeLinecap="round" className="stroke-accent" />
-      <circle cx="128" cy="40" r="4.5" className="fill-accent" />
-      <text x="128" y="58" fontSize="9" textAnchor="middle" fontWeight="700" className="fill-accent">March</text>
-    </svg>
+    <div role="img" aria-label="Example: Ava moves from 9-12M to 12-18M around March" className="flex w-full items-center gap-2 rounded-xl bg-bg p-2.5 text-xs">
+      <Initial letter="A" name="Ava" tone="lilac" />
+      <span className="rounded-full border border-line px-2 py-0.5">9-12M</span>
+      <span className="flex flex-1 items-center" aria-hidden="true"><span className="h-0.5 flex-1 bg-accent/40" /><span className="text-accent">›</span></span>
+      <span className="rounded-full bg-accent px-2 py-0.5 font-bold text-accent-ink">12-18M</span>
+      <span className="whitespace-nowrap text-muted">in March</span>
+    </div>
   );
 }
 
@@ -145,13 +157,16 @@ export function PackAwaySample() {
   );
 }
 
-/** How it works, step 1: adding a child. */
+/** How it works, step 1: a child's profile, as the app shows it once added. */
 export function AddChildSample() {
   return (
-    <div role="img" aria-label="Example: adding a child with a name and birth date" className="flex flex-col gap-2 text-xs">
-      {[['Name', 'Ava'], ['Birth date', 'Mar 4, 2026'], ['Height', '27 in']].map(([l, v]) => (
-        <span key={l} className="flex flex-col gap-0.5"><span className="text-muted">{l}</span><span className="rounded-lg border border-line bg-bg px-2.5 py-1.5">{v}</span></span>
-      ))}
+    <div role="img" aria-label="Example child: Ava, born March 4, 2026, 27 inches, wearing 9-12M" className="flex items-center gap-3 rounded-xl bg-bg p-3">
+      <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-[#7a5aab] font-display text-lg font-bold text-white">A</span>
+      <span className="flex min-w-0 flex-col gap-1 text-xs">
+        <b className="text-sm">Ava</b>
+        <span className="text-muted">Born Mar 4, 2026 · 27 in</span>
+        <span><span className="rounded-full bg-accent-soft px-2 py-0.5 font-bold text-accent">Wearing 9-12M</span></span>
+      </span>
     </div>
   );
 }
@@ -159,13 +174,30 @@ export function AddChildSample() {
 /** How it works, step 2: adding an item. */
 export function AddItemSample() {
   return (
-    <div role="img" aria-label="Example: adding a sleeper in size 9-12M" className="flex items-center gap-3 text-xs">
+    <div role="img" aria-label="Example item: a sleeper in size 12-18M" className="flex items-center gap-3 text-xs">
       <span className={`${iconBox} size-16 rounded-xl`}><ItemIcon itemKey="footy" size={38} /></span>
       <span className="flex flex-col gap-1.5">
         <span className="rounded-full bg-accent-soft px-2.5 py-0.5 font-bold text-accent">Sleeper</span>
-        <span className="rounded-full border border-line px-2.5 py-0.5">9-12M</span>
+        <span className="rounded-full border border-line px-2.5 py-0.5">12-18M</span>
         <span className="text-muted">Photo optional</span>
       </span>
+    </div>
+  );
+}
+
+/** How it works, step 4: the cart, ready to order. */
+export function CartSample() {
+  const rows: [string, number, string, string][] = [['sbs', 2, 'Bodysuits', '12-18M'], ['footy', 3, 'Sleepers', '12-18M'], ['coat', 1, 'Jacket', '18-24M']];
+  return (
+    <div role="img" aria-label="Example cart: 2 bodysuits and 3 sleepers in 12-18M, 1 jacket in 18-24M" className="flex flex-col gap-2 text-sm">
+      {rows.map(([k, n, name, size]) => (
+        <span key={k} className="flex items-center gap-2.5">
+          <span className={`${iconBox} size-8`}><ItemIcon itemKey={k} size={18} /></span>
+          <span className="flex-1 whitespace-nowrap">{name} <span className="text-xs text-muted">{size}</span></span>
+          <b className="tabular-nums">×{n}</b>
+        </span>
+      ))}
+      <span className="mt-1 flex items-center justify-between rounded-full bg-accent px-3 py-1.5 text-xs font-bold text-accent-ink"><span>Cart · 6 items</span><span>Only what’s missing</span></span>
     </div>
   );
 }

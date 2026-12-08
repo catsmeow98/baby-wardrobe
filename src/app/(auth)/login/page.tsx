@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { AuthCard } from '@/components/auth-card';
 import { signIn } from '../actions';
 import { FormMessage } from '@/components/form-message';
 import { btnCls, inputCls, labelCls } from '@/components/ui';
@@ -9,6 +10,7 @@ export const metadata: Metadata = { title: 'Sign in' };
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string; message?: string; next?: string }> }) {
   const { error, message, next } = await searchParams;
   return (
+    <AuthCard>
     <form action={signIn} className="flex flex-col gap-4">
       <h1 className="font-display text-xl font-bold">Sign in</h1>
       <FormMessage error={error} message={message} />
@@ -28,5 +30,6 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
       </div>
       <p className="text-center text-sm"><Link className="text-accent underline" href="/calculator">Try the free clothes calculator</Link></p>
     </form>
+    </AuthCard>
   );
 }

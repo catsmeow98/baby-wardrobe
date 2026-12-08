@@ -1,3 +1,4 @@
+import { AuthCard } from '@/components/auth-card';
 import type { Metadata } from 'next';
 import { updatePassword } from '../actions';
 import { FormMessage } from '@/components/form-message';
@@ -9,6 +10,7 @@ export const metadata: Metadata = { title: 'Choose a new password' };
 export default async function ResetPasswordPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   const { error } = await searchParams;
   return (
+    <AuthCard>
     <form action={updatePassword} className="flex flex-col gap-4">
       <h1 className="font-display text-xl font-bold">Choose a new password</h1>
       <FormMessage error={error} />
@@ -22,5 +24,6 @@ export default async function ResetPasswordPage({ searchParams }: { searchParams
       </label>
       <button className={btnCls} type="submit">Save password</button>
     </form>
+    </AuthCard>
   );
 }

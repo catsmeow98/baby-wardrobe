@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { ItemIcon } from '@/components/item-icon';
-import { AddChildSample, AddItemSample, CountsSample, GrowthSample, NeedSample, PackAwaySample, ShoppingListSample, SiblingsSample, TimelineSample } from '@/components/samples';
+import { AddChildSample, AddItemSample, CartSample, ChecklistSample, GrowthSample, NeedSample, PackAwaySample, ShoppingListSample, SiblingsSample, TimelineSample } from '@/components/samples';
 import { btnCls } from '@/components/ui';
 
 export const metadata: Metadata = {
@@ -57,7 +57,7 @@ export default async function Landing() {
         <div className="grid gap-3 sm:grid-cols-2">
           {([
             ['/size-timeline', 'calendar', 'Map it out', 'Sizes by month from a birth date', <TimelineSample key="t" />],
-            ['/calculator', 'list', 'Make a shopping list', 'How many of each, in every size', <CountsSample key="c" />],
+            ['/calculator', 'list', 'Make a shopping list', 'How many of each, in every size', <ChecklistSample key="c" />],
           ] as const).map(([href, icon, title, line, sample]) => (
             <Link key={href} href={href} className={`${card} group flex flex-col gap-4 p-5 transition hover:border-accent hover:shadow-sm`}>
               <span className="flex items-center gap-4">
@@ -77,11 +77,12 @@ export default async function Landing() {
 
       <section aria-labelledby="how-h" className="flex flex-col gap-4 pt-8">
         <h2 id="how-h" className="font-display text-2xl font-bold">How it works</h2>
-        <ol className="grid gap-3 sm:grid-cols-3">
+        <ol className="grid gap-3 sm:grid-cols-2">
           {([
             ['Add your kids', <AddChildSample key="a" />],
             ['Add what they wear', <AddItemSample key="b" />],
             ['See what’s next', <ShoppingListSample key="c" compact className="border-0 p-0 shadow-none" />],
+            ['Shop smart', <CartSample key="d" />],
           ] as const).map(([title, sample], i) => (
             <li key={title} className={`${card} flex flex-col gap-3 p-4`}>
               <span className="flex items-center gap-2">
