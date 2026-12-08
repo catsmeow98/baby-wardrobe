@@ -45,7 +45,7 @@ export default async function Landing() {
         <div className="flex flex-col gap-4">
           <p className="text-sm font-bold uppercase tracking-wider text-accent">Stay one size ahead</p>
           <h1 className="font-display text-4xl font-bold leading-tight sm:text-5xl">The right clothes, ready before they’re needed.</h1>
-          <p className="text-lg text-muted">See what your kids need in the next size, before they outgrow this one.</p>
+          <p className="text-lg text-muted">No more last-minute store runs when they outgrow everything at once.</p>
           <div className="flex flex-wrap items-center gap-3">
             <Link className={btnCls} href="/signup">Start free</Link>
             <span className="text-sm text-muted">14 days of Premium, no card</span>
@@ -54,13 +54,16 @@ export default async function Landing() {
         <div className="flex justify-center sm:justify-end"><ShoppingListSample className="max-w-sm" /></div>
       </section>
 
-      <p className="flex items-center justify-center gap-2 rounded-full bg-accent-soft px-4 py-2 text-center text-sm text-accent">
+      <p className="flex items-center justify-center gap-2 text-center text-sm text-accent">
         <Icon name="heart" className="size-4 shrink-0" />
         <span><b>Mom-built</b> for busy parents of growing kids</span>
       </p>
 
-      <section aria-labelledby="tools-h" className="flex flex-col gap-3">
-        <h2 id="tools-h" className="font-display text-2xl font-bold">Try our free tools</h2>
+      <section id="tools" aria-labelledby="tools-h" className="flex scroll-mt-4 flex-col gap-4 rounded-2xl bg-accent-soft p-5 sm:p-6">
+        <div className="flex flex-col gap-1">
+          <h2 id="tools-h" className="font-display text-2xl font-bold">Try our free tools</h2>
+          <p className="text-muted">Every size from newborn to 5T, mapped to the months your child will wear it.</p>
+        </div>
         <div className="grid gap-3 sm:grid-cols-2">
           {([
             ['/size-timeline', 'calendar', 'Map it out', 'Sizes by month from a birth date', <TimelineSample key="t" />],
@@ -79,11 +82,11 @@ export default async function Landing() {
             </Link>
           ))}
         </div>
-        <p className="text-sm text-muted">No account needed.</p>
+        <p className="text-sm font-bold text-accent">No account needed.</p>
       </section>
 
       <section aria-labelledby="how-h" className="flex flex-col gap-4 pt-8">
-        <h2 id="how-h" className="font-display text-2xl font-bold">How it works</h2>
+        <h2 id="how-h" className="font-display text-2xl font-bold">Four steps to a closet that keeps up</h2>
         <ol className="grid gap-3 sm:grid-cols-2">
           {([
             ['Add your kids', 'A birth date and height forecast each size.', <AddChildSample key="a" />],
@@ -119,10 +122,11 @@ export default async function Landing() {
             </li>
           ))}
         </ul>
+        <p className="flex items-center gap-2 text-sm text-muted"><Icon name="growth" className="size-4 shrink-0 text-accent" />Size forecasts are built on the WHO growth standard and a standard US size chart.</p>
       </section>
 
       <section aria-labelledby="plans-h" className="flex flex-col gap-4 pt-8">
-        <h2 id="plans-h" className="font-display text-2xl font-bold">Plans</h2>
+        <h2 id="plans-h" className="font-display text-2xl font-bold">Start free, upgrade when you need more</h2>
         <div className="grid gap-3 sm:grid-cols-2">
           {([
             ['Free', null, ['1 child', '50 items, 5 outfits', 'Shopping list and size table']],
