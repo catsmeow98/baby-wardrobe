@@ -53,7 +53,7 @@ export default async function Landing() {
       </section>
 
       <section aria-labelledby="tools-h" className="flex flex-col gap-3">
-        <h2 id="tools-h" className="font-display text-2xl font-bold">Planning one size ahead?</h2>
+        <h2 id="tools-h" className="font-display text-2xl font-bold">Try our free tools</h2>
         <div className="grid gap-3 sm:grid-cols-2">
           {([
             ['/size-timeline', 'calendar', 'Map it out', 'Sizes by month from a birth date', <TimelineSample key="t" />],
@@ -72,7 +72,7 @@ export default async function Landing() {
             </Link>
           ))}
         </div>
-        <p className="text-sm text-muted">Free, no account needed.</p>
+        <p className="text-sm text-muted">No account needed.</p>
       </section>
 
       <section aria-labelledby="how-h" className="flex flex-col gap-4 pt-8">
