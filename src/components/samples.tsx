@@ -171,25 +171,47 @@ export function AddChildSample() {
   );
 }
 
-/** How it works, step 2: adding an item. */
+/** How it works, step 2: goals from a few questions about the routine. */
+export function GoalsSample() {
+  return (
+    <div role="img" aria-label="Example: laundry every 3 days and mild weather suggest 7 bodysuits, 5 sleepers and 4 pants per size" className="flex flex-col gap-2 text-xs">
+      <span className="flex flex-wrap gap-1.5">
+        <span className="rounded-full border border-line px-2.5 py-0.5">Laundry every 3 days</span>
+        <span className="rounded-full border border-line px-2.5 py-0.5">Mild weather</span>
+      </span>
+      <span className="text-muted">Goals for each size</span>
+      <span className="flex flex-wrap gap-1.5">
+        {([['sbs', '7 bodysuits'], ['footy', '5 sleepers'], ['pants', '4 pants']] as const).map(([k, l]) => (
+          <span key={k} className="flex items-center gap-1 rounded-full bg-accent-soft py-0.5 pl-1.5 pr-2.5 font-bold text-accent"><ItemIcon itemKey={k} size={14} />{l}</span>
+        ))}
+      </span>
+    </div>
+  );
+}
+
+/** How it works, step 3: clothes added, a photo or just the type and size. */
 export function AddItemSample() {
   return (
-    <div role="img" aria-label="Example item: a sleeper in size 12-18M" className="flex items-center gap-3 text-xs">
-      <span className={`${iconBox} size-16 rounded-xl`}><ItemIcon itemKey="footy" size={38} /></span>
-      <span className="flex flex-col gap-1.5">
-        <span className="rounded-full bg-accent-soft px-2.5 py-0.5 font-bold text-accent">Sleeper</span>
-        <span className="rounded-full border border-line px-2.5 py-0.5">12-18M</span>
-        <span className="text-muted">Photo optional</span>
+    <div role="img" aria-label="Example items added: bodysuit, sleeper and pants in 12-18M" className="flex flex-col gap-2 text-xs">
+      <span className="grid grid-cols-3 gap-2">
+        {([['sbs', 'Bodysuit'], ['footy', 'Sleeper'], ['pants', 'Pants']] as const).map(([k, l]) => (
+          <span key={k} className="flex flex-col items-center gap-1 rounded-xl bg-bg p-2">
+            <span className="text-accent"><ItemIcon itemKey={k} size={28} /></span>
+            <b>{l}</b>
+            <span className="text-muted">12-18M</span>
+          </span>
+        ))}
       </span>
+      <span className="text-muted">Add a photo, or just pick the type and size.</span>
     </div>
   );
 }
 
 /** How it works, step 4: the cart, ready to order. */
 export function CartSample() {
-  const rows: [string, number, string, string][] = [['sbs', 2, 'Bodysuits', '12-18M'], ['footy', 3, 'Sleepers', '12-18M'], ['coat', 1, 'Jacket', '18-24M']];
+  const rows: [string, number, string, string][] = [['sbs', 2, 'Bodysuits', '12-18M'], ['footy', 3, 'Sleepers', '12-18M']];
   return (
-    <div role="img" aria-label="Example cart: 2 bodysuits and 3 sleepers in 12-18M, 1 jacket in 18-24M" className="flex flex-col gap-2 text-sm">
+    <div role="img" aria-label="Example cart: 2 bodysuits and 3 sleepers in 12-18M, only what\u2019s missing" className="flex flex-col gap-2 text-sm">
       {rows.map(([k, n, name, size]) => (
         <span key={k} className="flex items-center gap-2.5">
           <span className={`${iconBox} size-8`}><ItemIcon itemKey={k} size={18} /></span>
@@ -197,7 +219,7 @@ export function CartSample() {
           <b className="tabular-nums">×{n}</b>
         </span>
       ))}
-      <span className="mt-1 flex items-center justify-between rounded-full bg-accent px-3 py-1.5 text-xs font-bold text-accent-ink"><span>Cart · 6 items</span><span>Only what’s missing</span></span>
+      <span className="mt-1 flex items-center justify-between rounded-full bg-accent px-3 py-1.5 text-xs font-bold text-accent-ink"><span>Cart · 5 items</span><span>Ready to order</span></span>
     </div>
   );
 }

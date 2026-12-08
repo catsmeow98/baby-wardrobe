@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { ItemIcon } from '@/components/item-icon';
-import { AddChildSample, AddItemSample, CartSample, ChecklistSample, GrowthSample, NeedSample, PackAwaySample, ShoppingListSample, SiblingsSample, TimelineSample } from '@/components/samples';
+import { AddChildSample, AddItemSample, CartSample, ChecklistSample, GoalsSample, GrowthSample, PackAwaySample, ShoppingListSample, SiblingsSample, TimelineSample } from '@/components/samples';
 import { btnCls } from '@/components/ui';
 
 export const metadata: Metadata = {
@@ -79,35 +79,34 @@ export default async function Landing() {
         <h2 id="how-h" className="font-display text-2xl font-bold">How it works</h2>
         <ol className="grid gap-3 sm:grid-cols-2">
           {([
-            ['Add your kids', <AddChildSample key="a" />],
-            ['Add what they wear', <AddItemSample key="b" />],
-            ['See what’s next', <ShoppingListSample key="c" compact className="border-0 p-0 shadow-none" />],
-            ['Shop smart', <CartSample key="d" />],
-          ] as const).map(([title, sample], i) => (
+            ['Add your kids', 'A birth date and height forecast each size.', <AddChildSample key="a" />],
+            ['Set your goals', 'A few questions about your routine.', <GoalsSample key="b" />],
+            ['Add what you have', 'Start with what they wear now.', <AddItemSample key="c" />],
+            ['Shop what’s missing', 'Only what each size still needs.', <CartSample key="d" />],
+          ] as const).map(([title, line, sample], i) => (
             <li key={title} className={`${card} flex flex-col gap-3 p-4`}>
-              <span className="flex items-center gap-2">
-                <span className="flex size-7 items-center justify-center rounded-full bg-accent text-sm font-bold text-accent-ink">{i + 1}</span>
-                <b>{title}</b>
+              <span className="flex items-start gap-2.5">
+                <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-accent text-sm font-bold text-accent-ink">{i + 1}</span>
+                <span className="flex flex-col"><b>{title}</b><span className="text-sm text-muted">{line}</span></span>
               </span>
-              {sample}
+              <span className="mt-auto">{sample}</span>
             </li>
           ))}
         </ol>
       </section>
 
       <section aria-labelledby="why-h" className="flex flex-col gap-4 pt-8">
-        <h2 id="why-h" className="font-display text-2xl font-bold">Why parents use it</h2>
-        <ul className="grid gap-3 sm:grid-cols-2">
+        <h2 id="why-h" className="font-display text-2xl font-bold">It plans ahead for you</h2>
+        <ul className={`${card} flex flex-col divide-y divide-line`}>
           {([
-            ['list', 'Know what to buy', <NeedSample key="n" />],
-            ['growth', 'See size-ups coming', <GrowthSample key="g" />],
-            ['kids', 'Twins and siblings', <SiblingsSample key="s" />],
-            ['box', 'Pack away on time', <PackAwaySample key="p" />],
-          ] as const).map(([icon, title, sample]) => (
-            <li key={title} className={`${card} flex flex-col gap-3 p-4`}>
-              <span className="flex items-center gap-2.5">
-                <span className="flex size-9 items-center justify-center rounded-full bg-accent-soft text-accent"><Icon name={icon} className="size-5" /></span>
-                <b>{title}</b>
+            ['growth', 'See size-ups coming', 'Know months ahead when each child moves up.', <GrowthSample key="g" />],
+            ['kids', 'Made for twins and siblings', 'Shared sizes and hand-downs are counted for you.', <SiblingsSample key="s" />],
+            ['box', 'Pack away and unpack on time', 'Reminders before clothes stop fitting, or start to.', <PackAwaySample key="p" />],
+          ] as const).map(([icon, title, line, sample]) => (
+            <li key={title} className="grid items-center gap-3 p-4 sm:grid-cols-[1fr_1.1fr] sm:gap-6">
+              <span className="flex items-start gap-3">
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-accent-soft text-accent"><Icon name={icon} className="size-5" /></span>
+                <span className="flex flex-col"><b>{title}</b><span className="text-sm text-muted">{line}</span></span>
               </span>
               {sample}
             </li>
