@@ -24,6 +24,8 @@ const seasonsOf = (start: string, end: string) => {
   return out.join(', ');
 };
 
+/** Size name, or nothing for a size past the chart (the growth chart can reach beyond 5T). */
+const sizeName = (order: number) => { try { return displaySize(order); } catch { return ''; } };
 const monthYear = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 
 /**
@@ -46,6 +48,9 @@ export default async function SizeTimelinePage({ searchParams }: { searchParams:
       spanF = forecast(personal.sex, born, personal.m, today, 60);
     } catch { chartF = spanF = null; }
   }
+  // A length far outside the growth chart for that age is almost always a typo (42 in for a newborn): ask to check it.
+  const unusual = Boolean(chartF && chartF.points.some((pt) => !Number.isFinite(pt.z) || Math.abs(pt.z) > 4));
+  if (unusual) chartF = spanF = null;
   const spans = born ? sizeSpans({ forecast: spanF, today, current: null, born, orders: SURVEY_SIZES }) : {};
   const next = chartF ? transition(chartF).next : null;
   // With a measurement, sizes below the one worn now are already outgrown: leave them out rather than squeeze them into today.
@@ -85,13 +90,14 @@ export default async function SizeTimelinePage({ searchParams }: { searchParams:
         </details>
         <div><button className={btnCls} type="submit">Show sizes</button></div>
       </form>
+      {unusual && <p className="rounded-lg bg-warn-soft p-3 text-sm">That length looks unusual for this age. Check the number and the birth and measured dates; the sizes below are from age alone.</p>}
       {asked && !personal && born && <p className="rounded-lg bg-warn-soft p-3 text-sm">For a personal forecast, choose girl or boy and enter a length between 10 and 60 inches, measured after the birth date.</p>}
       {chartF && personal && (
         <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-4">
           {next
-            ? <p className="text-lg">Next size: <b className="text-accent">{displaySize(next.size)}</b>, likely around <b>{monthYear(next.date)}</b>.</p>
-            : <p className="text-lg">Likely to stay in <b className="text-accent">{displaySize(transition(chartF).now)}</b> for a while.</p>}
-          <ForecastChart f={chartF} sex={personal.sex} offset={0} sizeLabel={displaySize} />
+            ? <p className="text-lg">Next size: <b className="text-accent">{sizeName(next.size)}</b>, likely around <b>{monthYear(next.date)}</b>.</p>
+            : <p className="text-lg">Likely to stay in <b className="text-accent">{sizeName(transition(chartF).now)}</b> for a while.</p>}
+          <ForecastChart f={chartF} sex={personal.sex} offset={0} sizeLabel={sizeName} />
           <p className="text-xs text-muted">An estimate from one measurement, using the WHO growth standard and a standard US size chart. A second checkup makes it sharper.</p>
         </section>
       )}
