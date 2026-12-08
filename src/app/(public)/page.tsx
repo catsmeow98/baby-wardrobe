@@ -66,7 +66,7 @@ export default async function Landing() {
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
           {([
-            ['/size-timeline', 'calendar', 'Map it out', 'Sizes by month from a birth date', <TimelineSample key="t" />],
+            ['/size-timeline', 'calendar', 'Map it out', 'Sizes by month, from a birth date or a recent checkup', <TimelineSample key="t" />],
             ['/calculator', 'list', 'Make a shopping list', 'How many of each, in every size', <ChecklistSample key="c" />],
           ] as const).map(([href, icon, title, line, sample]) => (
             <Link key={href} href={href} className={`${card} group flex flex-col gap-4 p-5 transition hover:border-accent hover:shadow-sm`}>
@@ -129,8 +129,8 @@ export default async function Landing() {
         <h2 id="plans-h" className="font-display text-2xl font-bold">Start free, upgrade when you need more</h2>
         <div className="grid gap-3 sm:grid-cols-2">
           {([
-            ['Free', null, ['1 child', '50 items, 5 outfits', 'Shopping list and size table']],
-            ['Premium', '$5/mo or $50/yr', ['Every child, hand-downs included', 'Unlimited items and outfits', 'Growth chart and order tracking']],
+            ['Free', null, ['1 child', '50 items, 5 outfits', 'Shopping list and growth chart']],
+            ['Premium', '$5/mo or $50/yr', ['Every child, hand-downs included', 'Unlimited items and outfits', '“Needed by” planning and orders']],
           ] as const).map(([name, price, perks]) => (
             <div key={name} className={`${card} flex flex-col gap-3 p-5 ${price ? 'border-2 border-accent' : ''}`}>
               <div className="flex items-baseline justify-between gap-2">
