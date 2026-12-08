@@ -18,6 +18,8 @@ test('public paths', () => {
   assert.ok(isPublicPath('/login'));
   assert.ok(isPublicPath('/auth/callback'));
   assert.ok(isPublicPath('/calculator'));
+  assert.ok(isPublicPath('/'));
+  assert.ok(!isPublicPath('/dashboard'));
   assert.ok(!isPublicPath('/calculator/x'));
   assert.ok(!isPublicPath('/children'));
   assert.ok(!isPublicPath('/loginx'));
