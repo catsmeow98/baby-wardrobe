@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { TimelineSample } from '@/components/samples';
 import { btnCls, inputCls } from '@/components/ui';
 import { SURVEY_SIZES, displaySize, sizeSpans } from '@/lib/domain';
 
@@ -40,6 +41,7 @@ export default async function SizeTimelinePage({ searchParams }: { searchParams:
         </label>
         <button className={btnCls} type="submit">Show sizes</button>
       </form>
+      {!born && <TimelineSample full />}
       {born && (
         <>
           <table className="w-full overflow-hidden rounded-xl border border-line bg-surface text-left text-sm">

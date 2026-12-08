@@ -4,6 +4,7 @@ import { LifestyleFields } from '@/components/survey-fields';
 import { SurveyBuilder } from '@/components/survey-builder';
 import { SurveyResults } from '@/components/survey-results';
 import { btnCls } from '@/components/ui';
+import { ShoppingListSample } from '@/components/samples';
 import { answersToParams, parseAnswers, seasonForSize, suggestAll } from '@/lib/domain';
 
 export const metadata: Metadata = {
@@ -49,13 +50,13 @@ export default async function CalculatorPage({ searchParams }: { searchParams: P
         <SurveyResults results={results} />
       </section>
 
-      <section className="flex flex-col gap-3 rounded-xl border border-accent bg-accent-soft p-5">
-        <h2 className="font-display text-xl font-bold">Turn these numbers into a plan</h2>
-        <p>
-          One Size Ahead tracks what your baby already owns, compares it with goals like these for every size, and turns the gaps into a shopping list.
-          Pieces count toward every size they fit, so you do not buy what you already have. Your answers above come with you.
-        </p>
-        <div><Link className={btnCls} href={signupHref}>Create a free account and save these</Link></div>
+      <section className="grid items-center gap-5 rounded-2xl border border-accent bg-accent-soft p-5 sm:grid-cols-[1fr_1fr]">
+        <div className="flex flex-col gap-3">
+          <h2 className="font-display text-xl font-bold">Save this and track what you have</h2>
+          <p className="text-sm">Add what your baby owns and get a shopping list for every size. Your answers come with you.</p>
+          <div><Link className={btnCls} href={signupHref}>Create a free account</Link></div>
+        </div>
+        <ShoppingListSample compact />
       </section>
     </>
   );

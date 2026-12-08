@@ -4,6 +4,7 @@ import { signUp } from '../actions';
 import { FormMessage } from '@/components/form-message';
 import { safeNext } from '@/lib/auth/redirect';
 import { btnCls, inputCls, labelCls } from '@/components/ui';
+import { ShoppingListSample } from '@/components/samples';
 
 export const metadata: Metadata = { title: 'Create account' };
 
@@ -29,6 +30,10 @@ export default async function SignupPage({ searchParams }: { searchParams: Promi
       <p className="text-sm">
         Already have an account? <Link className="text-accent underline" href={dest ? `/login?next=${encodeURIComponent(dest)}` : '/login'}>Sign in</Link>
       </p>
+      <div className="flex flex-col gap-2 border-t border-line pt-4">
+        <p className="text-sm text-muted">What you’ll see for each child:</p>
+        <ShoppingListSample compact />
+      </div>
     </form>
   );
 }

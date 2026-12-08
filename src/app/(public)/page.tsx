@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { ItemIcon } from '@/components/item-icon';
+import { AddChildSample, AddItemSample, CountsSample, GrowthSample, NeedSample, PackAwaySample, ShoppingListSample, SiblingsSample, TimelineSample } from '@/components/samples';
 import { btnCls } from '@/components/ui';
 
 export const metadata: Metadata = {
@@ -31,38 +32,6 @@ function Icon({ name, className = 'size-6' }: { name: keyof typeof ICONS; classN
   );
 }
 
-/** An example of the shopping list, drawn in HTML so it stays sharp and themed. */
-function Preview() {
-  const rows: { key: string; name: string; have: number; goal: number }[] = [
-    { key: 'sbs', name: 'Bodysuits', have: 5, goal: 7 },
-    { key: 'footy', name: 'Sleepers', have: 2, goal: 5 },
-    { key: 'pants', name: 'Pants', have: 4, goal: 4 },
-    { key: 'coat', name: 'Jacket', have: 0, goal: 1 },
-  ];
-  return (
-    <div className={`${card} w-full max-w-sm p-4 shadow-sm`} aria-label="Example shopping list" role="img">
-      <div className="flex items-baseline justify-between">
-        <b className="font-display text-lg">Next size: 12-18M</b>
-        <span className="rounded-full bg-accent-soft px-2.5 py-0.5 text-xs font-bold text-accent">in 6 weeks</span>
-      </div>
-      <ul className="mt-3 flex flex-col gap-3">
-        {rows.map((r) => {
-          const done = r.have >= r.goal;
-          return (
-            <li key={r.key} className="flex items-center gap-3">
-              <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-accent"><ItemIcon itemKey={r.key} size={22} /></span>
-              <span className="flex min-w-0 flex-1 flex-col gap-1">
-                <span className="flex justify-between text-sm"><span>{r.name}</span><span className={done ? 'font-bold text-accent' : 'text-muted'}>{done ? 'Covered' : `Need ${r.goal - r.have}`}</span></span>
-                <span className="h-1.5 rounded-full bg-line"><span className="block h-1.5 rounded-full bg-accent" style={{ width: `${(Math.min(r.have, r.goal) / r.goal) * 100}%` }} /></span>
-              </span>
-            </li>
-          );
-        })}
-      </ul>
-    </div>
-  );
-}
-
 /** The welcome page. Signed-in visitors go straight to Home. */
 export default async function Landing() {
   const supabase = await createClient();
@@ -80,41 +49,66 @@ export default async function Landing() {
             <span className="text-sm text-muted">14 days of Premium, no card</span>
           </div>
         </div>
-        <div className="flex justify-center sm:justify-end"><Preview /></div>
+        <div className="flex justify-center sm:justify-end"><ShoppingListSample className="max-w-sm" /></div>
       </section>
 
       <section aria-labelledby="tools-h" className="flex flex-col gap-3">
         <h2 id="tools-h" className="font-display text-2xl font-bold">Planning one size ahead?</h2>
         <div className="grid gap-3 sm:grid-cols-2">
           {([
-            ['/size-timeline', 'calendar', 'Map it out', 'Sizes by month from a birth date'],
-            ['/calculator', 'list', 'Make a shopping list', 'How many of each, in every size'],
-          ] as const).map(([href, icon, title, line]) => (
-            <Link key={href} href={href} className={`${card} group flex items-center gap-4 p-5 transition hover:border-accent hover:shadow-sm`}>
-              <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-accent"><Icon name={icon} /></span>
-              <span className="flex min-w-0 flex-1 flex-col">
-                <b className="text-lg">{title}</b>
-                <span className="text-sm text-muted">{line}</span>
+            ['/size-timeline', 'calendar', 'Map it out', 'Sizes by month from a birth date', <TimelineSample key="t" />],
+            ['/calculator', 'list', 'Make a shopping list', 'How many of each, in every size', <CountsSample key="c" />],
+          ] as const).map(([href, icon, title, line, sample]) => (
+            <Link key={href} href={href} className={`${card} group flex flex-col gap-4 p-5 transition hover:border-accent hover:shadow-sm`}>
+              <span className="flex items-center gap-4">
+                <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-accent"><Icon name={icon} /></span>
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <b className="text-lg">{title}</b>
+                  <span className="text-sm text-muted">{line}</span>
+                </span>
+                <span className="text-xl text-accent transition group-hover:translate-x-0.5" aria-hidden="true">›</span>
               </span>
-              <span className="text-xl text-accent transition group-hover:translate-x-0.5" aria-hidden="true">›</span>
+              {sample}
             </Link>
           ))}
         </div>
         <p className="text-sm text-muted">Free, no account needed.</p>
       </section>
 
+      <section aria-labelledby="how-h" className="flex flex-col gap-4 pt-8">
+        <h2 id="how-h" className="font-display text-2xl font-bold">How it works</h2>
+        <ol className="grid gap-3 sm:grid-cols-3">
+          {([
+            ['Add your kids', <AddChildSample key="a" />],
+            ['Add what they wear', <AddItemSample key="b" />],
+            ['See what’s next', <ShoppingListSample key="c" compact className="border-0 p-0 shadow-none" />],
+          ] as const).map(([title, sample], i) => (
+            <li key={title} className={`${card} flex flex-col gap-3 p-4`}>
+              <span className="flex items-center gap-2">
+                <span className="flex size-7 items-center justify-center rounded-full bg-accent text-sm font-bold text-accent-ink">{i + 1}</span>
+                <b>{title}</b>
+              </span>
+              {sample}
+            </li>
+          ))}
+        </ol>
+      </section>
+
       <section aria-labelledby="why-h" className="flex flex-col gap-4 pt-8">
         <h2 id="why-h" className="font-display text-2xl font-bold">Why parents use it</h2>
-        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <ul className="grid gap-3 sm:grid-cols-2">
           {([
-            ['list', 'Know what to buy'],
-            ['growth', 'See size-ups coming'],
-            ['kids', 'Twins and siblings'],
-            ['box', 'Pack away on time'],
-          ] as const).map(([icon, title]) => (
-            <li key={title} className={`${card} flex flex-col items-center gap-2 p-4 text-center`}>
-              <span className="flex size-11 items-center justify-center rounded-full bg-accent-soft text-accent"><Icon name={icon} /></span>
-              <b className="text-sm">{title}</b>
+            ['list', 'Know what to buy', <NeedSample key="n" />],
+            ['growth', 'See size-ups coming', <GrowthSample key="g" />],
+            ['kids', 'Twins and siblings', <SiblingsSample key="s" />],
+            ['box', 'Pack away on time', <PackAwaySample key="p" />],
+          ] as const).map(([icon, title, sample]) => (
+            <li key={title} className={`${card} flex flex-col gap-3 p-4`}>
+              <span className="flex items-center gap-2.5">
+                <span className="flex size-9 items-center justify-center rounded-full bg-accent-soft text-accent"><Icon name={icon} className="size-5" /></span>
+                <b>{title}</b>
+              </span>
+              {sample}
             </li>
           ))}
         </ul>
