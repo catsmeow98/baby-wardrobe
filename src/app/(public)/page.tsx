@@ -87,8 +87,8 @@ export default async function Landing() {
         <h2 id="tools-h" className="font-display text-2xl font-bold">Planning one size ahead?</h2>
         <div className="grid gap-3 sm:grid-cols-2">
           {([
-            ['/size-timeline', 'calendar', 'Let’s map it out', 'Sizes by month from a birth date'],
-            ['/calculator', 'list', 'Let’s make a shopping list', 'How many of each, in every size'],
+            ['/size-timeline', 'calendar', 'Map it out', 'Sizes by month from a birth date'],
+            ['/calculator', 'list', 'Make a shopping list', 'How many of each, in every size'],
           ] as const).map(([href, icon, title, line]) => (
             <Link key={href} href={href} className={`${card} group flex items-center gap-4 p-5 transition hover:border-accent hover:shadow-sm`}>
               <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-accent"><Icon name={icon} /></span>
