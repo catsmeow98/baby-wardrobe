@@ -48,6 +48,8 @@ export default async function SizeTimelinePage({ searchParams }: { searchParams:
   }
   const spans = born ? sizeSpans({ forecast: spanF, today, current: null, born, orders: SURVEY_SIZES }) : {};
   const next = chartF ? transition(chartF).next : null;
+  // With a measurement, sizes below the one worn now are already outgrown: leave them out rather than squeeze them into today.
+  const nowSize = spanF ? transition(spanF).now : null;
   const asked = Boolean(sp.len);
   return (
     <>
@@ -99,7 +101,7 @@ export default async function SizeTimelinePage({ searchParams }: { searchParams:
           <table className="w-full overflow-hidden rounded-xl border border-line bg-surface text-left text-sm">
             <thead className="text-muted"><tr><th className="px-4 py-2 font-medium">Size</th><th className="px-2 py-2 font-medium">Months</th><th className="px-4 py-2 font-medium">Seasons</th></tr></thead>
             <tbody>
-              {SURVEY_SIZES.filter((s) => spans[s]).map((s) => (
+              {SURVEY_SIZES.filter((s) => spans[s] && (nowSize === null || s >= nowSize)).map((s) => (
                 <tr key={s} className={`border-t border-line ${spans[s].end <= today ? 'text-muted' : ''}`}>
                   <td className="px-4 py-2 font-semibold">{displaySize(s)}</td>
                   <td className="px-2 py-2">{spans[s].label.replace(/^Now/, '')}</td>
