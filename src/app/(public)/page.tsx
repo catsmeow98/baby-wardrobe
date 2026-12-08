@@ -22,6 +22,7 @@ const ICONS = {
   kids: ['M8 8.5a2.5 2.5 0 1 0 0-.01', 'M16 8.5a2.5 2.5 0 1 0 0-.01', 'M3.5 19c.5-3 2.3-4.5 4.5-4.5s4 1.5 4.5 4.5', 'M11.5 19c.5-3 2.3-4.5 4.5-4.5s4 1.5 4.5 4.5'],
   box: ['M4 8l8-4 8 4-8 4z', 'M4 8v8l8 4 8-4V8', 'M12 12v8'],
   check: ['M5 12.5l4 4 10-10'],
+  heart: ['M12 19.5s-7-4.4-7-9.6A3.9 3.9 0 0 1 12 7.6a3.9 3.9 0 0 1 7 2.3c0 5.2-7 9.6-7 9.6z'],
 } as const;
 
 function Icon({ name, className = 'size-6' }: { name: keyof typeof ICONS; className?: string }) {
@@ -42,7 +43,8 @@ export default async function Landing() {
     <>
       <section className="grid items-center gap-8 py-6 sm:grid-cols-[1.1fr_1fr] sm:py-12">
         <div className="flex flex-col gap-4">
-          <h1 className="font-display text-4xl font-bold leading-tight sm:text-5xl">Stay one size ahead.</h1>
+          <p className="text-sm font-bold uppercase tracking-wider text-accent">Stay one size ahead</p>
+          <h1 className="font-display text-4xl font-bold leading-tight sm:text-5xl">The right clothes, ready before they’re needed.</h1>
           <p className="text-lg text-muted">See what your kids need in the next size, before they outgrow this one.</p>
           <div className="flex flex-wrap items-center gap-3">
             <Link className={btnCls} href="/signup">Start free</Link>
@@ -51,6 +53,11 @@ export default async function Landing() {
         </div>
         <div className="flex justify-center sm:justify-end"><ShoppingListSample className="max-w-sm" /></div>
       </section>
+
+      <p className="flex items-center justify-center gap-2 rounded-full bg-accent-soft px-4 py-2 text-center text-sm text-accent">
+        <Icon name="heart" className="size-4 shrink-0" />
+        <span><b>Mom-built</b> for busy parents of growing kids</span>
+      </p>
 
       <section aria-labelledby="tools-h" className="flex flex-col gap-3">
         <h2 id="tools-h" className="font-display text-2xl font-bold">Try our free tools</h2>
@@ -134,6 +141,27 @@ export default async function Landing() {
         </div>
       </section>
 
+      <section aria-labelledby="faq-h" className="flex flex-col gap-4 pt-8">
+        <h2 id="faq-h" className="font-display text-2xl font-bold">Questions</h2>
+        <div className={`${card} divide-y divide-line`}>
+          {([
+            ['Is my family’s information private?', 'Your account’s information is only visible to you. You can download everything or delete your account at any time in Settings.'],
+            ['What happens after the 14-day trial?', 'You move to the free plan unless you subscribe. Nothing is deleted: anything over the free limits stays visible, you just can’t add more.'],
+            ['Does it work for twins and siblings?', 'Yes. Kids in the same size share one plan, and outgrown clothes count toward a younger child as hand-downs. More than one child is part of Premium.'],
+            ['Our older clothes are packed away. Can I still start?', 'Yes. Start with what your kids wear now. The size timeline and goals work before you add anything, and you can add stored clothes one size at a time.'],
+            ['What sizes does it cover?', 'Newborn through 5T, on a standard US size chart.'],
+            ['Is there an app?', 'It works in any phone or computer browser today. Android and iPhone apps are on the way.'],
+          ] as const).map(([q, a]) => (
+            <details key={q} className="group px-4">
+              <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 font-bold [&::-webkit-details-marker]:hidden">
+                {q}<span className="text-xl text-accent transition group-open:rotate-90" aria-hidden="true">›</span>
+              </summary>
+              <p className="pb-4 text-sm text-muted">{a}</p>
+            </details>
+          ))}
+        </div>
+      </section>
+
       <section className="mt-8 flex flex-col items-center gap-3 rounded-2xl bg-accent-soft px-6 py-8 text-center">
         <div className="flex gap-2 text-accent" aria-hidden="true">
           <ItemIcon itemKey="sbs" size={26} />
@@ -143,6 +171,7 @@ export default async function Landing() {
         </div>
         <h2 className="font-display text-2xl font-bold">Ready for the next size?</h2>
         <Link className={btnCls} href="/signup">Create your free account</Link>
+        <p className="text-sm text-muted">14 days of Premium free, no card needed</p>
       </section>
     </>
   );
