@@ -1,5 +1,7 @@
 'use client';
 
+import Link from 'next/link';
+
 import { Crown, PremiumLock } from '@/components/premium';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -302,7 +304,7 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
             <section key={sz} className="flex flex-col gap-2 rounded-xl border border-line bg-surface p-3">
               <p className="text-base font-bold text-ink">{displaySize(sz)} · {w.age} · {w.months}</p>
               <div className="flex flex-wrap gap-1.5" aria-label={`Months ${w.months}`}>
-                {w.monthIdx.map((m, k) => <span key={`${m}-${k}`} className="rounded-md bg-line px-2 py-0.5 text-xs">{MONTH_SHORT[m]} · {monthClass(m, a.hot, a.cold, monthClasses)}</span>)}
+                {w.monthIdx.map((m, k) => <span key={`${m}-${k}`} className="rounded-md bg-line px-2 py-0.5 text-xs">{MONTH_SHORT[m]}{monthClasses ? ` · ${monthClass(m, a.hot, a.cold, monthClasses)}` : ''}</span>)}
               </div>
               <ItemPicker label={`Seasonal clothing in ${displaySize(sz)}`} options={gearOptions} selected={st.gear} onToggle={toggle} flat />
               <div className="flex flex-wrap items-center gap-3">
@@ -324,7 +326,7 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
       <Screen title={`Coats, hats and seasonal clothing in ${displaySize(size)}?`} why="How many to own depends on how many of the months baby wears this size are in season for each piece: at least 1 of anything you choose, 2 for 3 or more months, 3 for 5 or more.">
         <p className="text-base font-bold text-ink">{displaySize(size)} · {w.age} · {w.months}</p>
         <div className="flex flex-wrap gap-1.5" aria-label={`Months ${w.months}`}>
-          {w.monthIdx.map((m, k) => <span key={`${m}-${k}`} className="rounded-md bg-line px-2 py-0.5 text-xs">{MONTH_SHORT[m]} · {monthClass(m, a.hot, a.cold, monthClasses)}</span>)}
+          {w.monthIdx.map((m, k) => <span key={`${m}-${k}`} className="rounded-md bg-line px-2 py-0.5 text-xs">{MONTH_SHORT[m]}{monthClasses ? ` · ${monthClass(m, a.hot, a.cold, monthClasses)}` : ''}</span>)}
         </div>
         <ItemPicker label="Outerwear and seasonal clothing" options={gearOptions} selected={st.gear} onToggle={toggle} flat />
         <div className="flex flex-wrap items-center gap-3">
@@ -441,7 +443,12 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
             <PremiumLock title="Swap items in cold weather" what="Say what changes in cool and cold months, like long sleeves for short, and the counts follow the months each size is worn."
               className="flex items-center justify-between gap-2 rounded-xl border border-line bg-surface p-3 text-left font-semibold text-ink">Swap items in cold weather? <Crown /></PremiumLock>
           )}
-          {list.some((x) => x.cats.length > 0) && premium && (
+          {list.some((x) => x.cats.length > 0) && premium && !monthClasses && (
+            <p className="rounded-xl border border-line bg-surface p-3 text-sm text-muted">
+              <b className="text-ink">Swap items in cold weather?</b> Swaps use your local weather. <Link className="text-accent underline" href="/settings?s=location">Add your location</Link> to plan them.
+            </p>
+          )}
+          {list.some((x) => x.cats.length > 0) && premium && monthClasses && (
             <div className="flex flex-col gap-2 rounded-xl border border-line bg-surface p-3">
               <p className="font-semibold text-ink">Swap items in cold weather?</p>
               <p className="text-sm text-muted">For cool and cold months, such as a long-sleeve bodysuit in place of a short-sleeve one. Leave a piece as it is if it&apos;s worn all year.</p>

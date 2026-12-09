@@ -425,9 +425,6 @@ export function sizeWindow(birthMonth: number, size: number): SizeWindow {
 }
 
 /* ---- the engine ---- */
-/** A sleep sack or swaddle is worn one at a time, so a few spares are enough however often it is used. */
-const CAPPED: readonly string[] = ['sack', 'swaddle'];
-const CAP = 3;
 const MAX_GOAL = 99;
 
 /** How a calendar month feels, for sizing outerwear and seasonal clothing. A hot summer widens warm, a cold winter widens cold. */
@@ -467,6 +464,8 @@ export function gearQty(monthsInSeason: number): number {
 
 /** The built-in outerwear and seasonal pieces worth suggesting for a window: those in season for at least 2 of its months. */
 export function suggestGear(monthIdx: readonly number[], size: number, hot = false, cold = false, table?: readonly MonthClass[] | null): CatKey[] {
+  // Without a location the weather isn't known, so nothing is assumed: the person picks seasonal clothes themselves.
+  if (!table || table.length !== 12) return [];
   const young = size <= 3;
   const classes = monthIdx.map((m) => monthClass(m, hot, cold, table));
   return GEAR_KEYS.filter((k) => {
@@ -489,7 +488,8 @@ export interface SizeSuggestion {
   size: number;
   window: SizeWindow;
   season: Season;
-  temp: Temp;
+  /** The weather most of the size's months share, when a location is set. Null without one: no weather is assumed. */
+  temp: Temp | null;
   rows: Suggestion[];
   notes: string[];
 }
@@ -510,9 +510,8 @@ export function suggest(a: Answers, size: number, season: Season, window?: SizeW
   const spare = SPARE[a.spare].n;
   const classes = win.monthIdx.map((m) => monthClass(m, a.hot, a.cold, a.months));
   // With a location the weather label is the one most of the size's months share. Without, it follows the season and the climate answers.
-  const temp: Temp = a.months
-    ? dominantClass(classes)
-    : season === 'summer' ? (a.hot ? 'hot' : 'warm') : season === 'winter' ? (a.cold ? 'cold' : 'cool') : 'mild';
+  const known = Boolean(a.months && a.months.length === 12);
+  const temp: Temp | null = known ? dominantClass(classes) : null;
   const nameOf = (k: string) => labels[k] ?? (k in CATEGORY_NAMES ? CATEGORY_NAMES[k as CatKey] : 'Item');
 
   const qty: Record<string, number> = {};
@@ -545,7 +544,8 @@ export function suggest(a: Answers, size: number, season: Season, window?: SizeW
   };
   /** Each piece of a combination with the share of a full rotation it needs, and when it is worn. */
   const pieces = (x: Combo, occ: Occasion): { cat: string; f: number; when: string }[] => {
-    const swaps = st.swaps?.[occ] ?? [];
+    // Swaps need the weather: without a location they're left out rather than guessed.
+    const swaps = known ? st.swaps?.[occ] ?? [] : [];
     if (!swaps.length) return x.cats.map((cat) => ({ cat, f: 1, when: '' }));
     const cold = coldPieces(x.cats, swaps);
     const all = [...new Set([...x.cats, ...cold])];
@@ -566,7 +566,7 @@ export function suggest(a: Answers, size: number, season: Season, window?: SizeW
       for (const { cat, f, when } of pieces(x, occ)) {
         if (f <= 0) continue;
         const k = Math.ceil(n * f);
-        const m = CAPPED.includes(cat) ? Math.min(k, CAP) : k;
+        const m = k;
         add(cat, m, `${m} for ${label} (${comboText(x, labels)}, ${FREQ[x.freq].label.toLowerCase()}${when}).`);
       }
     }
@@ -585,10 +585,8 @@ export function suggest(a: Answers, size: number, season: Season, window?: SizeW
     for (const { cat, f, when } of pieces(x, 'sleep')) {
       if (f <= 0) continue;
       const k = Math.ceil(sets * f);
-      const m = CAPPED.includes(cat) ? Math.min(k, CAP) : k;
-      add(cat, m, m < k
-        ? `${m} for sleep (${comboText(x, labels)}, ${FREQ[x.freq].label.toLowerCase()}${when}): worn one at a time, so ${m} is plenty.`
-        : `${m} for sleep (${comboText(x, labels)}, ${FREQ[x.freq].label.toLowerCase()}${when}): ${Math.max(1, Math.ceil(nights / perSet))} to wear between loads${days >= 3.5 ? ', plus 1 in the wash' : ''}.`);
+      const m = k;
+      add(cat, m, `${m} for sleep (${comboText(x, labels)}, ${FREQ[x.freq].label.toLowerCase()}${when}): ${Math.max(1, Math.ceil(nights / perSet))} to wear between loads${days >= 3.5 ? ', plus 1 in the wash' : ''}.`);
     }
   }
 
@@ -611,6 +609,12 @@ export function suggest(a: Answers, size: number, season: Season, window?: SizeW
     const profile = k in GEAR ? GEAR[k as CatKey] : undefined;
     if (!profile) {
       ensure(k, 1, 'You chose this. It has no season rule, so 1 is suggested.');
+      continue;
+    }
+    if (!known) {
+      // No location: no weather assumed. Count the size's months; the person adjusts for their seasons.
+      const n = classes.length;
+      ensure(k, gearQty(n), `You chose this for ${win.months.toLowerCase()} (${n} month${n === 1 ? '' : 's'}). Adjust for your weather.`);
       continue;
     }
     const inSeason = classes.filter((x) => profile.includes(x)).length;

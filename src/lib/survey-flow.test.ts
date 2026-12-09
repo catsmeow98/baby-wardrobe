@@ -4,9 +4,9 @@ import { buildSteps, nextSizeStart, previousSize, sizeStepId, startStepId } from
 
 const ids = (sizes: number[], hasLocation: boolean) => buildSteps(sizes, { hasLocation }).map((s) => s.id);
 
-test('the basic screens come first, climate only without a location', () => {
+test('the basic screens come first; no climate questions, with or without a location', () => {
   assert.deepEqual(ids([], true), ['laundry', 'changes', 'sizes']);
-  assert.deepEqual(ids([], false), ['laundry', 'changes', 'climate', 'sizes']);
+  assert.deepEqual(ids([], false), ['laundry', 'changes', 'sizes']);
 });
 
 test('each picked size adds sleep, day, dressy and outerwear screens, in size order', () => {

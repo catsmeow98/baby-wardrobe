@@ -6,6 +6,9 @@ import {
 } from './survey';
 
 const base = (): Answers => defaultAnswers(0);
+/** The old built-in calendar as a location's weather, for tests about weather. Without a location no weather is assumed. */
+const TABLE = Array.from({ length: 12 }, (_, m) => monthClass(m));
+const located = (a: Answers): Answers => ({ ...a, months: TABLE });
 const qOf = (a: Answers, size: number, key: string, season: 'spring' | 'summer' | 'winter' | 'fall' = 'spring') =>
   suggest(a, size, season).rows.find((r) => r.key === key)?.qty ?? 0;
 const combo = (freq: Freq, ...cats: string[]): Combo => ({ cats, freq });
@@ -148,11 +151,23 @@ test('dressy outfits follow days per week and laundry gap, with at least one, an
   assert.equal(qOf(none, 4, 'dress'), 0);
 });
 
-test('sleep sacks and swaddles are capped because only one is worn at a time', () => {
+test('sleep sacks and swaddles follow the laundry like everything else', () => {
   const a = only(base(), 1, 'sleep', [combo('7', 'sack', 'swaddle')]);
   a.laundry = 14;
-  assert.equal(qOf(a, 1, 'sack'), 3);
-  assert.equal(qOf(a, 1, 'swaddle'), 3);
+  assert.ok(qOf(a, 1, 'sack') > 3);
+  assert.equal(qOf(a, 1, 'sack'), qOf(a, 1, 'swaddle'));
+});
+
+test('without a location no weather is assumed: no label, no gear suggestions, swaps left out, gear counted over the whole size', () => {
+  const a = only(base(), 6, 'day', [combo('7', 'sbs')]);
+  a.stages[6].gear = ['coat'];
+  a.stages[6].swaps = { day: [{ from: 'sbs', to: 'lsb' }] };
+  const win = { ...sizeWindow(0, 6), monthIdx: [5, 6, 7], months: 'June to August', short: 'Jun-Aug' };
+  const r = suggest(a, 6, 'summer', win);
+  assert.equal(r.temp, null);
+  assert.equal(r.rows.find((x) => x.key === 'lsb')?.qty ?? 0, 0);
+  assert.equal(r.rows.find((x) => x.key === 'coat')!.qty, 2); // 3 months
+  assert.deepEqual(suggestGear([11, 0, 1], 6), []);
 });
 
 test('needs change by stage: shoes only once walking', () => {
@@ -179,7 +194,7 @@ test('September to January: 2 light jackets, 2 coats, 1 snowsuit', () => {
   const a = base();
   const win = { ...sizeWindow(0, 6), monthIdx: [8, 9, 10, 11, 0], months: 'September to January', short: 'Sep-Jan' };
   a.stages[6].gear = ['coat', 'jacket', 'snowsuit'];
-  const r = suggest(a, 6, 'fall', win);
+  const r = suggest(located(a), 6, 'fall', win);
   const q = (k: string) => r.rows.find((x) => x.key === k)!.qty;
   assert.equal(q('jacket'), 2);
   assert.equal(q('coat'), 2);
@@ -190,7 +205,7 @@ test('summer: swimsuits and a sun hat get 2, and a jacket chosen in a warm windo
   const a = base();
   const win = { ...sizeWindow(0, 6), monthIdx: [5, 6, 7], months: 'June to August', short: 'Jun-Aug' };
   a.stages[6].gear = ['swim', 'sunhat', 'jacket'];
-  const r = suggest(a, 6, 'summer', win);
+  const r = suggest(located(a), 6, 'summer', win);
   const q = (k: string) => r.rows.find((x) => x.key === k)!.qty;
   assert.equal(q('swim'), 2);
   assert.equal(q('sunhat'), 2);
@@ -207,11 +222,11 @@ test('nothing is assumed: with no outerwear chosen there is none, and a note say
 
 test('suggested gear follows the months and the size', () => {
   const winter = [11, 0, 1];
-  assert.deepEqual(suggestGear(winter, 6).sort(), ['coat', 'hat', 'mittens', 'snowsuit'].sort());
-  assert.ok(suggestGear(winter, 1).includes('bunting'));
-  assert.ok(!suggestGear(winter, 1).includes('snowsuit'));
-  assert.ok(suggestGear([5, 6, 7], 6).includes('swim'));
-  assert.ok(!suggestGear([5, 6, 7], 1).includes('swim'));
+  assert.deepEqual(suggestGear(winter, 6, false, false, TABLE).sort(), ['coat', 'hat', 'mittens', 'snowsuit'].sort());
+  assert.ok(suggestGear(winter, 1, false, false, TABLE).includes('bunting'));
+  assert.ok(!suggestGear(winter, 1, false, false, TABLE).includes('snowsuit'));
+  assert.ok(suggestGear([5, 6, 7], 6, false, false, TABLE).includes('swim'));
+  assert.ok(!suggestGear([5, 6, 7], 1, false, false, TABLE).includes('swim'));
 });
 
 test('the person\'s own item types work in combinations, gear and results', () => {
@@ -341,11 +356,11 @@ test('cardigan and pullover are cool-weather layers: in season for cool and cold
   a.stages[4].gear = ['cardigan', 'pullover'];
   const winter = [11, 0, 1, 2];
   const warm = [5, 6, 7];
-  const rows = (months: number[]) => suggest(a, 4, 'winter', { ...sizeWindow(0, 4), monthIdx: months }).rows;
+  const rows = (months: number[]) => suggest(located(a), 4, 'winter', { ...sizeWindow(0, 4), monthIdx: months }).rows;
   assert.equal(rows(winter).find((r) => r.key === 'cardigan')!.qty, 2);
   assert.equal(rows(warm).find((r) => r.key === 'pullover')!.qty, 1); // chosen, so at least 1
-  assert.ok(!suggestGear(winter, 4).includes('cardigan'));
-  assert.ok(!suggestGear(winter, 4).includes('pullover'));
+  assert.ok(!suggestGear(winter, 4, false, false, TABLE).includes('cardigan'));
+  assert.ok(!suggestGear(winter, 4, false, false, TABLE).includes('pullover'));
 });
 
 test('overalls and long-sleeve dress work as pieces in a combination', () => {
@@ -376,7 +391,7 @@ test('answers saved as a query string read back the same, and typical answers st
 
 test('a newborn due in January gets winter suggestions, though Newborn lasts about a month', () => {
   const w = sizeWindow(0, 0);
-  const s = suggestGear(w.monthIdx, 0);
+  const s = suggestGear(w.monthIdx, 0, false, false, TABLE);
   assert.ok(w.monthIdx.length <= 2);
   assert.ok(s.includes('bunting') && s.includes('hat'), `got ${s.join(', ')}`);
 });
@@ -417,17 +432,17 @@ test('toddler sizes have windows in years, up to 5T', () => {
 });
 
 test('cold swaps: each weather version gets a full rotation when worn 2 months or more (less, part of one), shared pieces count once', () => {
-  // Born in May: 3-6M is Aug to Oct (warm, mild, cool without a location). 9-12M (size 4) is Feb to Apr: cold, cool, cool.
-  const a = only(base(), 2, 'day', [combo('7', 'sbs', 'pants')]);
+  // Born in May: 3-6M is Aug to Oct (warm, mild, cool on the built-in calendar). 9-12M (size 4) is Feb to Apr: cold, cool, cool.
+  const a = only(located(base()), 2, 'day', [combo('7', 'sbs', 'pants')]);
   a.birthMonth = 4;
   a.stages[2].swaps = { day: [{ from: 'sbs', to: 'lsb' }] };
-  const plain = only(base(), 2, 'day', [combo('7', 'sbs', 'pants')]);
+  const plain = only(located(base()), 2, 'day', [combo('7', 'sbs', 'pants')]);
   plain.birthMonth = 4;
   const n = qOf(plain, 2, 'sbs');
   assert.equal(qOf(a, 2, 'pants'), n); // worn in both, so one rotation
   assert.equal(qOf(a, 2, 'sbs'), Math.ceil(n * 0.75)); // 1½ warm months: three quarters of a rotation
   assert.equal(qOf(a, 2, 'lsb'), Math.ceil(n * 0.75)); // 1½ cool months
-  const b = only(base(), 4, 'day', [combo('7', 'sbs', 'pants')]);
+  const b = only(located(base()), 4, 'day', [combo('7', 'sbs', 'pants')]);
   b.birthMonth = 4;
   b.stages[4].swaps = { day: [{ from: 'sbs', to: 'lsb' }, { from: null, to: 'socks' }] };
   assert.equal(qOf(b, 4, 'sbs'), 0); // no warm months

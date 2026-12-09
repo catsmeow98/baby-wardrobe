@@ -21,8 +21,6 @@ export function LifestyleFields({ answers, hideClimate = false }: { answers: Ans
       </label>
       <SurveySelect name="changes" label="Outfit changes on a typical day (scales daytime and dressy clothes)" value={answers.changes} options={entries(CHANGES)} />
       <SurveySelect name="spare" label="Spare outfits needed (extra changes, daycare, etc.)" value={answers.spare} options={entries(SPARE)} />
-      {!hideClimate && <SurveySelect name="hot" label="Hot summers where you live?" value={answers.hot ? 'yes' : 'no'} options={yesNo} />}
-      {!hideClimate && <SurveySelect name="cold" label="Cold winters where you live?" value={answers.cold ? 'yes' : 'no'} options={yesNo} />}
     </>
   );
 }

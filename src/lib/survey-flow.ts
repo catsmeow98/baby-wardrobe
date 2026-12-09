@@ -23,7 +23,7 @@ export const sizeStepId = (size: number, kind: StepKind): string => `s${size}_${
 
 export function buildSteps(sizes: readonly number[], opts: { hasLocation: boolean; groups?: Readonly<Record<Occasion, readonly (readonly number[])[]>> }): FlowStep[] {
   const steps: FlowStep[] = [{ id: 'laundry', kind: 'laundry' }, { id: 'changes', kind: 'changes' }];
-  if (!opts.hasLocation) steps.push({ id: 'climate', kind: 'climate' });
+  // No climate questions: without a location no weather is assumed (see suggest).
   steps.push({ id: 'sizes', kind: 'sizes' });
   const picked = [...new Set(sizes)].filter((s) => SURVEY_SIZES.includes(s)).sort((a, b) => a - b);
   if (opts.groups === undefined) {

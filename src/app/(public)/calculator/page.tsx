@@ -5,7 +5,7 @@ import { SurveyBuilder } from '@/components/survey-builder';
 import { SurveyResults } from '@/components/survey-results';
 import { btnCls, inputCls } from '@/components/ui';
 import { ShoppingListSample } from '@/components/samples';
-import { SURVEY_SIZES, answersToParams, displaySize, parseAnswers, seasonForSize, suggestAll } from '@/lib/domain';
+import { SURVEY_SIZES, answersToParams, displaySize, parseAnswers, seasonForSize, sizeSpans, suggestAll, windowFromDates } from '@/lib/domain';
 
 export const metadata: Metadata = {
   title: 'How many baby clothes do you need?',
@@ -18,17 +18,26 @@ const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v
 
 export default async function CalculatorPage({ searchParams }: { searchParams: Promise<SP> }) {
   const sp = await searchParams;
-  // One size ahead: ask the size worn now first, then plan that size and the next one.
+  // First the birth or due date (and, optionally, the size worn now). The size now and the next one are planned, with
+  // their real months. No weather is assumed: the months are shown and the parent adjusts for their seasons.
+  const today = new Date().toISOString().slice(0, 10);
+  const bornRaw = first(sp.born);
+  const born = bornRaw && /^\d{4}-\d{2}-\d{2}$/.test(bornRaw) ? bornRaw : null;
   const curRaw = Number(first(sp.cur));
-  const cur = first(sp.cur) !== undefined && SURVEY_SIZES.includes(curRaw) ? curRaw : null;
+  const curSet = first(sp.cur) !== undefined && first(sp.cur) !== '' && SURVEY_SIZES.includes(curRaw) ? curRaw : null;
+  const spans = born ? sizeSpans({ forecast: null, today, current: curSet, born, orders: SURVEY_SIZES }) : {};
+  const byAge = SURVEY_SIZES.find((s) => spans[s] && spans[s].start <= today && spans[s].end > today);
+  const cur = !born ? null : curSet ?? byAge ?? (born > today ? 0 : SURVEY_SIZES[SURVEY_SIZES.length - 1]);
   const plan = cur === null ? [] : SURVEY_SIZES.filter((s) => s >= cur).slice(0, 2);
+  const windows = Object.fromEntries(plan.filter((s) => spans[s]).map((s) => [s, windowFromDates(spans[s].start, spans[s].end, s === cur && born! <= today)]));
   const answers = parseAnswers((k) => (k === 'size' ? null : first(sp[k]) ?? null), (k) => {
     if (k === 'size') return plan.map(String);
     const v = sp[k];
     return v === undefined ? [] : Array.isArray(v) ? v : [v];
-  }, new Date().getUTCMonth(), plan.length ? plan : [0, 1]);
+  }, born ? Number(born.slice(5, 7)) - 1 : new Date().getUTCMonth(), plan.length ? plan : [0, 1]);
   if (plan.length) answers.sizes = plan;
-  const results = suggestAll(answers, answers.sizes, (size) => seasonForSize(answers.birthMonth, size));
+  if (born) answers.birthMonth = Number(born.slice(5, 7)) - 1;
+  const results = suggestAll(answers, answers.sizes, (size) => windows[size]?.season ?? seasonForSize(answers.birthMonth, size), (size) => windows[size]);
 
   // The same answers, handed to the signed-in survey so nothing has to be typed twice.
   const signupHref = `/signup?next=${encodeURIComponent(`/survey?${answersToParams(answers).toString()}`)}`;
@@ -38,28 +47,32 @@ export default async function CalculatorPage({ searchParams }: { searchParams: P
       <div>
         <h1 className="font-display text-3xl font-bold">How many baby clothes do you need?</h1>
         <p className="mt-1 text-muted">
-          Answer a few questions about laundry, weather and what your baby wears, and get a suggested count for each type of clothing. Tell us the size your baby wears now, and we&apos;ll plan it and the next one. No account needed.
+          Answer a few questions about laundry, weather and what your baby wears, and get a suggested count for each type of clothing. Start with your baby&apos;s birth or due date, and we&apos;ll plan the size they wear now and the next one, with the months for each. No account needed.
         </p>
       </div>
 
       <p className="text-sm"><Link className="text-accent underline" href="/size-timeline">What size when? See the months for each size from a birth date</Link></p>
       {cur === null ? (
-        <form method="get" className="flex flex-wrap items-end gap-3 rounded-xl border border-line bg-surface p-4">
-          <label className="flex flex-col gap-1 text-sm font-medium">What size does your baby wear now?
-            <select className={`${inputCls} w-56`} name="cur" defaultValue="0" required>
-              <option value="0">Expecting, or Newborn</option>
-              {SURVEY_SIZES.filter((s) => s > 0).map((s) => <option key={s} value={s}>{displaySize(s)}</option>)}
+        <form method="get" className="flex flex-col gap-4 rounded-xl border border-line bg-surface p-4">
+          <label className="flex flex-col gap-1 text-sm font-medium">Baby&apos;s birth or due date
+            <input className={`${inputCls} w-48`} type="date" name="born" required />
+          </label>
+          <label className="flex flex-col gap-1 text-sm font-medium">Size they wear now <span className="font-normal text-muted">(optional)</span>
+            <select className={`${inputCls} w-56`} name="cur" defaultValue="">
+              <option value="">Go by age</option>
+              {SURVEY_SIZES.map((s) => <option key={s} value={s}>{displaySize(s)}</option>)}
             </select>
           </label>
-          <button className={btnCls} type="submit">Start</button>
+          <div><button className={btnCls} type="submit">Start</button></div>
         </form>
       ) : (
         <form method="get" className="grid gap-4 rounded-xl border border-line bg-surface p-4 sm:grid-cols-2">
           <input type="hidden" name="touched" value="1" />
-          <input type="hidden" name="cur" value={cur} />
-          <p className="col-span-full text-sm">Planning <b>{plan.map((s) => displaySize(s)).join(' and ')}</b>, the size your baby wears now{plan.length > 1 ? ' and the next one' : ''}. <Link className="text-accent underline" href="/calculator">Change</Link></p>
+          <input type="hidden" name="born" value={born ?? ''} />
+          {curSet !== null && <input type="hidden" name="cur" value={curSet} />}
+          <p className="col-span-full text-sm">Planning <b>{plan.map((s) => displaySize(s)).join(' and ')}</b>, {born && born > today ? 'the first size' : 'the size your baby wears now'}{plan.length > 1 ? ' and the next one' : ''}. <Link className="text-accent underline" href="/calculator">Change</Link></p>
           <LifestyleFields answers={answers} />
-          <SurveyBuilder initial={answers.stages} initialSizes={answers.sizes} birthMonth={answers.birthMonth} currentSize={cur} hot={answers.hot} cold={answers.cold} lockSizes />
+          <SurveyBuilder initial={answers.stages} initialSizes={answers.sizes} birthMonth={answers.birthMonth} currentSize={cur} windows={windows} lockSizes />
           <div className="col-span-full"><button className={btnCls} type="submit">Update suggestions</button></div>
         </form>
       )}

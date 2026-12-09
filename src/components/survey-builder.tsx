@@ -70,11 +70,13 @@ export function SurveyBuilder({ initial, initialSizes, birthMonth, currentSize, 
   return (
     <div className="col-span-full flex flex-col gap-3">
       <div className="flex flex-col gap-3 rounded-lg border border-line bg-bg p-3">
+        {lockSizes ? <input type="hidden" name="birth" value={birth} /> : (
         <label className={labelCls}>Birth month, or due month
           <select className={`${inputCls} sm:w-60`} name="birth" value={birth} onChange={(e) => setBirth(Number(e.target.value))}>
             {MONTH_NAMES.map((m, i) => <option key={m} value={i}>{m}</option>)}
           </select>
         </label>
+        )}
         {lockSizes ? sizes.map((size) => <input key={size} type="hidden" name="size" value={size} />) : (
         <fieldset>
           <legend className="font-display text-lg font-bold">Which sizes do you want goals for?</legend>
@@ -182,7 +184,7 @@ export function SurveyBuilder({ initial, initialSizes, birthMonth, currentSize, 
                 <h3 className="text-sm text-muted">What outerwear and seasonal clothing will baby wear in {displaySize(size)}?</h3>
                 <div className="flex flex-wrap gap-1.5" aria-label={`Months ${w.months}`}>
                   {w.monthIdx.map((m, k) => (
-                    <span key={`${m}-${k}`} className="rounded-md bg-line px-2 py-0.5 text-xs">{MONTH_SHORT[m]} · {monthClass(m, hot, cold, monthClasses)}</span>
+                    <span key={`${m}-${k}`} className="rounded-md bg-line px-2 py-0.5 text-xs">{MONTH_SHORT[m]}{monthClasses ? ` · ${monthClass(m, hot, cold, monthClasses)}` : ''}</span>
                   ))}
                 </div>
                 <p className="text-sm text-muted">
@@ -190,12 +192,14 @@ export function SurveyBuilder({ initial, initialSizes, birthMonth, currentSize, 
                 </p>
                 {st.gear.map((k) => <input key={k} type="hidden" name={gearKey(size)} value={k} />)}
                 <ItemPicker label="Outerwear and seasonal clothing" options={gearOptions} selected={st.gear} onToggle={(k) => toggleGear(size, k)} flat />
+                {monthClasses && (
                 <div>
                   <button type="button" className={btnGhostCls}
                     onClick={() => patch(size, (x) => ({ ...x, gear: [...new Set([...x.gear, ...suggestGear(w.monthIdx, size, hot, cold, monthClasses).filter((k) => gearOptions.some((o) => o.key === k))])].slice(0, MAX_GEAR) }))}>
                     Add suggestions for {w.short}
                   </button>
                 </div>
+                )}
               </div>
             </details>
           </div>
