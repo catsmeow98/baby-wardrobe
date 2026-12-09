@@ -7,7 +7,9 @@ import { SetupBanner } from '@/components/setup-banner';
 import { btnGhostCls } from '@/components/ui';
 import { FormMessage } from '@/components/form-message';
 import { sizeName } from '@/lib/db';
-import { loadSizeMonths } from '@/lib/size-months';
+import { loadSizeMonths, nowSizeOf } from '@/lib/size-months';
+import { reminderFor, type ReminderRow } from '@/lib/goal-reminders';
+import { reviewedGoalReminder, snoozeGoalReminder } from '../reminder-actions';
 import { KEPT_STATUSES, SURVEY_SIZES, canWear, poolTotals, handDowns, sizeProgress, transition, type GoalProgress } from '@/lib/domain';
 import { forecastFor, loadMeasurements } from '@/lib/forecast-data';
 import { TypeIcon } from '@/components/item-icon';
@@ -161,13 +163,30 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
     const same = unpackSoon.find((x) => x.next === u.next && x.ids === u.ids);
     if (same) same.kids.push(u.kid); else unpackSoon.push({ kids: [u.kid], n: u.n, next: u.next, when: u.when, ids: u.ids });
   }
-  // A new size coming up (within about two months, by the forecast): set its goals, or look over the ones already set.
-  const soon = nowCards.flatMap(({ kid, t }) => {
-    if (!t?.next || !SURVEY_SIZES.includes(t.next.size)) return [];
-    const days = (new Date(`${t.next.date}T00:00:00Z`).getTime() - Date.now()) / 86400000;
-    if (days > 62) return [];
-    const has = h.goals.some((g) => g.childId === kid.id && g.size === t.next!.size && g.target > 0);
-    return [{ kid, size: t.next.size, date: t.next.date, has }];
+  // Goal reminders (see lib/goal-reminders): for each child, the size after the one they wear now. Set its goals right after
+  // moving up (with Remind me later), or look them over a month before the move.
+  const [{ data: remRows }, { data: goalStamps }] = await Promise.all([
+    ctx.supabase.from('goal_reminders').select('child_id, size_order, snoozed_until, reviewed_at').in('child_id', shownKids.map((k) => k.id)),
+    ctx.supabase.from('wardrobe_goals').select('child_id, size_id, updated_at').in('child_id', shownKids.map((k) => k.id)).gt('target_quantity', 0),
+  ]);
+  const changedAt = new Map<string, string>();
+  for (const g of (goalStamps ?? []) as { child_id: string; size_id: string; updated_at: string }[]) {
+    const k = `${g.child_id}:${ctx.orderOf.get(g.size_id)}`;
+    const d = g.updated_at.slice(0, 10);
+    if (!changedAt.has(k) || changedAt.get(k)! < d) changedAt.set(k, d);
+  }
+  const noGoalIds = new Set((ctx.everyone ? ctx.children : [child]).filter((c) => !h.goals.some((g) => g.childId === c.id && g.target > 0)).map((c) => c.id));
+  const soon = shownKids.flatMap((kid) => {
+    if (noGoalIds.has(kid.id)) return []; // the general "Set goals" To do covers it
+    const now = nowSizeOf(ctx, h.spans, kid.id, today);
+    if (now === null) return [];
+    const size = now + 1;
+    if (!SURVEY_SIZES.includes(size)) return [];
+    const date = h.spans.get(kid.id)?.[size]?.start ?? null;
+    const hasGoals = h.goals.some((g) => g.childId === kid.id && g.size === size && g.target > 0);
+    const row = ((remRows ?? []) as ReminderRow[]).find((r) => r.child_id === kid.id && r.size_order === size);
+    const kind = reminderFor({ today, moveDate: date, hasGoals, goalsChanged: changedAt.get(`${kid.id}:${size}`) ?? null, row });
+    return kind ? [{ kid, size, date, has: kind === 'review' }] : [];
   });
   // Children with no goals yet: a To do each.
   const noGoals = (ctx.everyone ? ctx.children : [child]).filter((c) => !h.goals.some((g) => g.childId === c.id && g.target > 0));
@@ -175,7 +194,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   // Children moving up to the same size in the same month (twins) share one To do.
   const soonGroups: { kids: (typeof ctx.children)[number][]; size: number; month: string; has: boolean }[] = [];
   for (const x of soon) {
-    const month = monthOf(x.date);
+    const month = x.date ? monthOf(x.date) : '';
     const g = soonGroups.find((y) => y.size === x.size && y.month === month && y.has === x.has);
     if (g) g.kids.push(x.kid); else soonGroups.push({ kids: [x.kid], size: x.size, month, has: x.has });
   }
@@ -233,8 +252,17 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
             {soonGroups.map(({ kids: ks, size, month, has }) => (
               <TodoRow key={`soon-${size}-${has}-${month}`} icon={<Initials kids={ks} />} tone="accent"
                 title={`${has ? 'Look over' : 'Set'} ${names(ks)}’s ${ctx.sizeByOrder.get(size)?.label} goals`}
-                note={`${ks.length > 1 ? 'They move' : `${ks[0].name} moves`} up around ${month}`}
-                action={<Link className="text-sm font-semibold text-accent" href={has ? `/shopping?mode=goals&size=${size}${ks.length === 1 && ctx.children.length > 1 ? `&kid=${ks[0].id}` : ''}` : ks.length === 1 ? `/survey/start?child=${ks[0].id}&only=${size}` : '/survey?pick=1'}>{has ? 'Review' : 'Start'}</Link>} />
+                note={month ? `${ks.length > 1 ? 'They move' : `${ks[0].name} moves`} up around ${month}` : 'The next size up'}
+                action={
+                  <span className="flex flex-col items-end gap-1">
+                    <Link className="text-sm font-semibold text-accent" href={has ? `/shopping?mode=goals&size=${size}${ks.length === 1 && ctx.children.length > 1 ? `&kid=${ks[0].id}` : ''}` : ks.length === 1 ? `/survey/start?child=${ks[0].id}&only=${size}` : '/survey?pick=1'}>{has ? 'Review' : 'Start'}</Link>
+                    <form action={has ? reviewedGoalReminder : snoozeGoalReminder}>
+                      <input type="hidden" name="ids" value={ks.map((k) => k.id).join(',')} />
+                      <input type="hidden" name="size" value={size} />
+                      <button type="submit" className="text-xs text-muted underline">{has ? 'Looks good' : 'Remind me later'}</button>
+                    </form>
+                  </span>
+                } />
             ))}
             {noGoals.length > 0 && (
               <TodoRow icon={<Initials kids={noGoals} />} tone="accent" title={`Set ${names(noGoals)}’s goals`}
