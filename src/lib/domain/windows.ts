@@ -101,8 +101,9 @@ export function sizeSpans(o: { forecast: Forecast | null; today: string; current
       if (start) end = dateAtSize(o.forecast, 0, s + 1) ?? addMonths(start, Math.max(1, endAge - startAge));
     }
     if (!start && o.born) {
-      // chain: with a picked size and no forecast, each later size starts where the one before ends and lasts its typical length.
-      const after: string | null = o.chain && o.current !== null && !isNow ? prevEnd : null;
+      // chain: with a picked size and no forecast, the picked size runs its full typical length from today, whatever the
+      // age, and each later size starts where the one before ends and lasts its typical length.
+      const after: string | null = o.chain && o.current !== null ? (isNow ? o.today : prevEnd) : null;
       start = after ?? addMonths(o.born, startAge);
       end = after ? addMonths(after, Math.max(1, endAge - startAge)) : addMonths(o.born, endAge);
     }

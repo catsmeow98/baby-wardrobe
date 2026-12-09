@@ -39,14 +39,14 @@ test('forecastWindows: no forecast means no windows; sizes before the current si
 test('sizeSpans with chain: a picked size runs from today and the next size follows straight on', () => {
   const [a, b, c] = SURVEY_SIZES.slice(3, 6);
   const typical = (s: number) => sizeWindow(0, s).endAge - sizeWindow(0, s).startAge;
-  // Born long ago, so the picked size is behind age: it still gets at least a month.
+  // Born long ago, so the picked size is behind age: it still runs its full typical length from today.
   const late = sizeSpans({ forecast: null, today: '2026-12-08', current: a, born: '2024-01-01', orders: SURVEY_SIZES, chain: true });
   assert.equal(late[a].start, '2026-12-08');
-  assert.ok(late[a].end >= '2027-01-08');
   assert.equal(late[b].start, late[a].end);
   assert.equal(late[c].start, late[b].end);
   const months = (x: string, y: string) => (Number(y.slice(0, 4)) - Number(x.slice(0, 4))) * 12 + Number(y.slice(5, 7)) - Number(x.slice(5, 7));
   assert.equal(months(late[b].start, late[b].end), typical(b));
+  assert.equal(months(late[a].start, late[a].end), typical(a));
   // Without chain the next size goes by age alone, in the past here, so it is not tied to the picked size.
   const plain = sizeSpans({ forecast: null, today: '2026-12-08', current: a, born: '2024-01-01', orders: SURVEY_SIZES });
   assert.notEqual(plain[b].start, plain[a].end);
