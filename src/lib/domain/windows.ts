@@ -86,8 +86,9 @@ export function spanLabel(start: string, end: string, isNow: boolean): string {
  * the birth (or due) date and typical ages, else from the current size and typical ages counted from today. The current
  * size starts today. Sizes behind the current one are left out.
  */
-export function sizeSpans(o: { forecast: Forecast | null; today: string; current: number | null; born: string | null; orders: readonly number[] }): Record<number, SizeSpan> {
+export function sizeSpans(o: { forecast: Forecast | null; today: string; current: number | null; born: string | null; orders: readonly number[]; chain?: boolean }): Record<number, SizeSpan> {
   const out: Record<number, SizeSpan> = {};
+  let prevEnd: string | null = null;
   const age = (s: number) => sizeWindow(0, s);
   for (const s of o.orders) {
     if (o.current !== null && s < o.current) continue;
@@ -100,8 +101,10 @@ export function sizeSpans(o: { forecast: Forecast | null; today: string; current
       if (start) end = dateAtSize(o.forecast, 0, s + 1) ?? addMonths(start, Math.max(1, endAge - startAge));
     }
     if (!start && o.born) {
-      start = addMonths(o.born, startAge);
-      end = addMonths(o.born, endAge);
+      // chain: with a picked size and no forecast, each later size starts where the one before ends and lasts its typical length.
+      const chained = o.chain && o.current !== null && !isNow && prevEnd;
+      start = chained ? prevEnd : addMonths(o.born, startAge);
+      end = chained ? addMonths(prevEnd!, Math.max(1, endAge - startAge)) : addMonths(o.born, endAge);
     }
     if (!start && o.current !== null) {
       // No dates: halfway through the current size today, typical ages after that.
@@ -114,6 +117,7 @@ export function sizeSpans(o: { forecast: Forecast | null; today: string; current
     if (isNow) start = o.today;
     if (end <= start) end = addMonths(start, 1);
     out[s] = { start, end, label: spanLabel(start, end, isNow) };
+    prevEnd = end;
   }
   return out;
 }

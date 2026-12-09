@@ -25,7 +25,7 @@ export default async function CalculatorPage({ searchParams }: { searchParams: P
   const born = bornRaw && /^\d{4}-\d{2}-\d{2}$/.test(bornRaw) ? bornRaw : null;
   const curRaw = Number(first(sp.cur));
   const curSet = first(sp.cur) !== undefined && first(sp.cur) !== '' && SURVEY_SIZES.includes(curRaw) ? curRaw : null;
-  const spans = born ? sizeSpans({ forecast: null, today, current: curSet, born, orders: SURVEY_SIZES }) : {};
+  const spans = born ? sizeSpans({ forecast: null, today, current: curSet, born, orders: SURVEY_SIZES, chain: true }) : {};
   const byAge = SURVEY_SIZES.find((s) => spans[s] && spans[s].start <= today && spans[s].end > today);
   const cur = !born ? null : curSet ?? byAge ?? (born > today ? 0 : SURVEY_SIZES[SURVEY_SIZES.length - 1]);
   const plan = cur === null ? [] : SURVEY_SIZES.filter((s) => s >= cur).slice(0, 2);
