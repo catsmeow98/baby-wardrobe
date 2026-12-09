@@ -12,6 +12,7 @@ import { applySurvey } from './actions';
 import { safeBackAny } from '@/lib/back';
 import { defaultBirthMonth, surveyAll } from './compute';
 import { StickyActions } from '@/components/sticky-actions';
+import { freeSizes, loadSizeSpans, nowSizeOf } from '@/lib/size-months';
 
 export const metadata: Metadata = { title: 'Goal survey' };
 
@@ -71,6 +72,13 @@ export default async function SurveyPage({ searchParams }: { searchParams: Promi
     answers.sizes = [only];
     answers.groups = allTogether([only]);
   }
+  // Free plan: goals for the size the child wears now and the next one only.
+  const allowedSizes = !ctx.plan.premium && child ? freeSizes(nowSizeOf(ctx, await loadSizeSpans(ctx), child.id), SURVEY_SIZES) : undefined;
+  if (allowedSizes) {
+    const keep = answers.sizes.filter((x) => allowedSizes.includes(x));
+    answers.sizes = keep.length ? keep : allowedSizes;
+    answers.groups = answers.groups ? Object.fromEntries(Object.entries(answers.groups).map(([k, g]) => [k, normalizeGroups(g, answers.sizes)])) as typeof answers.groups : allTogether(answers.sizes);
+  }
   // A first survey (nothing saved, nothing typed yet): seasonal clothes start from suggestions.
   const fresh = !saved && first(sp.touched) === undefined;
   const { results, usedForecast, windows, missing, options, gearOptions } = await surveyAll(ctx, answers);
@@ -105,6 +113,7 @@ export default async function SurveyPage({ searchParams }: { searchParams: Promi
         gearOptions={gearOptions}
         windows={windows}
         currentSize={ctx.currentSize}
+        allowedSizes={allowedSizes}
         monthClasses={ctx.settings.monthClasses}
         placeName={ctx.settings.placeName}
         hasBirthDate={Boolean(child?.birth_date || child?.due_date)}

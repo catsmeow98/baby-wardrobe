@@ -4,6 +4,8 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { CATEGORY_NAMES, answersToParams, defaultSizes, parseAnswers, type CatKey } from '@/lib/domain';
 import { getContext } from '@/lib/context';
+import { freeSizes, loadSizeSpans, nowSizeOf } from '@/lib/size-months';
+import { SURVEY_SIZES } from '@/lib/domain';
 import { safeBackAny, withParams } from '@/lib/back';
 import { defaultBirthMonth, surveyAll } from './compute';
 
@@ -24,7 +26,9 @@ export async function applySurvey(formData: FormData) {
 
   const p = new URLSearchParams(q);
   const answers = parseAnswers((k) => p.get(k), (k) => p.getAll(k), defaultBirthMonth(child.birth_date), defaultSizes(ctx.currentSize));
-  const chosen = [...new Set(formData.getAll('save').map(Number))].filter((n) => answers.sizes.includes(n)).sort((a, b) => a - b);
+  // Free plan: only the current size and the next one can be saved.
+  const allowed = ctx.plan.premium ? null : freeSizes(nowSizeOf(ctx, await loadSizeSpans(ctx), child.id), SURVEY_SIZES);
+  const chosen = [...new Set(formData.getAll('save').map(Number))].filter((n) => answers.sizes.includes(n) && (!allowed || allowed.includes(n))).sort((a, b) => a - b);
   if (chosen.length === 0) return stop('Tick at least one size to save.');
   const { results } = await surveyAll(ctx, answers);
 

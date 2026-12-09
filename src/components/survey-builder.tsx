@@ -29,7 +29,7 @@ const SHORT_TITLE: Record<Occasion, string> = { sleep: 'Sleep', day: 'Day', dres
  * pajama change, and outerwear and seasonal clothing. Every tab stays in the page, so everything is submitted together as
  * form fields (the "size" checkboxes, "birth", and hidden fields per answer) and the form can be a plain GET or POST.
  */
-export function SurveyBuilder({ initial, initialSizes, birthMonth, currentSize, windows, options = defaultOptions(), gearOptions = defaultGearOptions(), hot = false, cold = false, monthClasses = null }: {
+export function SurveyBuilder({ initial, initialSizes, birthMonth, currentSize, windows, options = defaultOptions(), gearOptions = defaultGearOptions(), hot = false, cold = false, monthClasses = null, lockSizes = false }: {
   initial: Stages;
   initialSizes: number[];
   birthMonth: number;
@@ -45,6 +45,8 @@ export function SurveyBuilder({ initial, initialSizes, birthMonth, currentSize, 
   cold?: boolean;
   /** How each calendar month feels at the person's location, January first. Replaces the fixed calendar when set. */
   monthClasses?: readonly MonthClass[] | null;
+  /** The sizes are fixed (the public calculator plans the current size and the next): no size picker. */
+  lockSizes?: boolean;
 }) {
   const [stages, setStages] = useState<Stages>(initial);
   const [sizes, setSizes] = useState<number[]>(initialSizes);
@@ -73,6 +75,7 @@ export function SurveyBuilder({ initial, initialSizes, birthMonth, currentSize, 
             {MONTH_NAMES.map((m, i) => <option key={m} value={i}>{m}</option>)}
           </select>
         </label>
+        {lockSizes ? sizes.map((size) => <input key={size} type="hidden" name="size" value={size} />) : (
         <fieldset>
           <legend className="font-display text-lg font-bold">Which sizes do you want goals for?</legend>
           <p className="mb-2 text-sm text-muted">
@@ -96,6 +99,7 @@ export function SurveyBuilder({ initial, initialSizes, birthMonth, currentSize, 
             )}
           </div>
         </fieldset>
+        )}
       </div>
 
       <div>

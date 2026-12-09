@@ -67,7 +67,7 @@ export default async function Landing() {
         <div className="grid gap-3 sm:grid-cols-2">
           {([
             ['/size-timeline', 'calendar', 'Map it out', 'Sizes by month, from a birth date or a recent checkup', <TimelineSample key="t" />],
-            ['/calculator', 'list', 'Make a shopping list', 'How many of each, in every size', <ChecklistSample key="c" />],
+            ['/calculator', 'list', 'Make a shopping list', 'How many of each, for this size and the next', <ChecklistSample key="c" />],
           ] as const).map(([href, icon, title, line, sample]) => (
             <Link key={href} href={href} className={`${card} group flex flex-col gap-4 p-5 transition hover:border-accent hover:shadow-sm`}>
               <span className="flex items-center gap-4">

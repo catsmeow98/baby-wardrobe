@@ -46,3 +46,21 @@ export async function loadSizeSpans(ctx: Ctx): Promise<Map<string, Record<number
   }
   return out;
 }
+
+/**
+ * The size each child wears now: the one set on the child, or, when the forecast (or age) says they've moved past it, the
+ * size they're in today. Free accounts plan this size and the next one, so the window moves up as the child grows.
+ */
+export function nowSizeOf(ctx: Ctx, spans: Map<string, Record<number, SizeSpan>>, childId: string, today = todayIso()): number | null {
+  const set = ctx.sizesOf.get(childId)?.from ?? null;
+  const sp = spans.get(childId);
+  const byDate = sp ? Object.entries(sp).filter(([, v]) => v && v.start <= today && v.end >= today).map(([k]) => Number(k)).sort((a, b) => a - b)[0] : undefined;
+  const found = [set, byDate ?? null].filter((x): x is number => x !== null);
+  return found.length ? Math.max(...found) : null;
+}
+
+/** The sizes a free account plans: the current one and the next (Newborn and 0-3M when unknown). */
+export const freeSizes = (now: number | null, all: readonly number[]): number[] => {
+  const from = now ?? all[0];
+  return all.filter((s) => s >= from).slice(0, 2);
+};

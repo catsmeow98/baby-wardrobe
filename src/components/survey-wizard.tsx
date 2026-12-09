@@ -51,13 +51,15 @@ function Screen({ title, why, children }: { title: string; why?: string; childre
  * browser's Back button steps back one screen. At the end the answers go into the address of the results page, which works out
  * the suggestions on the server with the same engine as before.
  */
-export function SurveyWizard({ initial, startStep, options, gearOptions, windows, currentSize, monthClasses, placeName, hasBirthDate, childName, back, note, fresh = false, reseason = false, premium = true }: {
+export function SurveyWizard({ initial, startStep, options, gearOptions, windows, currentSize, allowedSizes, monthClasses, placeName, hasBirthDate, childName, back, note, fresh = false, reseason = false, premium = true }: {
   /** A first survey: start seasonal clothes with suggestions for each size's months. */
   fresh?: boolean;
   /** A new location: every size's seasonal clothes are suggested again. */
   reseason?: boolean;
   /** Cold-weather swaps are Premium: without it the section is a locked line. */
   premium?: boolean;
+  /** Free plan: the only sizes offered (current and next). Undefined offers every size. */
+  allowedSizes?: number[];
   /** Shown under the progress bar: whose goals these are, or that a saved survey was picked up. */
   note?: React.ReactNode;
   initial: Answers;
@@ -254,18 +256,27 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
       <Screen title="Which sizes do you want goals for?" why="Each size gets its own numbers, planned for the months baby is expected to wear it. Skip sizes already outgrown.">
         {placeName && <p className="text-sm text-muted">Using the weather for {placeName}.</p>}
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-          {SURVEY_SIZES.map((s) => (
+          {(allowedSizes ?? SURVEY_SIZES).map((s) => (
             <Choice key={s} on={a.sizes.includes(s)} onClick={() => toggleSize(s)}>
               <b className="block">{displaySize(s)}{s === currentSize ? ' (now)' : ''}</b>
               <span className="text-xs opacity-80">{winOf(s).short}</span>
             </Choice>
           ))}
         </div>
-        <div className="flex flex-wrap gap-2">
-          <button type="button" className={btnGhostCls} onClick={() => set({ sizes: defaultSizes(currentSize) })}>Current and next size</button>
-          <button type="button" className={btnGhostCls} onClick={() => set({ sizes: laterSizes(currentSize) })}>All sizes from now</button>
-        </div>
-        <p className="text-xs text-muted">Planning just the next size or two is usually enough. When a new size is close, Home offers to set its goals.</p>
+        {allowedSizes ? (
+          <p className="flex flex-wrap items-center gap-1.5 text-xs text-muted">
+            The free plan sets goals for the size baby wears now and the next one. When baby moves up, the next size opens.
+            <PremiumLock title="Plan every size" what="Set goals for every size ahead, for sales, hand-downs and buying out of season." className="inline-flex items-center gap-1 font-bold text-accent">Plan every size <Crown /></PremiumLock>
+          </p>
+        ) : (
+          <>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" className={btnGhostCls} onClick={() => set({ sizes: defaultSizes(currentSize) })}>Current and next size</button>
+              <button type="button" className={btnGhostCls} onClick={() => set({ sizes: laterSizes(currentSize) })}>All sizes from now</button>
+            </div>
+            <p className="text-xs text-muted">Planning just the next size or two is usually enough. When a new size is close, Home offers to set its goals.</p>
+          </>
+        )}
         {!canNext && <p role="status" className="text-sm text-warn">Pick at least one size.</p>}
         {!hasBirthDate && (
           <label className={labelCls}>Birth month, or due month

@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { getContext } from '@/lib/context';
+import { nowSizeOf } from '@/lib/size-months';
 import { initialOf, loadHousehold } from '@/lib/household-data';
 import { CopyButton } from '@/components/copy-button';
 import { FormMessage } from '@/components/form-message';
@@ -91,15 +92,7 @@ export default async function ShoppingPage({ searchParams }: { searchParams: Pro
     return d.toISOString().slice(0, 10);
   })();
   // Free plan: one size ahead, the size each child wears now and the next one. Premium chooses a time window instead.
-  const nowSize = (id: string): number | null => {
-    const r = ctx.sizesOf.get(id);
-    if (r && r.from !== null) return r.to ?? r.from;
-    const sp0 = h.spans.get(id);
-    if (!sp0) return null;
-    const cur = Object.entries(sp0).filter(([, v]) => v && v.end >= today).map(([k]) => Number(k)).sort((a, b) => a - b)[0];
-    return cur ?? null;
-  };
-  const freeLimit = new Map(ctx.children.map((c) => { const n = nowSize(c.id); return [c.id, n === null ? Infinity : n + 1] as const; }));
+  const freeLimit = new Map(ctx.children.map((c) => { const n = nowSizeOf(ctx, h.spans, c.id, today); return [c.id, n === null ? Infinity : n + 1] as const; }));
   const inTime = (p: GoalProgress) => ctx.plan.premium
     ? (h.spans.get(p.childId)?.[p.size]?.start ?? today) <= cutoff
     : mode === 'goals' || p.size <= (freeLimit.get(p.childId) ?? Infinity);
