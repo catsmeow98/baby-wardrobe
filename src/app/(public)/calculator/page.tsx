@@ -13,6 +13,9 @@ export const metadata: Metadata = {
     'A free calculator that suggests how many bodysuits, sleepers, pants and more to have in every baby size from newborn to 5T, based on laundry, climate and what your baby wears.',
 };
 
+/** One size ahead: until the visitor picks, plan Newborn and 0-3M. "All sizes" in the form shows every size. */
+const START_SIZES = [0, 1];
+
 type SP = Record<string, string | string[] | undefined>;
 const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 
@@ -21,7 +24,7 @@ export default async function CalculatorPage({ searchParams }: { searchParams: P
   const answers = parseAnswers((k) => first(sp[k]) ?? null, (k) => {
     const v = sp[k];
     return v === undefined ? [] : Array.isArray(v) ? v : [v];
-  }, new Date().getUTCMonth());
+  }, new Date().getUTCMonth(), START_SIZES);
   const results = suggestAll(answers, answers.sizes, (size) => seasonForSize(answers.birthMonth, size));
 
   // The same answers, handed to the signed-in survey so nothing has to be typed twice.
@@ -32,7 +35,7 @@ export default async function CalculatorPage({ searchParams }: { searchParams: P
       <div>
         <h1 className="font-display text-3xl font-bold">How many baby clothes do you need?</h1>
         <p className="mt-1 text-muted">
-          Answer a few questions about laundry, weather and what your baby wears, and get a suggested count for each type of clothing in every size from newborn to 5T. No account needed.
+          Answer a few questions about laundry, weather and what your baby wears, and get a suggested count for each type of clothing. Start with the size your baby wears now and the next one, or plan every size from newborn to 5T. No account needed.
         </p>
       </div>
 

@@ -81,7 +81,7 @@ export default async function ShoppingPage({ searchParams }: { searchParams: Pro
   // what 12-18M needs now. The current size starts today; with no dates known, a child counts as now.
   const today = new Date().toISOString().slice(0, 10);
   const WHEN = [['now', 'Now', 0], ['3', '3 months', 3], ['6', '6 months', 6], ['all', 'All', null]] as const;
-  // The time filter is Premium; the free plan shows every need (Any time).
+  // The time filter is Premium; the free plan shows the current size and the next (see inTime).
   const whenKey = !ctx.plan.premium ? 'all' : WHEN.some(([k]) => k === sp.when) ? sp.when! : '3';
   const whenMonths = WHEN.find(([k]) => k === whenKey)![2];
   const cutoff = (() => {
@@ -90,7 +90,19 @@ export default async function ShoppingPage({ searchParams }: { searchParams: Pro
     d.setUTCMonth(d.getUTCMonth() + whenMonths);
     return d.toISOString().slice(0, 10);
   })();
-  const inTime = (p: GoalProgress) => (h.spans.get(p.childId)?.[p.size]?.start ?? today) <= cutoff;
+  // Free plan: one size ahead, the size each child wears now and the next one. Premium chooses a time window instead.
+  const nowSize = (id: string): number | null => {
+    const r = ctx.sizesOf.get(id);
+    if (r && r.from !== null) return r.to ?? r.from;
+    const sp0 = h.spans.get(id);
+    if (!sp0) return null;
+    const cur = Object.entries(sp0).filter(([, v]) => v && v.end >= today).map(([k]) => Number(k)).sort((a, b) => a - b)[0];
+    return cur ?? null;
+  };
+  const freeLimit = new Map(ctx.children.map((c) => { const n = nowSize(c.id); return [c.id, n === null ? Infinity : n + 1] as const; }));
+  const inTime = (p: GoalProgress) => ctx.plan.premium
+    ? (h.spans.get(p.childId)?.[p.size]?.start ?? today) <= cutoff
+    : mode === 'goals' || p.size <= (freeLimit.get(p.childId) ?? Infinity);
   const pooled = new Map<string, { categoryId: string; size: number; target: number; owned: number; incoming: number; remaining: number; shared: boolean; split: { initial: string; name: string; n: number; tone: string }[] }>();
   for (const [k, all] of byLine) {
     const rows = all.filter(inTime);
@@ -279,8 +291,8 @@ export default async function ShoppingPage({ searchParams }: { searchParams: Pro
             {many && <NavSelect label="Whose" value={kidF?.id ?? ''}
               options={[{ value: '', label: 'All children', href: needHref({ kid: null }) }, ...ctx.children.map((c) => ({ value: c.id, label: c.name, href: needHref({ kid: c.id }) }))]} />}
             {mode === 'shop' && !ctx.plan.premium && (
-              <PremiumLock title="Needed by" what="See only what's needed now, in the next 3 months or the next 6, so you buy at the right time."
-                className="flex h-10 w-full items-center justify-between rounded-full border border-line bg-surface px-3 text-sm">Any time <Crown /></PremiumLock>
+              <PremiumLock title="Needed by" what="Plan further ahead: what's needed in the next 3 months, the next 6, or every size to come, for sales and buying out of season."
+                className="flex h-10 w-full items-center justify-between rounded-full border border-line bg-surface px-3 text-sm">This size and next <Crown /></PremiumLock>
             )}
             {mode === 'shop' && ctx.plan.premium && <NavSelect label="Needed by" value={whenKey} base="3"
               options={[['now', 'Needed now'], ['3', 'Next 3 months'], ['6', 'Next 6 months'], ['all', 'Any time']].map(([k, l]) => ({ value: k, label: l, href: needHref({ when: k }) }))} />}

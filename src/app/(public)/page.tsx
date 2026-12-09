@@ -129,8 +129,8 @@ export default async function Landing() {
         <h2 id="plans-h" className="font-display text-2xl font-bold">Start free, upgrade when you need more</h2>
         <div className="grid gap-3 sm:grid-cols-2">
           {([
-            ['Free', null, ['1 child', '50 items, 5 outfits', 'Shopping list and growth chart']],
-            ['Premium', '$5/mo or $50/yr', ['Every child, hand-downs included', 'Unlimited items and outfits', '“Needed by” planning and orders']],
+            ['Free', null, ['1 child', '50 items, 5 outfits', 'Growth chart and a shopping list one size ahead']],
+            ['Premium', '$5/mo or $50/yr', ['Every child, hand-downs included', 'Unlimited items and outfits', 'Plan further ahead, with orders']],
           ] as const).map(([name, price, perks]) => (
             <div key={name} className={`${card} flex flex-col gap-3 p-5 ${price ? 'border-2 border-accent' : ''}`}>
               <div className="flex items-baseline justify-between gap-2">
