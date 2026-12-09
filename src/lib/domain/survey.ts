@@ -538,7 +538,11 @@ export function suggest(a: Answers, size: number, season: Season, window?: SizeW
   const warmM = classes.length - coldM;
   const full = Math.min(2, classes.length);
   const share = (m: number) => (m <= 0 ? 0 : m >= full ? 1 : m / full);
-  const monthsText = (m: number) => `${Math.floor(m)}${m % 1 ? '½' : ''}`.replace(/^0½/, '½');
+  // Months to the nearest half, worded for a sentence: "about half a month", "1 month", "2½ months".
+  const monthsPhrase = (m: number) => {
+    const r = Math.max(0.5, Math.round(m * 2) / 2);
+    return r === 0.5 ? 'about half a month' : r === 1 ? '1 month' : `${Math.floor(r)}${r % 1 ? '½' : ''} months`;
+  };
   /** Each piece of a combination with the share of a full rotation it needs, and when it is worn. */
   const pieces = (x: Combo, occ: Occasion): { cat: string; f: number; when: string }[] => {
     const swaps = st.swaps?.[occ] ?? [];
@@ -550,8 +554,8 @@ export function suggest(a: Answers, size: number, season: Season, window?: SizeW
       const k = cold.includes(cat);
       if (w && k) return { cat, f: 1, when: '' };
       return w
-        ? { cat, f: share(warmM), when: ` in warm weather, ${monthsText(warmM)} month${warmM === 1 ? '' : 's'}` }
-        : { cat, f: share(coldM), when: ` in cool or cold weather, ${monthsText(coldM)} month${coldM === 1 ? '' : 's'}` };
+        ? { cat, f: share(warmM), when: ` in warm weather, ${monthsPhrase(warmM)}` }
+        : { cat, f: share(coldM), when: ` in cool or cold weather, ${monthsPhrase(coldM)}` };
     });
   };
 
@@ -582,7 +586,9 @@ export function suggest(a: Answers, size: number, season: Season, window?: SizeW
       if (f <= 0) continue;
       const k = Math.ceil(sets * f);
       const m = CAPPED.includes(cat) ? Math.min(k, CAP) : k;
-      add(cat, m, `${m} for sleep (${comboText(x, labels)}, ${FREQ[x.freq].label.toLowerCase()}${when}): ${Math.max(1, Math.ceil(nights / perSet))} to wear between loads${days >= 3.5 ? ', plus 1 in the wash' : ''}.`);
+      add(cat, m, m < k
+        ? `${m} for sleep (${comboText(x, labels)}, ${FREQ[x.freq].label.toLowerCase()}${when}): worn one at a time, so ${m} is plenty.`
+        : `${m} for sleep (${comboText(x, labels)}, ${FREQ[x.freq].label.toLowerCase()}${when}): ${Math.max(1, Math.ceil(nights / perSet))} to wear between loads${days >= 3.5 ? ', plus 1 in the wash' : ''}.`);
     }
   }
 
