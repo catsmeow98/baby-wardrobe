@@ -8,6 +8,9 @@ const total = (iso: string) => yearOf(iso) * 12 + monthIndex(iso);
 const dayBefore = (iso: string) => new Date(Date.parse(`${iso}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
 const stamp = (iso: string, long: boolean) => `${(long ? MONTH_NAMES : SHORT)[monthIndex(iso)]} ${yearOf(iso)}`;
 
+/** One heading for a window: dated windows already name their months ("Now to April 2027"), age-based ones add them. */
+export const windowLabel = (w: SizeWindow) => (w.source === 'forecast' ? w.age : `${w.age} · ${w.months}`);
+
 /**
  * A size window built from real dates: the day baby is expected to start the size and the day baby is expected to
  * start the next one. The last day of the window is the day before. A span of 12 months or more is "All year".
@@ -18,8 +21,8 @@ export function windowFromDates(startIso: string, endIso: string, isNow = false)
   const lastM = monthIndex(last);
   const span = total(last) - total(startIso) + 1;
   const mid = (((Math.floor((total(startIso) + total(last)) / 2)) % 12) + 12) % 12;
-  const from = isNow ? 'Now' : stamp(startIso, false);
-  const age = `Expected ${from} to ${stamp(endIso, false)}`;
+  const from = isNow ? 'Now' : stamp(startIso, true);
+  const age = `${from} to ${stamp(last, true)}`;
   const monthIdx = Array.from({ length: Math.min(span, 12) }, (_, k) => (first + k) % 12);
   const base = { startAge: 0, endAge: 0, age, monthIdx, source: 'forecast' as const, season: seasonOfMonth(mid) };
   if (span >= 12) return { ...base, months: 'All year', short: 'All year' };

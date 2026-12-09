@@ -8,6 +8,7 @@ import { useRouter } from 'next/navigation';
 import {
   CHANGES, FREQ, FREQ_KEYS, MONTH_NAMES, PJ_CHANGE, SPARE, SURVEY_SIZES, answersToParams, COLD_PAIR, allTogether, copyPart, weekCover, defaultSizes, displaySize, laterSizes, monthClass, normalizeGroups, sizeWindow, suggestGear, typicalFor,
   type Answers, type ChangesKey, type Combo, type Freq, type Occasion, type PickOption, type PjKey, type SizeWindow, type SpareKey, type StageAnswers, type Swap, type MonthClass,
+  windowLabel,
 } from '@/lib/domain';
 import { buildSteps, nextSizeStart, previousSize, sizeStepId, startStepId } from '@/lib/survey-flow';
 import { saveSurveyDraft } from '@/app/(app)/survey/actions';
@@ -170,7 +171,7 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
     const g = roundOf(lead, occ);
     if (g && g.length > 1) return `${g.length === a.sizes.length ? 'All sizes' : 'These sizes'}: ${g.map((x) => `${displaySize(x)} (${winOf(x).short})`).join(', ')}`;
     const w = winOf(lead);
-    return `${displaySize(lead)} · ${w.age} · ${w.months}`;
+    return `${displaySize(lead)} · ${windowLabel(w)}`;
   };
   /**
    * Untick a size (it moves to this question's next round, made if needed) or tick one from a later round back in. When a
@@ -302,7 +303,7 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
           const toggle = (k: string) => patchStage(sz, (x) => ({ ...x, gear: x.gear.includes(k) ? x.gear.filter((y) => y !== k) : x.gear.length < MAX_GEAR ? [...x.gear, k] : x.gear }));
           return (
             <section key={sz} className="flex flex-col gap-2 rounded-xl border border-line bg-surface p-3">
-              <p className="text-base font-bold text-ink">{displaySize(sz)} · {w.age} · {w.months}</p>
+              <p className="text-base font-bold text-ink">{displaySize(sz)} · {windowLabel(w)}</p>
               <div className="flex flex-wrap gap-1.5" aria-label={`Months ${w.months}`}>
                 {w.monthIdx.map((m, k) => <span key={`${m}-${k}`} className="rounded-md bg-line px-2 py-0.5 text-xs">{MONTH_SHORT[m]}{monthClasses ? ` · ${monthClass(m, a.hot, a.cold, monthClasses)}` : ''}</span>)}
               </div>
@@ -324,7 +325,7 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
     const toAdd = sugg.filter((k) => !st.gear.includes(k));
     body = (
       <Screen title={`Coats, hats and seasonal clothing in ${displaySize(size)}?`} why="How many to own depends on how many of the months baby wears this size are in season for each piece: at least 1 of anything you choose, 2 for 3 or more months, 3 for 5 or more.">
-        <p className="text-base font-bold text-ink">{displaySize(size)} · {w.age} · {w.months}</p>
+        <p className="text-base font-bold text-ink">{displaySize(size)} · {windowLabel(w)}</p>
         <div className="flex flex-wrap gap-1.5" aria-label={`Months ${w.months}`}>
           {w.monthIdx.map((m, k) => <span key={`${m}-${k}`} className="rounded-md bg-line px-2 py-0.5 text-xs">{MONTH_SHORT[m]}{monthClasses ? ` · ${monthClass(m, a.hot, a.cold, monthClasses)}` : ''}</span>)}
         </div>

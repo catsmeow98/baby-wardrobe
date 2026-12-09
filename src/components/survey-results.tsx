@@ -1,4 +1,4 @@
-import { displaySize, type SizeSuggestion } from '@/lib/domain';
+import { displaySize, windowLabel, type SizeSuggestion } from '@/lib/domain';
 import { ItemIcon } from '@/components/item-icon';
 
 const SEASON_LABEL = { spring: 'spring', summer: 'summer', fall: 'fall', winter: 'winter' } as const;
@@ -48,7 +48,7 @@ export function SurveyResults({ results, groups = {} }: { results: SizeSuggestio
         {results.map((r) => (
           <details key={r.size} className="rounded-lg border border-line">
             <summary className="cursor-pointer px-3 py-2 font-bold">
-              {displaySize(r.size)} <span className="text-sm font-normal text-muted">· {r.window.age} · {r.window.months} {r.temp ? ` · planned for ${SEASON_LABEL[r.season]} (${r.temp} weather)` : ''}</span>
+              {displaySize(r.size)} <span className="text-sm font-normal text-muted">· {windowLabel(r.window)} {r.temp ? ` · planned for ${SEASON_LABEL[r.season]} (${r.temp} weather)` : ''}</span>
             </summary>
             <div className="border-t border-line px-3 py-2">
               {r.notes.map((n) => <p key={n} className="mb-1 text-sm text-warn">{n}</p>)}

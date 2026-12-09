@@ -6,6 +6,7 @@ import {
   FREQ, FREQ_KEYS, MONTH_NAMES, OCCASIONS, PJ_CHANGE, SURVEY_SIZES, cloneStage, comboText, comboToString, defaultGearOptions, defaultOptions,
   displaySize, gearKey, monthClass, pjKey, sizeWindow, stageKey, suggestGear,
   type Combo, type Freq, type MonthClass, type Occasion, type PickOption, type PjKey, type SizeWindow, type StageAnswers,
+  windowLabel,
 } from '@/lib/domain';
 import { btnGhostCls, inputCls, labelCls } from '@/components/ui';
 import { ItemPicker } from '@/components/item-tiles';
@@ -129,7 +130,7 @@ export function SurveyBuilder({ initial, initialSizes, birthMonth, currentSize, 
         return (
           <div key={size} role="tabpanel" id={`panel-${size}`} aria-labelledby={`tab-${size}`} hidden={size !== shown} className="flex flex-col gap-3 rounded-lg border border-line bg-bg p-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="font-bold">{displaySize(size)} <span className="text-sm font-normal text-muted">· {w.age} · {w.months}</span></p>
+              <p className="font-bold">{displaySize(size)} <span className="text-sm font-normal text-muted">· {windowLabel(w)}</span></p>
               {prev !== null && <button type="button" className={btnGhostCls} onClick={() => copyFrom(prev, size)}>Copy everything from {displaySize(prev)}</button>}
             </div>
 

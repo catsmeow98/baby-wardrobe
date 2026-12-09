@@ -23,7 +23,7 @@ test('windowFromDates: season follows the middle of the window', () => {
   assert.equal(windowFromDates('2027-06-05', '2027-09-01').season, 'summer');
 });
 test('windowFromDates: the current size says "Now"', () => {
-  assert.match(windowFromDates('2027-04-10', '2027-07-01', true).age, /^Expected Now to /);
+  assert.match(windowFromDates('2027-04-10', '2027-07-01', true).age, /^Now to /);
 });
 test('forecastWindows: no forecast means no windows; sizes before the current size are left to the age guide', () => {
   assert.deepEqual(forecastWindows(null, '2027-01-01', 2), {});
@@ -32,5 +32,5 @@ test('forecastWindows: no forecast means no windows; sizes before the current si
   const w = forecastWindows(f, '2026-11-25', 1);
   assert.equal(w[0], undefined);
   assert.ok(w[1]);
-  assert.match(w[1].age, /^Expected Now to /);
+  assert.match(w[1].age, /^Now to /);
 });
