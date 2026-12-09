@@ -38,7 +38,7 @@ export default async function CalculatorPage({ searchParams }: { searchParams: P
       <div>
         <h1 className="font-display text-3xl font-bold">How many baby clothes do you need?</h1>
         <p className="mt-1 text-muted">
-          Answer a few questions about laundry, weather and what your baby wears, and get a suggested count for each type of clothing. Tell us the size your baby wears now, and we'll plan it and the next one. No account needed.
+          Answer a few questions about laundry, weather and what your baby wears, and get a suggested count for each type of clothing. Tell us the size your baby wears now, and we&apos;ll plan it and the next one. No account needed.
         </p>
       </div>
 
