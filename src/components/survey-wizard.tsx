@@ -23,6 +23,8 @@ const MAX_PIECES = 8;
 const MAX_GEAR = 12;
 const MONTH_SHORT = MONTH_NAMES.map((m) => m.slice(0, 3));
 const LAUNDRY_DAYS = [1, 2, 3, 4, 5, 7, 10, 14];
+/** Days a week, short enough for a row of buttons (the full label is read out). */
+const FREQ_SHORT: Record<Freq, string> = { lt1: '<1', '1-2': '1-2', '3-4': '3-4', '5-6': '5-6', '7': 'Daily' };
 
 const OCC_WHY: Record<Occasion, string> = {
   sleep: 'Pajamas and sleep sacks are worn every night, so they usually need the most backups. We use how often they are washed to work out how many.',
@@ -54,7 +56,12 @@ function Screen({ title, why, children }: { title: string; why?: string; childre
  * browser's Back button steps back one screen. At the end the answers go into the address of the results page, which works out
  * the suggestions on the server with the same engine as before.
  */
-export function SurveyWizard({ initial, startStep, options, gearOptions, windows, currentSize, allowedSizes, monthClasses, placeName, hasBirthDate, childName, back, note, fresh = false, reseason = false, premium = true }: {
+export function SurveyWizard({ initial, startStep, options, gearOptions, windows, currentSize, allowedSizes, monthClasses, placeName, hasBirthDate, childName, back, note, fresh = false, reseason = false, premium = true, publicList }: {
+  /**
+   * The public shopping list (no account): the sizes are fixed, nothing is saved, there are no cold-weather swaps, and the
+   * end goes back to the list at this address with the answers added (it holds the birth date and so on).
+   */
+  publicList?: string;
   /** A first survey: start seasonal clothes with suggestions for each size's months. */
   fresh?: boolean;
   /** A new location: every size's seasonal clothes are suggested again. */
@@ -89,8 +96,9 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
     }
     return { ...initial, stages };
   });
-  const steps = useMemo(() => buildSteps(a.sizes, { hasLocation: Boolean(monthClasses), groups: a.groups }), [a.sizes, a.groups, monthClasses]);
-  const first = useRef(startStepId(startStep, buildSteps(initial.sizes, { hasLocation: Boolean(monthClasses), groups: initial.groups })));
+  const fixedSizes = publicList !== undefined;
+  const steps = useMemo(() => buildSteps(a.sizes, { hasLocation: Boolean(monthClasses), groups: a.groups, fixedSizes }), [a.sizes, a.groups, monthClasses, fixedSizes]);
+  const first = useRef(startStepId(startStep, buildSteps(initial.sizes, { hasLocation: Boolean(monthClasses), groups: initial.groups, fixedSizes })));
   const [stepId, setStepId] = useState<string>(first.current);
   const [picking, setPicking] = useState<{ occ: Occasion; index: number } | null>(null);
   const top = useRef<HTMLDivElement>(null);
@@ -130,6 +138,13 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
     top.current?.parentElement?.scrollTo(0, 0);
   };
   const finish = () => {
+    if (publicList !== undefined) {
+      const [path, query = ''] = publicList.split('?');
+      const p = new URLSearchParams(query);
+      for (const [k, v] of answersToParams(a)) p.append(k, v);
+      router.push(`${path}?${p.toString()}`);
+      return;
+    }
     const p = answersToParams(a);
     p.set('view', 'results');
     if (back !== '/goals') p.set('back', back);
@@ -154,6 +169,10 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
     setSaving(false);
   };
   const leave = () => {
+    if (publicList !== undefined) {
+      if (window.confirm('Go back to your list without these changes?')) router.push(back);
+      return;
+    }
     if (window.confirm('Leave the survey without saving? To keep your answers, use Save for later instead. Goals are only changed from the results page at the end.')) router.push(back);
   };
 
@@ -389,7 +408,7 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
       body = (
         <Screen title={title} why={OCC_WHY[occ]}>
           <p className="text-base font-bold text-ink">{sizeLine(size, occ)}</p>
-          <p className="text-sm text-muted">Answer for <b className="text-ink">warm weather</b>. Below, swap pieces for cooler months, and the counts follow the months each size is worn.</p>
+          {monthClasses && <p className="text-sm text-muted">Answer for <b className="text-ink">warm weather</b>. Below, swap pieces for cooler months, and the counts follow the months each size is worn.</p>}
           {round && a.sizes.length > 1 && (
             <div className="flex flex-col gap-2 rounded-xl bg-accent-soft px-3 py-2 text-sm">
               <p>{round.length === a.sizes.length ? 'This answer is for every size.' : 'This answer is for the sizes ticked here.'} Untick a size that is different and you&apos;ll answer this again for it next, before moving on. Each size&apos;s typical outfits fill in unless you change them.</p>
@@ -412,18 +431,26 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
               <li key={i} className="flex flex-col gap-2 rounded-xl border border-line bg-surface p-3">
                 <div className="flex flex-wrap items-center gap-2">
                   {x.cats.length === 0 && <span className="text-sm text-warn">No pieces chosen. Add some or remove this.</span>}
-                  {x.cats.map((k) => (
-                    <span key={k} className="flex items-center gap-1 rounded-lg bg-accent-soft px-2 py-1 text-xs text-accent">
-                      <ItemIcon itemKey={k} group={groups[k]} size={22} /><span className="text-ink">{labels[k] ?? 'Item'}</span>
+                  {x.cats.map((k, n) => (
+                    <span key={k} className="flex items-center gap-2">
+                      {n > 0 && <span aria-hidden className="font-bold text-muted">+</span>}
+                      <span className="flex flex-col items-center gap-0.5 rounded-xl bg-accent-soft px-2.5 py-1.5 text-accent">
+                        <ItemIcon itemKey={k} group={groups[k]} size={28} /><span className="text-xs text-ink">{labels[k] ?? 'Item'}</span>
+                      </span>
                     </span>
                   ))}
                 </div>
                 <div className="flex flex-wrap items-center gap-3 text-sm">
-                  <label className="flex items-center gap-2">Days a week
-                    <select className={`${inputCls} w-auto`} value={x.freq} onChange={(e) => setCombos(size, occ, (l) => l.map((y, j) => (j === i ? { ...y, freq: e.target.value as Freq } : y)))}>
-                      {FREQ_KEYS.map((f) => <option key={f} value={f}>{FREQ[f].label}</option>)}
-                    </select>
-                  </label>
+                  <div role="radiogroup" aria-label="Days a week" className="flex w-full flex-wrap items-center gap-1.5">
+                    <span className="mr-1 text-muted">Days a week</span>
+                    {FREQ_KEYS.map((f) => (
+                      <button key={f} type="button" role="radio" aria-checked={x.freq === f} aria-label={FREQ[f].label}
+                        onClick={() => setCombos(size, occ, (l) => l.map((y, j) => (j === i ? { ...y, freq: f as Freq } : y)))}
+                        className={`min-w-11 rounded-full border px-2.5 py-1 text-sm font-semibold ${x.freq === f ? 'border-accent bg-accent text-accent-ink' : 'border-line bg-bg'}`}>
+                        {FREQ_SHORT[f]}
+                      </button>
+                    ))}
+                  </div>
                   <button type="button" className="underline" onClick={() => setPicking({ occ, index: i })}>Change pieces</button>
                   <button type="button" className="text-bad underline" onClick={() => setCombos(size, occ, (l) => l.filter((_, j) => j !== i))}>Remove</button>
                 </div>
@@ -440,11 +467,11 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
               <button type="button" className={btnGhostCls} onClick={() => { setCombos(size, occ, (l) => [...l, { cats: [], freq: l.length ? '3-4' : '7' }]); setPicking({ occ, index: list.length }); }}>Add a combination</button>
             </div>
           )}
-          {list.some((x) => x.cats.length > 0) && !premium && (
+          {list.some((x) => x.cats.length > 0) && !premium && !fixedSizes && (
             <PremiumLock title="Swap items in cold weather" what="Tell us what changes in colder months, like long sleeves instead of short, and the counts follow the months each size is worn."
               className="flex items-center justify-between gap-2 rounded-xl border border-line bg-surface p-3 text-left font-semibold text-ink">Swap items in cold weather? <Crown /></PremiumLock>
           )}
-          {list.some((x) => x.cats.length > 0) && premium && !monthClasses && (
+          {list.some((x) => x.cats.length > 0) && premium && !monthClasses && !fixedSizes && (
             <p className="rounded-xl border border-line bg-surface p-3 text-sm text-muted">
               <b className="text-ink">Swap items in cold weather?</b> Swaps use your local weather. <Link className="text-accent underline" href="/settings?s=location">Add your location</Link> to plan them.
             </p>
@@ -519,7 +546,7 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
           <div className="flex items-center justify-between text-sm text-muted">
             <span>{sectionLabel} · {idx + 1} of {steps.length}</span>
             <span className="flex items-center gap-3">
-              <button type="button" className="font-semibold text-accent underline" disabled={saving} onClick={saveForLater}>{saving ? 'Saving…' : 'Save for later'}</button>
+              {!fixedSizes && <button type="button" className="font-semibold text-accent underline" disabled={saving} onClick={saveForLater}>{saving ? 'Saving…' : 'Save for later'}</button>}
               <button type="button" className="underline" onClick={leave}>Exit</button>
             </span>
           </div>
@@ -547,7 +574,7 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
               setPicking(null);
             }}>Done</button>
           ) : (
-            <button type="button" className={btnCls} onClick={next} disabled={!canNext} aria-disabled={!canNext}>{last ? 'See my goals' : 'Next'}</button>
+            <button type="button" className={btnCls} onClick={next} disabled={!canNext} aria-disabled={!canNext}>{last ? (fixedSizes ? 'See my list' : 'See my goals') : 'Next'}</button>
           )}
         </div>
       </div>

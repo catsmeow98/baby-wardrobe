@@ -45,3 +45,10 @@ test('rounds: all of sleep first, then day, then dressy; each question in its ow
   const split = buildSteps([3, 4, 5], { hasLocation: true, groups: { sleep: [[3, 5], [4]], day: [[3, 4, 5]], dressy: [[3], [4, 5]] } }).map((s) => s.id);
   assert.deepEqual(split.slice(3), [sizeStepId(3, 'sleep'), sizeStepId(4, 'sleep'), sizeStepId(3, 'day'), sizeStepId(3, 'dressy'), sizeStepId(4, 'dressy'), 'gear']);
 });
+
+test('fixed sizes (the public shopping list) skip the sizes screen', () => {
+  const steps = buildSteps([3, 4], { hasLocation: false, groups: { sleep: [[3, 4]], day: [[3, 4]], dressy: [[3, 4]] }, fixedSizes: true });
+  assert.ok(!steps.some((s) => s.kind === 'sizes'));
+  assert.equal(steps[0].kind, 'laundry');
+  assert.ok(steps.some((s) => s.kind === 'gear'));
+});

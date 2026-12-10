@@ -21,10 +21,11 @@ export const SIZE_KINDS: readonly StepKind[] = ['sleep', 'day', 'dressy', 'gear'
 
 export const sizeStepId = (size: number, kind: StepKind): string => `s${size}_${kind}`;
 
-export function buildSteps(sizes: readonly number[], opts: { hasLocation: boolean; groups?: Readonly<Record<Occasion, readonly (readonly number[])[]>> }): FlowStep[] {
+export function buildSteps(sizes: readonly number[], opts: { hasLocation: boolean; groups?: Readonly<Record<Occasion, readonly (readonly number[])[]>>; fixedSizes?: boolean }): FlowStep[] {
   const steps: FlowStep[] = [{ id: 'laundry', kind: 'laundry' }, { id: 'changes', kind: 'changes' }];
-  // No climate questions: without a location no weather is assumed (see suggest).
-  steps.push({ id: 'sizes', kind: 'sizes' });
+  // No climate questions: without a location no weather is assumed (see suggest). fixedSizes: the sizes are already
+  // chosen (the public shopping list plans the size now and the next), so there is no sizes screen.
+  if (!opts.fixedSizes) steps.push({ id: 'sizes', kind: 'sizes' });
   const picked = [...new Set(sizes)].filter((s) => SURVEY_SIZES.includes(s)).sort((a, b) => a - b);
   if (opts.groups === undefined) {
     for (const size of picked) for (const kind of SIZE_KINDS) steps.push({ id: sizeStepId(size, kind), kind, size });

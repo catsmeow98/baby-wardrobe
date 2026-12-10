@@ -1,16 +1,15 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { LifestyleFields } from '@/components/survey-fields';
-import { SurveyBuilder } from '@/components/survey-builder';
-import { SurveyResults } from '@/components/survey-results';
-import { btnCls, inputCls } from '@/components/ui';
+import { SurveyWizard } from '@/components/survey-wizard';
+import { ShoppingListCards } from '@/components/shopping-list-cards';
+import { btnCls, btnGhostCls, inputCls } from '@/components/ui';
 import { ShoppingListSample } from '@/components/samples';
-import { SURVEY_SIZES, answersToParams, displaySize, forecast, parseAnswers, seasonForSize, sizeSpans, suggestAll, transition, windowFromDates, type Sex } from '@/lib/domain';
+import { SURVEY_SIZES, allTogether, answersToParams, defaultGearOptions, defaultOptions, displaySize, forecast, parseAnswers, seasonForSize, sizeSpans, suggestAll, transition, windowFromDates, type Sex } from '@/lib/domain';
 
 export const metadata: Metadata = {
   title: 'How many baby clothes do you need?',
   description:
-    'A free calculator that suggests how many bodysuits, sleepers, pants and more to have in every baby size from newborn to 5T, based on laundry, climate and what your baby wears.',
+    'A free calculator that suggests how many bodysuits, sleepers, pants and more to have for the size your baby wears now and the next, based on laundry and what your baby wears.',
 };
 
 type SP = Record<string, string | string[] | undefined>;
@@ -65,83 +64,102 @@ export default async function CalculatorPage({ searchParams }: { searchParams: P
 
   // The same answers, handed to the signed-in survey so nothing has to be typed twice.
   const signupHref = `/signup?next=${encodeURIComponent(`/survey?${answersToParams(answers).toString()}`)}`;
+  // The baby's details (birth date, size now, height) without the routine answers: where tailoring starts from.
+  const base = new URLSearchParams();
+  if (born) base.set('born', born);
+  if (curSet !== null) base.set('cur', String(curSet));
+  if (f) { base.set('sex', sex!); base.set('len', lenRaw!); base.set('on', on); }
+  // This list as it stands (details and any answers), without the screen switch.
+  const here = new URLSearchParams();
+  for (const [k, v] of Object.entries(sp)) if (k !== 'view' && v !== undefined) for (const x of Array.isArray(v) ? v : [v]) here.append(k, x);
+  const tailored = first(sp.touched) !== undefined;
+  const tailorHref = `/calculator?${new URLSearchParams([...here, ['view', 'tailor']]).toString()}`;
 
+  // Tailoring: the same step-by-step questions as the signed-in survey, for these two sizes, then back to the list.
+  if (cur !== null && first(sp.view) === 'tailor') {
+    const initial = { ...answers, groups: answers.groups ?? allTogether(answers.sizes) };
+    return (
+      <SurveyWizard initial={initial} options={defaultOptions()} gearOptions={defaultGearOptions()} windows={windows} currentSize={cur}
+        monthClasses={null} placeName={null} hasBirthDate back={`/calculator?${here.toString()}`} publicList={`/calculator?${base.toString()}`} />
+    );
+  }
+
+  const fieldCls = 'flex flex-col gap-1 text-sm font-medium';
   return (
     <>
       <div>
         <h1 className="font-display text-3xl font-bold">How many baby clothes do you need?</h1>
-        <p className="mt-1 text-muted">
-          Answer a few questions about laundry, weather and what your baby wears, and get a suggested count for each type of clothing. Start with your baby&apos;s birth or due date, and we&apos;ll plan the size they wear now and the next one, with the months for each. No account needed.
-        </p>
+        <p className="mt-1 text-muted">A shopping list for the size your baby wears now and the next one. No account needed.</p>
       </div>
 
-      <p className="text-sm"><Link className="text-accent underline" href="/size-timeline">What size when? See the months for each size from a birth date</Link></p>
       {cur === null ? (
-        <form method="get" className="flex flex-col gap-4 rounded-xl border border-line bg-surface p-4">
-          <label className="flex flex-col gap-1 text-sm font-medium">Baby&apos;s birth or due date
+        <form method="get" className="flex flex-col gap-5 rounded-2xl border border-line bg-surface p-5 shadow-sm">
+          <label className={fieldCls}>Baby&apos;s birth or due date
             <input className={`${inputCls} w-48`} type="date" name="born" required />
           </label>
-          <label className="flex flex-col gap-1 text-sm font-medium">Size they wear now <span className="font-normal text-muted">(optional)</span>
+          <label className={fieldCls}>Size they wear now <span className="font-normal text-muted">Optional</span>
             <select className={`${inputCls} w-56`} name="cur" defaultValue="">
               <option value="">Go by age</option>
               {SURVEY_SIZES.map((s) => <option key={s} value={s}>{displaySize(s)}</option>)}
             </select>
           </label>
-          <details className="group">
-            <summary className="cursor-pointer list-none text-sm font-bold text-accent [&::-webkit-details-marker]:hidden">
-              <span className="group-open:hidden">+ Make it personal with a recent length</span>
-              <span className="hidden group-open:inline">Make it personal (optional)</span>
-            </summary>
-            <div className="mt-3 flex flex-wrap items-end gap-3">
-              <label className="flex flex-col gap-1 text-sm font-medium">Growth chart
-                <select className={`${inputCls} w-32`} name="sex" defaultValue="">
-                  <option value="">Choose</option>
-                  <option value="girls">Girl</option>
-                  <option value="boys">Boy</option>
-                </select>
-              </label>
-              <label className="flex flex-col gap-1 text-sm font-medium">Length (inches)
+          <fieldset className="flex flex-col gap-3 border-t border-line pt-4">
+            <legend className="text-sm font-medium">A recent height <span className="font-normal text-muted">Optional</span></legend>
+            <p className="-mt-1 text-xs text-muted">The months then fit your baby&apos;s growth, not just their age. Nothing you enter here is saved.</p>
+            <div className="flex flex-wrap items-end gap-3">
+              <div role="radiogroup" aria-label="Growth chart" className="flex gap-2">
+                {([['girls', 'Girl'], ['boys', 'Boy']] as const).map(([v, l]) => (
+                  <label key={v} className="cursor-pointer">
+                    <input type="radio" name="sex" value={v} className="peer sr-only" />
+                    <span className="block rounded-xl border border-line bg-bg px-4 py-2.5 text-sm font-semibold peer-checked:border-accent peer-checked:bg-accent peer-checked:text-accent-ink peer-focus-visible:ring-2 peer-focus-visible:ring-accent">{l}</span>
+                  </label>
+                ))}
+              </div>
+              <label className={fieldCls}>Height (inches)
                 <input className={`${inputCls} w-28`} type="number" name="len" min={10} max={60} step="0.25" inputMode="decimal" />
               </label>
-              <label className="flex flex-col gap-1 text-sm font-medium">Measured on
+              <label className={fieldCls}>Measured on
                 <input className={`${inputCls} w-44`} type="date" name="on" defaultValue={today} max={today} />
               </label>
             </div>
-            <p className="mt-2 text-xs text-muted">The months then come from your baby&apos;s growth, not just age. Nothing you enter here is saved.</p>
-          </details>
-          <div><button className={btnCls} type="submit">Start</button></div>
+          </fieldset>
+          <div><button className={btnCls} type="submit">See my list</button></div>
         </form>
       ) : (
-        <form method="get" className="grid gap-4 rounded-xl border border-line bg-surface p-4 sm:grid-cols-2">
-          <input type="hidden" name="touched" value="1" />
-          <input type="hidden" name="born" value={born ?? ''} />
-          {curSet !== null && <input type="hidden" name="cur" value={curSet} />}
-          {f && <><input type="hidden" name="sex" value={sex!} /><input type="hidden" name="len" value={lenRaw} /><input type="hidden" name="on" value={on} /></>}
-          {unusual && <p className="col-span-full rounded-lg bg-warn-soft p-3 text-sm">That length looks unusual for this age, so the months below don&apos;t use it. <Link className="text-accent underline" href="/calculator">Check the number</Link></p>}
-          {asked && !personal && !unusual && <p className="col-span-full rounded-lg bg-warn-soft p-3 text-sm">To use a length, choose girl or boy and enter 10 to 60 inches, measured after the birth date. <Link className="text-accent underline" href="/calculator">Try again</Link></p>}
-          <p className="col-span-full text-sm">Planning <b>{plan.map((s) => displaySize(s)).join(' and ')}</b>, {born && born > today ? 'the first size' : 'the size your baby wears now'}{plan.length > 1 ? ' and the next one' : ''}. <Link className="text-accent underline" href="/calculator">Change</Link></p>
-          <LifestyleFields answers={answers} />
-          <SurveyBuilder initial={answers.stages} initialSizes={answers.sizes} birthMonth={answers.birthMonth} currentSize={cur} windows={windows} lockSizes />
-          <div className="col-span-full"><button className={btnCls} type="submit">Update suggestions</button></div>
-        </form>
+        <>
+          {unusual && <p className="rounded-xl bg-warn-soft p-3 text-sm">That height looks unusual for this age, so the months below don&apos;t use it. <Link className="text-accent underline" href="/calculator">Check the number</Link></p>}
+          {asked && !personal && !unusual && <p className="rounded-xl bg-warn-soft p-3 text-sm">To use a height, choose girl or boy and enter 10 to 60 inches, measured after the birth date. <Link className="text-accent underline" href="/calculator">Try again</Link></p>}
+          <section className="flex flex-col gap-4" aria-live="polite">
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <h2 className="font-display text-2xl font-bold">Your shopping list</h2>
+                <p className="text-sm text-muted">
+                  {plan.map((s) => displaySize(s)).join(' and ')} · {f ? 'months from your baby’s height' : curSet !== null ? 'months from the size they wear now' : 'months from the birth or due date'}. <Link className="text-accent underline" href="/calculator">Change</Link>
+                </p>
+              </div>
+              {tailored && <Link className={btnGhostCls} href={tailorHref}>Change my answers</Link>}
+            </div>
+            {!tailored && (
+              <div className="flex flex-col gap-3 rounded-2xl bg-accent-soft p-4 sm:flex-row sm:items-center sm:justify-between">
+                <p className="text-sm"><b>This is a typical list.</b> Tell us your laundry routine and what your baby wears for numbers that fit your family. About 2 minutes.</p>
+                <Link className={`${btnCls} shrink-0`} href={tailorHref}>Tailor it to your routine</Link>
+              </div>
+            )}
+            <ShoppingListCards results={results} />
+            <p className="text-xs text-muted">Seasonal clothes like coats and swimsuits depend on your weather, so add what your months call for.</p>
+          </section>
+
+          <section className="grid items-center gap-5 rounded-2xl border border-accent bg-accent-soft p-5 sm:grid-cols-[1fr_1fr] print:hidden">
+            <div className="flex flex-col gap-3">
+              <h2 className="font-display text-xl font-bold">Save this list</h2>
+              <p className="text-sm">Add what your baby already owns and see exactly what&apos;s missing. Your answers come with you.</p>
+              <div><Link className={btnCls} href={signupHref}>Create a free account</Link></div>
+            </div>
+            <ShoppingListSample compact />
+          </section>
+        </>
       )}
-
-      {cur !== null && <>
-      <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-4" aria-live="polite">
-        <h2 className="font-display text-xl font-bold">Suggested for each size</h2>
-        <p className="text-sm text-muted">{f ? `Months from your baby\u2019s ${len} in length on ${new Date(`${on}T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })}, using the WHO growth standard.` : curSet !== null ? 'Months from the size they wear now, for the usual length of each size.' : 'Months from the birth or due date, for a typical baby.'} Adjust for your seasons.</p>
-        <SurveyResults results={results} />
-      </section>
-
-      <section className="grid items-center gap-5 rounded-2xl border border-accent bg-accent-soft p-5 sm:grid-cols-[1fr_1fr]">
-        <div className="flex flex-col gap-3">
-          <h2 className="font-display text-xl font-bold">Save this and track what you have</h2>
-          <p className="text-sm">Add what your baby owns and get a shopping list for every size. Your answers come with you.</p>
-          <div><Link className={btnCls} href={signupHref}>Create a free account</Link></div>
-        </div>
-        <ShoppingListSample compact />
-      </section>
-      </>}
+      <p className="text-sm print:hidden"><Link className="text-accent underline" href="/size-timeline">What size when? See the months for each size</Link></p>
     </>
   );
 }
