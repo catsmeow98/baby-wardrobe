@@ -81,6 +81,11 @@ export default async function CalculatorPage({ searchParams }: { searchParams: P
   for (const [k, v] of Object.entries(sp)) if (k !== 'view' && v !== undefined) for (const x of Array.isArray(v) ? v : [v]) here.append(k, x);
   const tailored = !typical;
   const tailorHref = `/calculator?${new URLSearchParams([...here, ['view', 'tailor']]).toString()}`;
+  // Change: back to the first form, filled in with what was entered, keeping any tailored answers.
+  const editHref = `/calculator?${new URLSearchParams([...here, ['view', 'edit']]).toString()}`;
+  const editing = first(sp.view) === 'edit';
+  const DETAIL_KEYS = ['born', 'cur', 'sex', 'len', 'on', 'view'];
+  const kept = [...here].filter(([k]) => !DETAIL_KEYS.includes(k));
 
   // Tailoring: the same step-by-step questions as the signed-in survey, for these two sizes, then back to the list.
   if (cur !== null && first(sp.view) === 'tailor') {
@@ -99,13 +104,13 @@ export default async function CalculatorPage({ searchParams }: { searchParams: P
         <p className="mt-1 text-muted">A shopping list for the size your baby wears now and the next one. No account needed.</p>
       </div>
 
-      {cur === null ? (
+      {cur === null || editing ? (
         <form method="get" className="flex flex-col gap-5 rounded-2xl border border-line bg-surface p-5 shadow-sm">
           <label className={fieldCls}>Baby&apos;s birth or due date
-            <input className={`${inputCls} w-48`} type="date" name="born" required />
+            <input className={`${inputCls} w-48`} type="date" name="born" required defaultValue={born ?? undefined} />
           </label>
           <label className={fieldCls}>Size they wear now <span className="font-normal text-muted">Optional</span>
-            <select className={`${inputCls} w-56`} name="cur" defaultValue="">
+            <select className={`${inputCls} w-56`} name="cur" defaultValue={curSet === null ? '' : String(curSet)}>
               <option value="">Go by age</option>
               {SURVEY_SIZES.map((s) => <option key={s} value={s}>{displaySize(s)}</option>)}
             </select>
@@ -117,31 +122,32 @@ export default async function CalculatorPage({ searchParams }: { searchParams: P
               <div role="radiogroup" aria-label="Growth chart" className="flex gap-2">
                 {([['girls', 'Girl'], ['boys', 'Boy']] as const).map(([v, l]) => (
                   <label key={v} className="cursor-pointer">
-                    <input type="radio" name="sex" value={v} className="peer sr-only" />
+                    <input type="radio" name="sex" value={v} className="peer sr-only" defaultChecked={sex === v} />
                     <span className="block rounded-xl border border-line bg-bg px-4 py-2.5 text-sm font-semibold peer-checked:border-accent peer-checked:bg-accent peer-checked:text-accent-ink peer-focus-visible:ring-2 peer-focus-visible:ring-accent">{l}</span>
                   </label>
                 ))}
               </div>
               <label className={fieldCls}>Height (inches)
-                <input className={`${inputCls} w-28`} type="number" name="len" min={10} max={60} step="0.25" inputMode="decimal" />
+                <input className={`${inputCls} w-28`} type="number" name="len" min={10} max={60} step="0.25" inputMode="decimal" defaultValue={lenRaw ?? undefined} />
               </label>
               <label className={fieldCls}>Measured on
-                <input className={`${inputCls} w-44`} type="date" name="on" defaultValue={today} max={today} />
+                <input className={`${inputCls} w-44`} type="date" name="on" defaultValue={onRaw && onRaw <= today ? onRaw : today} max={today} />
               </label>
             </div>
           </fieldset>
+          {editing && kept.map(([k, v], i) => <input key={`${k}-${i}`} type="hidden" name={k} value={v} />)}
           <div><button className={btnCls} type="submit">See my list</button></div>
         </form>
       ) : (
         <>
-          {unusual && <p className="rounded-xl bg-warn-soft p-3 text-sm">That height looks unusual for this age, so the months below don&apos;t use it. <Link className="text-accent underline" href="/calculator">Check the number</Link></p>}
-          {asked && !personal && !unusual && <p className="rounded-xl bg-warn-soft p-3 text-sm">To use a height, choose girl or boy and enter 10 to 60 inches, measured after the birth date. <Link className="text-accent underline" href="/calculator">Try again</Link></p>}
+          {unusual && <p className="rounded-xl bg-warn-soft p-3 text-sm">That height looks unusual for this age, so the months below don&apos;t use it. <Link className="text-accent underline" href={editHref}>Check the number</Link></p>}
+          {asked && !personal && !unusual && <p className="rounded-xl bg-warn-soft p-3 text-sm">To use a height, choose girl or boy and enter 10 to 60 inches, measured after the birth date. <Link className="text-accent underline" href={editHref}>Try again</Link></p>}
           <section className="flex flex-col gap-4" aria-live="polite">
             <div className="flex flex-wrap items-end justify-between gap-3">
               <div>
                 <h2 className="font-display text-2xl font-bold">Your shopping list</h2>
                 <p className="text-sm text-muted">
-                  {plan.map((s) => displaySize(s)).join(' and ')} · {f ? 'months from your baby’s height' : curSet !== null ? 'months from the size they wear now' : 'months from the birth or due date'}. <Link className="text-accent underline" href="/calculator">Change</Link>
+                  {plan.map((s) => displaySize(s)).join(' and ')} · {f ? 'months from your baby’s height' : curSet !== null ? 'months from the size they wear now' : 'months from the birth or due date'}. <Link className="text-accent underline" href={editHref}>Change</Link>
                 </p>
               </div>
               {tailored && <Link className={btnGhostCls} href={tailorHref}>Change my answers</Link>}
