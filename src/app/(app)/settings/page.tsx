@@ -5,7 +5,8 @@ import { getContext } from '@/lib/context';
 import { FormMessage } from '@/components/form-message';
 import { PopupSheet } from '@/components/popup-sheet';
 import { Crown, PremiumLock } from '@/components/premium';
-import { FREE_LIMITS, PLAN_PERKS, PRICE, canEditChild } from '@/lib/plan';
+import { PlanTable } from '@/components/plan-table';
+import { FREE_LIMITS, PLAN_TAGLINE, PRICE, canEditChild } from '@/lib/plan';
 import { todayIso } from '@/lib/forecast-data';
 import { safeNext } from '@/lib/auth/redirect';
 import { btnCls, btnGhostCls, inputCls, labelCls } from '@/components/ui';
@@ -150,15 +151,12 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           </p>
           <p className="text-sm text-muted">
             {ctx.plan.tier === 'trial' ? `${ctx.plan.trialDaysLeft} day${ctx.plan.trialDaysLeft === 1 ? '' : 's'} left. After that, the free plan: one child and ${FREE_LIMITS.items} closet items. Nothing is deleted.`
-              : ctx.plan.tier === 'free' ? `${PLAN_PERKS.free.tagline}, with up to ${FREE_LIMITS.items} closet pieces.`
+              : ctx.plan.tier === 'free' ? `${PLAN_TAGLINE.free}, with up to ${FREE_LIMITS.items} closet pieces.`
               : 'Everything is on.'}
           </p>
           {ctx.plan.tier !== 'premium' && (
             <div className="flex flex-col gap-1.5 border-t border-line pt-3">
-              <p className="text-sm font-bold">{ctx.plan.tier === 'trial' ? 'What Premium gives you' : 'Premium adds'}</p>
-              <ul className="flex flex-col gap-1.5 text-sm">
-                {PLAN_PERKS.premium.perks.map(([t, d]) => <li key={t} className="flex items-start gap-2"><Crown className="mt-0.5" /><span><b>{t}.</b> <span className="text-muted">{d}</span></span></li>)}
-              </ul>
+              <PlanTable prices={false} />
             </div>
           )}
           {ctx.plan.tier !== 'premium' && (

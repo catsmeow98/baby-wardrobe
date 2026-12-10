@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { ItemIcon } from '@/components/item-icon';
-import { PLAN_PERKS, PRICE } from '@/lib/plan';
+import { PlanTable } from '@/components/plan-table';
 import { AddChildSample, AddItemSample, CartSample, ChecklistSample, GoalsSample, GrowthSample, PackAwaySample, ShoppingListSample, SiblingsSample, TimelineSample } from '@/components/samples';
 import { btnCls } from '@/components/ui';
 
@@ -128,28 +128,7 @@ export default async function Landing() {
 
       <section aria-labelledby="plans-h" className="flex flex-col gap-4 pt-8">
         <h2 id="plans-h" className="font-display text-2xl font-bold">Start free, upgrade when you need more</h2>
-        <div className="grid gap-3 sm:grid-cols-2">
-          {([
-            ['Free', null, PLAN_PERKS.free, null],
-            ['Premium', `$${PRICE.month}/mo or $${PRICE.year}/yr`, PLAN_PERKS.premium, 'Everything in Free, plus:'],
-          ] as const).map(([name, price, plan, lead]) => (
-            <div key={name} className={`${card} flex flex-col gap-3 p-5 ${price ? 'border-2 border-accent' : ''}`}>
-              <div>
-                <div className="flex items-baseline justify-between gap-2">
-                  <b className="font-display text-xl">{name}</b>
-                  {price && <span className="text-sm font-bold text-accent">{price}</span>}
-                </div>
-                <p className="text-sm text-muted">{plan.tagline}</p>
-              </div>
-              {lead && <p className="text-sm font-bold">{lead}</p>}
-              <ul className="flex flex-col gap-2.5 text-sm">
-                {plan.perks.map(([t, d]) => (
-                  <li key={t} className="flex items-start gap-2"><Icon name="check" className="mt-0.5 size-4 shrink-0 text-accent" /><span><b>{t}.</b> <span className="text-muted">{d}</span></span></li>
-                ))}
-              </ul>
-            </div>
-          ))}
-        </div>
+        <div className={`${card} p-4 sm:p-5`}><PlanTable /></div>
       </section>
 
       <section aria-labelledby="faq-h" className="flex flex-col gap-4 pt-8">

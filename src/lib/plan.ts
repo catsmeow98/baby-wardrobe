@@ -17,28 +17,22 @@ export interface Plan {
 export const FREE_LIMITS = { children: 1, items: 100, outfits: 0 } as const;
 export const PRICE = { month: 5, year: 50 } as const;
 
-/** What each plan gets you, said as results. One list for the landing page and Settings, so they never disagree. */
-export const PLAN_PERKS = {
-  free: {
-    tagline: 'One child, always one size ahead',
-    perks: [
-      ['Shopping list for this size and the next', 'Know exactly what to buy before they outgrow what fits.'],
-      ['Size forecast', 'See when they\u2019re likely to move up a size from their growth, with a reminder before each move.'],
-      [`Closet up to ${FREE_LIMITS.items} pieces`, 'See what they have in each size, with photos, so you don\u2019t buy doubles.'],
-      ['Cart', 'Add pieces to your cart as you shop, with a reminder to photograph new items after they arrive.'],
-    ],
-  },
-  premium: {
-    tagline: 'For siblings and planning further ahead',
-    perks: [
-      ['More than one child', 'Keep everyone in one closet. Kids in the same size at the same time can share a shopping list, and outgrown clothes count toward a younger child.'],
-      ['Goals and shopping list for every size', 'Buy ahead on sales and out of season, sorted by when you\u2019ll need each piece.'],
-      ['Unlimited closet', 'Room for packed-away bins and bags of hand-me-downs.'],
-      ['Outfit builder', 'Mix and match pieces and see which outfits fit each child today.'],
-      ['Shopping history', 'Look back at every order and store trip, with the pieces and photos from each.'],
-    ],
-  },
-} as const;
+/** Each plan's one-line summary. */
+export const PLAN_TAGLINE = { free: 'One child, always one size ahead', premium: 'For siblings and planning further ahead' } as const;
+
+/**
+ * What each plan gets you, for the comparison table on the landing page and in Settings: the feature (bold), how it helps,
+ * then Free and Premium. true = included, false = not, text = how much.
+ */
+export const PLAN_FEATURES: readonly { feature: string; why: string; free: boolean | string; premium: boolean | string }[] = [
+  { feature: 'Children', why: 'Kids in the same size at the same time can share a shopping list, and outgrown clothes count toward a younger child.', free: '1', premium: 'Unlimited' },
+  { feature: 'Closet pieces', why: 'See what they have in each size, with photos, so you don\u2019t buy doubles. Premium has room for packed-away bins and hand-me-downs.', free: `Up to ${FREE_LIMITS.items}`, premium: 'Unlimited' },
+  { feature: 'Shopping list and goals', why: 'Know exactly what to buy before they outgrow what fits. With every size, buy ahead on sales and out of season.', free: 'This size and next', premium: 'Every size' },
+  { feature: 'Size forecast', why: 'See when they\u2019re likely to move up a size from their growth, with a reminder before each move.', free: true, premium: true },
+  { feature: 'Cart', why: 'Add pieces as you shop, with a reminder to photograph new items after they arrive.', free: true, premium: true },
+  { feature: 'Outfit builder', why: 'Mix and match pieces and see which outfits fit each child today.', free: false, premium: true },
+  { feature: 'Shopping history', why: 'Look back at every order and store trip, with the pieces and photos from each.', free: false, premium: true },
+];
 
 export interface PlanRow { plan: Tier; trial_ends_at: string | null; paid_until: string | null; kept_child_id: string | null }
 
