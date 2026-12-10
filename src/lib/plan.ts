@@ -25,13 +25,13 @@ export const PLAN_TAGLINE = { free: 'One child, always one size ahead', premium:
  * then Free and Premium. true = included, false = not, text = how much.
  */
 export const PLAN_FEATURES: readonly { feature: string; why: string; free: boolean | string; premium: boolean | string }[] = [
-  { feature: 'Children', why: 'Kids in the same size at the same time can share a shopping list, and outgrown clothes count toward a younger child.', free: '1', premium: 'Unlimited' },
-  { feature: 'Closet pieces', why: 'See what they have in each size, with photos, so you don\u2019t buy doubles. Premium has room for packed-away bins and hand-me-downs.', free: `Up to ${FREE_LIMITS.items}`, premium: 'Unlimited' },
-  { feature: 'Shopping list and goals', why: 'Know exactly what to buy before they outgrow what fits. With every size, buy ahead on sales and out of season.', free: 'This size and next', premium: 'Every size' },
-  { feature: 'Size forecast', why: 'See when they\u2019re likely to move up a size from their growth, with a reminder before each move.', free: true, premium: true },
-  { feature: 'Cart', why: 'Add pieces as you shop, with a reminder to photograph new items after they arrive.', free: true, premium: true },
-  { feature: 'Outfit builder', why: 'Mix and match pieces and see which outfits fit each child today.', free: false, premium: true },
-  { feature: 'Shopping history', why: 'Look back at every order and store trip, with the pieces and photos from each.', free: false, premium: true },
+  { feature: 'Children', why: 'Share lists and hand-downs between siblings.', free: '1', premium: 'Unlimited' },
+  { feature: 'Closet pieces', why: 'Everything they own, with photos.', free: `Up to ${FREE_LIMITS.items}`, premium: 'Unlimited' },
+  { feature: 'Shopping list and goals', why: 'Know what to buy, and when.', free: 'Current and next size', premium: 'Every size' },
+  { feature: 'Size forecast', why: 'When they\u2019ll move up, from their growth.', free: true, premium: true },
+  { feature: 'Cart', why: 'Photo reminders when new items arrive.', free: true, premium: true },
+  { feature: 'Outfit builder', why: 'See which outfits fit today.', free: false, premium: true },
+  { feature: 'Shopping history', why: 'Every order and trip, with photos.', free: false, premium: true },
 ];
 
 export interface PlanRow { plan: Tier; trial_ends_at: string | null; paid_until: string | null; kept_child_id: string | null }
