@@ -26,7 +26,7 @@ export const PLAN_TAGLINE = { free: 'One child, always one size ahead', premium:
  */
 export const PLAN_FEATURES: readonly { feature: string; why: string; free: boolean | string; premium: boolean | string }[] = [
   { feature: 'Children', why: 'Share lists and hand-downs between siblings.', free: '1', premium: 'Unlimited' },
-  { feature: 'Shopping list and goals', why: 'Know what to buy, and when.', free: 'Current and next size', premium: 'Every size' },
+  { feature: 'Shopping list and goals', why: 'Know what to buy, and when.', free: 'Current and next size', premium: 'Every size up to 5T' },
   { feature: 'Closet pieces', why: 'Everything they own, with photos.', free: `Up to ${FREE_LIMITS.items}`, premium: 'Unlimited' },
   { feature: 'Outfit builder', why: 'See which outfits fit today.', free: false, premium: true },
   { feature: 'Shopping history', why: 'Every order and trip, with photos.', free: false, premium: true },
