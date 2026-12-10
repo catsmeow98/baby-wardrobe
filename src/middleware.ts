@@ -14,7 +14,7 @@ export async function middleware(request: NextRequest) {
   }
   if (user && (pathname === '/login' || pathname === '/signup')) {
     const url = request.nextUrl.clone();
-    url.pathname = '/settings';
+    url.pathname = '/dashboard';
     url.search = '';
     return NextResponse.redirect(url);
   }
