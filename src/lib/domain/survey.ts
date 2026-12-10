@@ -261,42 +261,42 @@ const TYPICAL: readonly StageAnswers[] = [
     sleep: [c('7', 'footy', 'swaddle')],
     day: [c('5-6', 'footy'), c('1-2', 'lsb', 'pants', 'socks')],
     dressy: [c('1-2', 'romper')],
-    pj: 'daily', gear: [],
+    pj: '2-3', gear: [],
     swaps: { day: [] },
   },
   { // 3-6M and 6-9M: bodysuits, short and long sleeves
     sleep: [c('7', 'footy', 'sack')],
     day: [c('3-4', 'sbs', 'pants', 'socks'), c('3-4', 'lsb', 'pants', 'socks')],
     dressy: [c('1-2', 'romper')],
-    pj: 'daily', gear: [],
+    pj: '2-3', gear: [],
     swaps: { day: [sw('sbs', 'lsb')] },
   },
   { // 9-12M: mostly bodysuits, a few tops
     sleep: [c('7', 'footy', 'sack')],
     day: [c('3-4', 'sbs', 'pants', 'socks'), c('1-2', 'lsb', 'pants', 'socks'), c('1-2', 'lst', 'pants', 'socks')],
     dressy: [c('1-2', 'romper')],
-    pj: 'daily', gear: [],
+    pj: '2-3', gear: [],
     swaps: { day: [sw('sbs', 'lsb')] },
   },
-  { // 12-18M: mostly tops, a few bodysuits
+  { // 12-18M: half bodysuits, half tops, short and long sleeves
     sleep: [c('7', 'footy', 'sack')],
-    day: [c('3-4', 'top', 'pants', 'socks'), c('1-2', 'lst', 'pants', 'socks'), c('1-2', 'lsb', 'pants', 'socks')],
+    day: [c('1-2', 'sbs', 'pants', 'socks'), c('1-2', 'lsb', 'pants', 'socks'), c('1-2', 'top', 'pants', 'socks'), c('1-2', 'lst', 'pants', 'socks')],
     dressy: [c('1-2', 'romper')],
-    pj: 'daily', gear: [],
-    swaps: { day: [sw('top', 'lst')] },
+    pj: '2-3', gear: [],
+    swaps: { day: [sw('sbs', 'lsb'), sw('top', 'lst')] },
   },
   { // 18-24M: toddler clothes, still footy sleepers at night (no sleep sack)
     sleep: [c('7', 'footy')],
     day: [c('3-4', 'top', 'shorts', 'socks'), c('3-4', 'lst', 'pants', 'socks')],
     dressy: [c('1-2', 'set')],
-    pj: 'daily', gear: [],
+    pj: '2-3', gear: [],
     swaps: { day: [sw('top', 'lst'), sw('shorts', 'pants')] },
   },
   { // 2T to 5T: each size lasts about a year, so shorts and pants, short and long sleeves
     sleep: [c('7', 'pjs')],
     day: [c('3-4', 'top', 'shorts', 'socks'), c('3-4', 'lst', 'pants', 'socks')],
     dressy: [c('1-2', 'set')],
-    pj: 'daily', gear: [],
+    pj: '2-3', gear: [],
     swaps: { day: [sw('top', 'lst'), sw('shorts', 'pants')] },
   },
 ];
@@ -499,28 +499,60 @@ export interface Suggestion {
   qty: number;
   why: string;
 }
-/** On a typical list, pieces shown as one line each: sleeve length and pants or shorts are left to the parent. */
+/** On a typical list, pieces shown as one line each: sleeve length, pants or shorts and the dressy outfit are left to the parent. */
 const SIMPLE_LINES: readonly { keys: readonly CatKey[]; name: string; why: string }[] = [
-  { keys: ['sbs', 'lsb'], name: 'Bodysuits', why: 'Short or long sleeves, whatever suits your weather.' },
-  { keys: ['top', 'lst'], name: 'Tops', why: 'Short or long sleeves, whatever suits your weather.' },
+  { keys: ['sbs', 'lsb'], name: 'Bodysuit', why: 'Short or long sleeves, whatever suits your weather.' },
+  { keys: ['top', 'lst'], name: 'Top', why: 'Short or long sleeves, whatever suits your weather.' },
   { keys: ['pants', 'shorts'], name: 'Pants or shorts', why: 'Whatever suits your weather.' },
+  { keys: ['romper', 'set'], name: 'Dressy outfit', why: 'Whatever dressy means for your family.' },
 ];
+const SLEEP_KEYS: readonly string[] = ['footy', 'footless', 'pjs', 'gown', 'sack', 'swaddle'];
 
 /**
- * A size's suggestion with bodysuits, tops, and pants or shorts each on one line (counts added together), for a list that
- * hasn't been tailored yet. Everything else is unchanged.
+ * A size's suggestion as the typical (not yet tailored) list shows it: bodysuits, tops, pants or shorts and the dressy
+ * outfit each on one line (counts added together), short notes, and no note where it would only repeat the routine
+ * (socks, sleep things worn only at night). Counts are unchanged.
  */
 export function simplifyRows(r: SizeSuggestion): SizeSuggestion {
   const rows: Suggestion[] = [];
   for (const x of r.rows) {
     const line = SIMPLE_LINES.find((l) => (l.keys as readonly string[]).includes(x.key));
-    if (!line) { rows.push(x); continue; }
-    const key = line.keys[0];
-    const have = rows.find((y) => y.key === key);
-    if (have) have.qty += x.qty;
-    else rows.push({ ...x, key, name: line.name, qty: x.qty, why: line.why });
+    if (line) {
+      const key = line.keys[0];
+      const have = rows.find((y) => y.key === key);
+      if (have) have.qty += x.qty;
+      else rows.push({ ...x, key, name: line.name, why: line.why });
+      continue;
+    }
+    let why = x.why;
+    if (x.key === 'socks') why = '';
+    else if (SLEEP_KEYS.includes(x.key)) {
+      // Worn in the day too (newborn sleepers): "7 for daytime, 3 for sleep." Only at night: no note.
+      const day = /^(\d+) for \d+ daytime outfits/.exec(x.why)?.[1];
+      const night = /(\d+) for sleep/.exec(x.why)?.[1];
+      why = day && night ? `${day} for daytime, ${night} for sleep.` : '';
+    }
+    rows.push({ ...x, why });
   }
   return { ...r, rows };
+}
+
+/**
+ * An item name to go after a count: plural when the count isn't 1. Names already plural (pants, socks, leggings) stay;
+ * "Pullover / hoodie" becomes "Pullovers / hoodies"; a person's own item types follow the same rules.
+ */
+export function pluralName(name: string, count: number): string {
+  if (count === 1) return name;
+  return name.split(' / ').map((part) => {
+    const m = /^(.*?)(\w+)$/.exec(part);
+    if (!m) return part;
+    const [, head, word] = m;
+    const lower = word.toLowerCase();
+    if (/(ss|sh|ch|x|z)$/.test(lower)) return `${head}${word}es`;
+    if (/s$/.test(lower)) return part;
+    if (/[^aeiou]y$/.test(lower)) return `${head}${word.slice(0, -1)}ies`;
+    return `${head}${word}s`;
+  }).join(' / ');
 }
 
 export interface SizeSuggestion {
@@ -652,7 +684,7 @@ export function suggest(a: Answers, size: number, season: Season, window?: SizeW
     }
     if (!known) {
       // No location: no weather assumed, so 1 of each; the person adjusts for their seasons.
-      ensure(k, 1, `One to start for ${win.months}. Add another if it's worn most days.`);
+      ensure(k, 1, 'Add more to suit your weather.');
       continue;
     }
     const inSeason = classes.filter((x) => profile.includes(x)).length;

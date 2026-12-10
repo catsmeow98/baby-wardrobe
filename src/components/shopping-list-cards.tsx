@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { displaySize, windowLabel, type SizeSuggestion } from '@/lib/domain';
+import { displaySize, pluralName, windowLabel, type SizeSuggestion } from '@/lib/domain';
 import { ItemIcon } from '@/components/item-icon';
 
 /**
@@ -37,8 +37,8 @@ export function ShoppingListCards({ results }: { results: SizeSuggestion[] }) {
                         </span>
                         <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-accent"><ItemIcon itemKey={x.key} size={20} /></span>
                         <span className="flex min-w-0 flex-1 flex-col">
-                          <span className={on ? 'text-muted line-through' : ''}><b className="tabular-nums">{x.qty}</b> {x.name}</span>
-                          <span className="text-xs text-muted">{x.why}</span>
+                          <span className={on ? 'text-muted line-through' : ''}><b className="tabular-nums">{x.qty}</b> {pluralName(x.name, x.qty)}</span>
+                          {x.why && <span className="text-xs text-muted">{x.why}</span>}
                         </span>
                       </button>
                     </li>

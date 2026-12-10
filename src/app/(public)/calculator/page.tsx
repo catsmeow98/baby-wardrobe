@@ -61,13 +61,12 @@ export default async function CalculatorPage({ searchParams }: { searchParams: P
   }, born ? Number(born.slice(5, 7)) - 1 : new Date().getUTCMonth(), plan.length ? plan : [0, 1]);
   if (plan.length) answers.sizes = plan;
   if (born) answers.birthMonth = Number(born.slice(5, 7)) - 1;
-  // A typical list (nothing tailored yet) has a layer to go over outfits: a cardigan for the smallest sizes, a light
-  // jacket after that, plus a hoodie for toddlers. No weather is assumed, so nothing warmer. Tailoring starts from the same
-  // and can change it.
+  // A typical list (nothing tailored yet) has 1 light jacket in every size. No weather is assumed, so nothing warmer.
+  // Tailoring starts from the same and can change it.
   const typical = first(sp.touched) === undefined;
-  if (typical) for (const s of answers.sizes) answers.stages[s] = { ...answers.stages[s], gear: s <= 1 ? ['cardigan'] : s >= 6 ? ['jacket', 'pullover'] : ['jacket'] };
+  if (typical) for (const s of answers.sizes) answers.stages[s] = { ...answers.stages[s], gear: ['jacket'] };
   const counted = suggestAll(answers, answers.sizes, (size) => windows[size]?.season ?? seasonForSize(answers.birthMonth, size), (size) => windows[size]);
-  // Until it's tailored, the list keeps it simple: bodysuits, tops, and pants or shorts, without sleeve lengths.
+  // Until it's tailored, the list keeps it simple: bodysuits, tops, pants or shorts and a dressy outfit, short notes.
   const results = typical ? counted.map(simplifyRows) : counted;
 
   // The same answers, handed to the signed-in survey so nothing has to be typed twice.

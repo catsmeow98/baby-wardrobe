@@ -1,4 +1,4 @@
-import { displaySize, windowLabel, type SizeSuggestion } from '@/lib/domain';
+import { displaySize, pluralName, windowLabel, type SizeSuggestion } from '@/lib/domain';
 
 /** The shopping list laid out for one printed page: a column per size, a box to tick for each item. Hidden on screen. */
 export function PrintSheet({ results, detail }: { results: SizeSuggestion[]; detail: string }) {
@@ -20,7 +20,7 @@ export function PrintSheet({ results, detail }: { results: SizeSuggestion[]; det
                   <li key={x.key} className="flex items-center gap-2 border-b border-black/20 py-1.5">
                     <span className="inline-block size-[11pt] shrink-0 border border-black" />
                     <b className="w-6 text-right tabular-nums">{x.qty}</b>
-                    <span>{x.name}</span>
+                    <span>{pluralName(x.name, x.qty)}</span>
                   </li>
                 ))}
               </ul>

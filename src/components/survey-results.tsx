@@ -1,4 +1,4 @@
-import { displaySize, windowLabel, type SizeSuggestion } from '@/lib/domain';
+import { displaySize, pluralName, windowLabel, type SizeSuggestion } from '@/lib/domain';
 import { ItemIcon } from '@/components/item-icon';
 
 const SEASON_LABEL = { spring: 'spring', summer: 'summer', fall: 'fall', winter: 'winter' } as const;
@@ -56,7 +56,7 @@ export function SurveyResults({ results, groups = {} }: { results: SizeSuggestio
                 {r.rows.filter((x) => x.qty > 0).map((x) => (
                   <li key={x.key} className="grid grid-cols-[2.5rem_1fr] gap-x-3 border-t border-line py-2 first:border-t-0 sm:grid-cols-[2.5rem_minmax(140px,1fr)_2fr]">
                     <b className="font-display text-lg tabular-nums">{x.qty}</b>
-                    <span className="flex items-center gap-1.5 font-bold"><ItemIcon itemKey={x.key} group={groups[x.key]} size={20} className="shrink-0 text-accent" />{x.name}</span>
+                    <span className="flex items-center gap-1.5 font-bold"><ItemIcon itemKey={x.key} group={groups[x.key]} size={20} className="shrink-0 text-accent" />{pluralName(x.name, x.qty)}</span>
                     <span className="col-span-2 text-sm text-muted sm:col-span-1">{x.why}</span>
                   </li>
                 ))}

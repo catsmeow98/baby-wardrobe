@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   CATEGORY_NAMES, CAT_KEYS, FREQ_KEYS, SURVEY_SIZES, answersToParams, comboToString, defaultAnswers, defaultSizes, defaultStages, gearQty, monthClass, parseAnswers,
-  parseCombo, laterSizes, weekCover, copyAnswers, effectiveStages, normalizeGroups, typicalFor, simplifyRows, seasonForSize, seasonOfMonth, sizeWindow, suggest, suggestAll, suggestGear, type Answers, type Combo, type Freq,
+  parseCombo, laterSizes, weekCover, copyAnswers, effectiveStages, normalizeGroups, typicalFor, simplifyRows, pluralName, seasonForSize, seasonOfMonth, sizeWindow, suggest, suggestAll, suggestGear, type Answers, type Combo, type Freq,
 } from './survey';
 
 const base = (): Answers => defaultAnswers(0);
@@ -521,12 +521,33 @@ test('typical routines: socks every day outside sleepers, short and long sleeves
   for (const s of [7, 10]) { const k = typicalFor(s).day.flatMap((x) => x.cats); assert.ok(k.includes('shorts') && k.includes('pants')); }
 });
 
-test('simplifyRows puts bodysuits, tops and pants or shorts on one line each', () => {
+test('simplifyRows puts bodysuits, tops, pants or shorts and the dressy outfit on one line each', () => {
   const r = { size: 7, window: sizeWindow(0, 7), season: 'summer' as const, temp: null, notes: [], rows: [
     { key: 'top', name: 'Short-sleeve top', qty: 4, why: '' }, { key: 'lst', name: 'Long-sleeve top', qty: 3, why: '' },
     { key: 'pants', name: 'Pants', qty: 4, why: '' }, { key: 'shorts', name: 'Shorts', qty: 4, why: '' }, { key: 'socks', name: 'Socks', qty: 8, why: 'x' },
   ] };
   const s = simplifyRows(r);
-  assert.deepEqual(s.rows.map((x) => [x.name, x.qty]), [['Tops', 7], ['Pants or shorts', 8], ['Socks', 8]]);
+  assert.deepEqual(s.rows.map((x) => [x.name, x.qty, x.why]), [['Top', 7, 'Short or long sleeves, whatever suits your weather.'], ['Pants or shorts', 8, 'Whatever suits your weather.'], ['Socks', 8, '']]);
   assert.equal(r.rows[0].qty, 4); // the original is left alone
+});
+
+test('simplifyRows: a dressy outfit, and sleep notes only when sleepers are worn in the day too', () => {
+  const r = { size: 0, window: sizeWindow(0, 0), season: 'summer' as const, temp: null, notes: [], rows: [
+    { key: 'footy', name: 'Footy sleeper', qty: 10, why: '7 for 8 daytime outfits (Footy sleeper, 5 to 6 days). 3 for sleep (Footy sleeper + Swaddle, every day): 2 to wear between loads, plus 1 in the wash.' },
+    { key: 'swaddle', name: 'Swaddle', qty: 3, why: '3 for sleep (Footy sleeper + Swaddle, every day): 2 to wear between loads, plus 1 in the wash.' },
+    { key: 'romper', name: 'Romper', qty: 1, why: '1 for dressy outfits (Romper, 1 to 2 days).' },
+  ] };
+  assert.deepEqual(simplifyRows(r).rows.map((x) => [x.name, x.why]), [
+    ['Footy sleeper', '7 for daytime, 3 for sleep.'], ['Swaddle', ''], ['Dressy outfit', 'Whatever dressy means for your family.'],
+  ]);
+});
+
+test('pluralName: plural when the count is not 1', () => {
+  const cases: [string, number, string][] = [
+    ['Footy sleeper', 4, 'Footy sleepers'], ['Footy sleeper', 1, 'Footy sleeper'], ['Pants', 8, 'Pants'], ['Socks', 2, 'Socks'],
+    ['Pants or shorts', 8, 'Pants or shorts'], ['Dress', 2, 'Dresses'], ['Long-sleeve dress', 3, 'Long-sleeve dresses'],
+    ['Pullover / hoodie', 2, 'Pullovers / hoodies'], ['Warm hat / beanie', 2, 'Warm hats / beanies'], ['Pajama set', 3, 'Pajama sets'],
+    ['Bodysuit', 0, 'Bodysuits'], ['Onesie', 2, 'Onesies'], ['Baby', 2, 'Babies'],
+  ];
+  for (const [n, c, want] of cases) assert.equal(pluralName(n, c), want, `${n} x${c}`);
 });
