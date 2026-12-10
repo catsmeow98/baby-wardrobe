@@ -313,7 +313,9 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
   } else if (step.kind === 'gear' && size === undefined) {
     // Seasonal clothes for every size on one screen, started from what each size's months call for.
     body = (
-      <Screen title="Coats, hats and seasonal clothing" why="Picked for the months baby is expected to wear each size. How many to own depends on how many of those months each piece is in season: at least 1, 2 for 3 or more months, 3 for 5 or more.">
+      <Screen title="Coats, hats and seasonal clothing" why={monthClasses
+        ? 'Picked for the months baby is expected to wear each size. How many to own depends on how many of those months each piece is in season: at least 1, 2 for 3 or more months, 3 for 5 or more.'
+        : 'Each size shows the months baby is expected to wear it. Pick what those months call for where you live: 1 of each is counted, so add more to suit your weather.'}>
         {a.sizes.map((sz) => {
           const st = a.stages[sz];
           const w = winOf(sz);
@@ -343,7 +345,9 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
     const sugg = suggestGear(w.monthIdx, size, a.hot, a.cold, monthClasses).filter((k) => gearOptions.some((o) => o.key === k));
     const toAdd = sugg.filter((k) => !st.gear.includes(k));
     body = (
-      <Screen title={`Coats, hats and seasonal clothing in ${displaySize(size)}?`} why="How many to own depends on how many of the months baby wears this size are in season for each piece: at least 1 of anything you choose, 2 for 3 or more months, 3 for 5 or more.">
+      <Screen title={`Coats, hats and seasonal clothing in ${displaySize(size)}?`} why={monthClasses
+        ? 'How many to own depends on how many of the months baby wears this size are in season for each piece: at least 1 of anything you choose, 2 for 3 or more months, 3 for 5 or more.'
+        : 'Pick what these months call for where you live: 1 of each is counted, so add more to suit your weather.'}>
         <p className="text-base font-bold text-ink">{displaySize(size)} · {windowLabel(w)}</p>
         <div className="flex flex-wrap gap-1.5" aria-label={`Months ${w.months}`}>
           {w.monthIdx.map((m, k) => <span key={`${m}-${k}`} className="rounded-md bg-line px-2 py-0.5 text-xs">{MONTH_SHORT[m]}{monthClasses ? ` · ${monthClass(m, a.hot, a.cold, monthClasses)}` : ''}</span>)}
