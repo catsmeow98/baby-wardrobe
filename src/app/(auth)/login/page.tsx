@@ -4,11 +4,13 @@ import { AuthCard } from '@/components/auth-card';
 import { signIn } from '../actions';
 import { FormMessage } from '@/components/form-message';
 import { btnCls, inputCls, labelCls } from '@/components/ui';
+import { inApp } from '@/lib/in-app';
 
 export const metadata: Metadata = { title: 'Sign in' };
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string; message?: string; next?: string }> }) {
   const { error, message, next } = await searchParams;
+  const app = await inApp();
   return (
     <AuthCard>
     <form action={signIn} className="flex flex-col gap-4">
@@ -28,7 +30,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         <Link className="text-accent underline" href={next ? `/signup?next=${encodeURIComponent(next)}` : '/signup'}>Create an account</Link>
         <Link className="text-accent underline" href="/forgot-password">Forgot password?</Link>
       </div>
-      <p className="text-center text-sm"><Link className="text-accent underline" href="/calculator">Try the free clothes calculator</Link></p>
+      {!app && <p className="text-center text-sm"><Link className="text-accent underline" href="/calculator">Try the free clothes calculator</Link></p>}
     </form>
     </AuthCard>
   );

@@ -15,6 +15,7 @@ test('safeNext rejects anything that could leave the site', () => {
 });
 
 test('public paths', () => {
+  assert.ok(isPublicPath('/app'));
   assert.ok(isPublicPath('/login'));
   assert.ok(isPublicPath('/auth/callback'));
   assert.ok(isPublicPath('/calculator'));

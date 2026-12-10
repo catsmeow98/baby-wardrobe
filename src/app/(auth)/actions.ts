@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { createClient } from '@/lib/supabase/server';
 import { env } from '@/lib/env';
 import { safeNext } from '@/lib/auth/redirect';
+import { inApp } from '@/lib/in-app';
 
 const email = z.string().trim().toLowerCase().email('Enter a valid email address.');
 const password = z.string().min(8, 'Use at least 8 characters.').max(72, 'Use 72 characters or fewer.');
@@ -75,5 +76,6 @@ export async function updatePassword(formData: FormData) {
 export async function signOut() {
   const supabase = await createClient();
   await supabase.auth.signOut();
-  return redirect('/login');
+  // In the app, back to the app's start screen; on the website, the sign-in page.
+  return redirect((await inApp()) ? '/app' : '/login');
 }
