@@ -75,8 +75,8 @@ begin
   perform pg_temp.chk(pg_temp.cat_of('Misc acc') = 'Other accessory [own]', 'Other accessory becomes own type');
   perform pg_temp.chk(pg_temp.cat_of('B sweater') = 'Sweater [built-in]', 'another account keeps Sweater');
   perform pg_temp.chk(pg_temp.cat_of('B other') = 'Other outfit [own]', 'another account gets its own Other outfit');
-  perform pg_temp.chk((select owner_id from public.categories c join public.inventory_items i on i.category_id = c.id where i.name = 'B other') = f.b, 'and it is theirs, not A''s');
-  perform pg_temp.chk((select owner_id from public.categories c join public.inventory_items i on i.category_id = c.id where i.name = 'Misc outfit') = f.a, 'A''s Other outfit is A''s');
+  perform pg_temp.chk((select c.owner_id from public.categories c join public.inventory_items i on i.category_id = c.id where i.name = 'B other') = f.b, 'and it is theirs, not A''s');
+  perform pg_temp.chk((select c.owner_id from public.categories c join public.inventory_items i on i.category_id = c.id where i.name = 'Misc outfit') = f.a, 'A''s Other outfit is A''s');
   perform pg_temp.chk((select g.name from public.categories c join public.inventory_items i on i.category_id = c.id join public.category_groups g on g.id = c.group_id where i.name = 'Misc outfit') = 'Outfits', 'Other outfit stays in Outfits');
 
   perform pg_temp.chk((select target_quantity from public.wardrobe_goals g join public.categories c on c.id = g.category_id where g.child_id = f.chA and c.name = 'Cardigan' and c.owner_id is null) = 2, 'cardigan goal moved');

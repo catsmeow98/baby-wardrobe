@@ -52,11 +52,11 @@ export default async function HistoryEntryPage({ searchParams }: { searchParams:
   type Item = { id: string; name: string; category_id: string; quantity: number; fit_from_size_id: string | null; fit_to_size_id: string | null; status: string; needs_details: boolean };
   const items: Item[] = [];
   if (trips.length) {
-    const { data } = await ctx.supabase.from('inventory_items').select('id, name, category_id, quantity, fit_from_size_id, fit_to_size_id, status, needs_details').in('child_id', ctx.children.map((c) => c.id)).in('trip_id', trips);
+    const { data } = await ctx.supabase.from('inventory_items').select('id, name, category_id, quantity, fit_from_size_id, fit_to_size_id, status, needs_details').eq('owner_id', ctx.user.id).in('trip_id', trips);
     items.push(...((data ?? []) as Item[]));
   }
   if (waiting.length) {
-    const { data } = await ctx.supabase.from('inventory_items').select('id, name, category_id, quantity, fit_from_size_id, fit_to_size_id, status, needs_details').in('child_id', ctx.children.map((c) => c.id)).in('id', waiting);
+    const { data } = await ctx.supabase.from('inventory_items').select('id, name, category_id, quantity, fit_from_size_id, fit_to_size_id, status, needs_details').eq('owner_id', ctx.user.id).in('id', waiting);
     for (const i of (data ?? []) as Item[]) if (!items.some((x) => x.id === i.id)) items.push(i);
   }
   const { data: photoRows } = items.length

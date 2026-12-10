@@ -43,6 +43,13 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   const dest = safeNext(next, '');
   const ctx = await getContext();
   const bySize = new Map(ctx.sizes.map((s) => [s.id, s]));
+  // Each child's latest height, for the children list.
+  const latest = new Map<string, { on: string; inches: number }>();
+  if (ctx.children.length) {
+    const { data: ms } = await ctx.supabase.from('measurements').select('child_id, measured_on, length_in').in('child_id', ctx.children.map((c) => c.id)).order('measured_on', { ascending: false });
+    for (const m of (ms ?? []) as { child_id: string; measured_on: string; length_in: number | string }[]) if (!latest.has(m.child_id)) latest.set(m.child_id, { on: m.measured_on, inches: Number(m.length_in) });
+  }
+  const niceDate = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
 
   let matches: Place[] = [];
   let searchError = '';
@@ -208,7 +215,8 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
                     <p className="flex items-center gap-2 font-bold"><Initial letter={c.name.charAt(0).toUpperCase()} name={c.name} tone={ctx.toneOf.get(c.id)} size="md" />{c.name}</p>
                     <p className="text-sm text-muted">
                       {size ? (sizeTo && sizeTo.id !== size.id ? `Sizes ${sizeName(size)} to ${sizeName(sizeTo)}` : `Size ${sizeName(size)}`) : 'Size not set'}
-                      {c.birth_date ? ` · born ${c.birth_date}` : c.due_date ? ` · due ${c.due_date}` : ''}
+                      {c.birth_date ? ` · born ${niceDate(c.birth_date)}` : c.due_date ? ` · due ${niceDate(c.due_date)}` : ''}
+                      {latest.has(c.id) ? ` · ${Math.round(latest.get(c.id)!.inches * 4) / 4} in on ${niceDate(latest.get(c.id)!.on)}` : ''}
                       {c.wears && c.wears !== 'any' ? ` · wears ${c.wears === 'girl' ? 'girl’s' : 'boy’s'} and neutral` : ''}
                     </p>
                   </div>
@@ -258,7 +266,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
                     </form>
                     <form action={deleteChild} className="mt-4 flex flex-col gap-2 border-t border-line pt-3">
                       <input type="hidden" name="id" value={c.id} />
-                      <p className="max-w-xs text-muted">This deletes {c.name}&apos;s items, goals, and shopping list. It cannot be undone.</p>
+                      <p className="max-w-xs text-muted">This deletes {c.name}&apos;s goals and measurements. Clothes and orders stay in your closet. It cannot be undone.</p>
                       <button className="rounded-lg bg-bad-soft px-3 py-1.5 font-bold text-bad" type="submit">Delete {c.name}</button>
                     </form>
                   </details>

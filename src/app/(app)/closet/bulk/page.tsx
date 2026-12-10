@@ -71,7 +71,7 @@ export default async function BulkPage({ searchParams }: { searchParams: Promise
 
   // Free plan at its item limit: say so here too (Home and trips link straight to this page).
   if (!ctx.plan.premium) {
-    const { count } = await ctx.supabase.from('inventory_items').select('id', { count: 'exact', head: true }).in('child_id', ctx.children.map((c) => c.id));
+    const { count } = await ctx.supabase.from('inventory_items').select('id', { count: 'exact', head: true }).eq('owner_id', ctx.user.id);
     if ((count ?? 0) >= FREE_LIMITS.items) {
       return (
         <>

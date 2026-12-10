@@ -110,7 +110,7 @@ export async function deleteChild(formData: FormData) {
   const id = z.string().uuid().safeParse(formData.get('id'));
   if (!id.success) return back('That child could not be found.');
   const supabase = await createClient();
-  // Deleting a child removes their items, goals, and shopping list through cascading foreign keys.
+  // Deleting a child removes their goals and measurements; clothes, shopping lines and orders belong to the account and stay (migration 33).
   const { error } = await supabase.from('children').delete().eq('id', id.data);
   if (error) return back('We could not remove that child. Try again.');
   refresh();

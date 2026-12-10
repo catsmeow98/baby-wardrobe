@@ -38,7 +38,7 @@ export default async function ClosetPage({ searchParams }: { searchParams: Promi
   const bk = encodeURIComponent(here);
 
   const [{ data: itemRows }, { data: labelData }, { data: brandData }, tagInfo] = await Promise.all([
-    ctx.supabase.from('inventory_items').select('*').in('child_id', ctx.children.map((c) => c.id)).order('created_at', { ascending: false }),
+    ctx.supabase.from('inventory_items').select('*').eq('owner_id', ctx.user.id).order('created_at', { ascending: false }),
     ctx.supabase.from('size_labels').select('id, size_id, label, sort_order'),
     ctx.supabase.from('brands').select('id, name'),
     loadTags(ctx),

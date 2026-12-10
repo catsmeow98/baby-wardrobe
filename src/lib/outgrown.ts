@@ -5,7 +5,7 @@ import { canWear, whoCanWear, type InventoryItem } from '@/lib/domain';
 
 /** The household's pieces in use. */
 export async function activeItems(ctx: Ctx): Promise<InventoryItem[]> {
-  const { data } = await ctx.supabase.from('inventory_items').select('*').in('child_id', ctx.children.map((c) => c.id)).eq('status', 'active');
+  const { data } = await ctx.supabase.from('inventory_items').select('*').eq('owner_id', ctx.user.id).eq('status', 'active');
   return toInventory((data ?? []) as ItemRow[], ctx);
 }
 

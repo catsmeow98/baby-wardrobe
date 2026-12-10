@@ -20,7 +20,8 @@ export async function addPhoto(itemId: string, path: string, originalPath?: stri
   const ctx = await getContext();
   const { data: item } = await ctx.supabase.from('inventory_items').select('id, child_id').eq('id', id.data).maybeSingle();
   if (!item) return { ok: false, error: 'That item could not be found.' };
-  const prefix = `${ctx.user.id}/${item.child_id}/`;
+  // Your own folder (items belong to the account, so the child folder inside it can be any child or none).
+  const prefix = `${ctx.user.id}/`;
   if (!validPhotoPath(path, prefix)) return { ok: false, error: 'That upload was not accepted.' };
   // A bad original is ignored (and cleaned up if it is ours); the picture is still saved.
   const original = originalPath && validPhotoPath(originalPath, prefix) ? originalPath : undefined;
@@ -60,7 +61,7 @@ export async function replacePhoto(photoId: string, path: string, originalPath?:
   const { data: photo } = await ctx.supabase.from('inventory_photos').select('id, inventory_item_id, storage_path, original_path').eq('id', id.data).maybeSingle();
   if (!photo) return { ok: false, error: 'That photo could not be found.' };
   const { data: item } = await ctx.supabase.from('inventory_items').select('child_id').eq('id', photo.inventory_item_id as string).maybeSingle();
-  const prefix = `${ctx.user.id}/${item?.child_id}/`;
+  const prefix = `${ctx.user.id}/`;
   if (!item || !validPhotoPath(path, prefix)) return { ok: false, error: 'That upload was not accepted.' };
   const original = originalPath && validPhotoPath(originalPath, prefix) ? originalPath : undefined;
   const newFiles = pathsOf({ path, originalPath: original });

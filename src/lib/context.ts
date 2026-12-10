@@ -104,7 +104,7 @@ export type Ctx = Awaited<ReturnType<typeof getContext>>;
 export function toInventory(rows: ItemRow[], ctx: Pick<Ctx, 'orderOf'>, tagGroupOf?: Map<string, number>): ClosetItem[] {
   return rows.map((r) => ({
     id: r.id,
-    childId: r.child_id,
+    childId: r.child_id ?? '',
     categoryId: r.category_id,
     quantity: r.quantity,
     status: r.status as InventoryItem['status'],
@@ -128,7 +128,7 @@ export function toGoals(rows: GoalRow[], ctx: Pick<Ctx, 'orderOf'>): Goal[] {
 
 export function toShopping(rows: ShoppingRow[], ctx: Pick<Ctx, 'orderOf'>): ShoppingItem[] {
   return rows.map((s) => ({
-    id: s.id, childId: s.child_id, categoryId: s.category_id, size: ctx.orderOf.get(s.size_id) ?? 0,
+    id: s.id, childId: s.child_id ?? '', categoryId: s.category_id, size: ctx.orderOf.get(s.size_id) ?? 0,
     needed: s.quantity_needed, ordered: s.quantity_ordered, received: s.quantity_received,
     status: s.status as ShoppingItem['status'],
   }));

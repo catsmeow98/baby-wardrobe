@@ -7,8 +7,7 @@ import { CopyButton } from '@/components/copy-button';
 import { FormMessage } from '@/components/form-message';
 import { NoChild } from '@/components/no-child';
 import { sizeName } from '@/lib/db';
-import { canWear, countsTowardSize, incomingFor, nextFitKids, poolTotals, spansOverlap, type GoalProgress } from '@/lib/domain';
-import { Initial, initialsCls } from '@/components/initial';
+import { canWear, countsTowardSize, incomingFor, poolTotals, spansOverlap, type GoalProgress } from '@/lib/domain';
 import { currentUrl } from '@/lib/back';
 import { GroupPick, NeedsCart } from '@/components/needs-cart';
 import { NavSelect } from '@/components/nav-select';
@@ -274,8 +273,6 @@ export default async function ShoppingPage({ searchParams }: { searchParams: Pro
           initialChip={sp.size && /^\d+$/.test(sp.size) ? sp.size : ''}
           childId={ctx.user.id}
           legacyIds={ctx.children.map((c) => c.id)}
-          kids={many ? ctx.children.map((c) => ({ id: c.id, initial: initialOf(c.name), name: c.name, tone: ctx.toneOf.get(c.id) ?? 'sage' })) : []}
-          forDefault={many ? Object.fromEntries(ctx.sizes.map((z) => [z.id, nextFitKids(z.sort_order, ctx.kids).map((k) => k.id)])) : {}}
           currentSize={ctx.currentSize}
           types={Object.fromEntries(ctx.categories.map((c) => [c.id, { name: c.name, icon: iconForType(c), group: c.grp }]))}
           sizeLabels={Object.fromEntries(ctx.sizes.map((z) => [z.id, !many && months[z.sort_order] ? `${sizeName(z)} · ${months[z.sort_order]}` : sizeName(z)]))}
@@ -338,11 +335,9 @@ export default async function ShoppingPage({ searchParams }: { searchParams: Pro
             <div className="h-1.5 rounded-full bg-line"><div className="h-1.5 rounded-full bg-accent" style={{ width: `${total ? Math.round((got / total) * 100) : 0}%` }} /></div>
             <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm text-muted">
               {o.lines.map((l, i) => {
-                const forKids = many ? ctx.children.filter((c) => l.forIds.includes(c.id)) : [];
                 return (
                   <span key={l.item} className="inline-flex items-center gap-1">
                     {i > 0 && <span aria-hidden="true">·</span>}
-                    <span className={initialsCls}>{forKids.map((kid) => <Initial key={kid.id} letter={initialOf(kid.name)} name={kid.name} tone={ctx.toneOf.get(kid.id)} />)}</span>
                     {typeName(l.categoryId)} {sizeOf(l.sizeId)}{l.ordered > 1 ? ` ×${l.ordered}` : ''}
                   </span>
                 );

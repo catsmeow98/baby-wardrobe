@@ -67,15 +67,11 @@ export function GroupPick() {
  * how many are in the cart. A bar at the bottom shows the cart; Check out opens it, where everything can be marked bought
  * and received, or ordered. The cart is kept on this device only, one per child.
  */
-export function NeedsCart({ childId, legacyIds = [], kids = [], forDefault = {}, list, types, sizeLabels, monthsBy = {}, nowBy, filters, allSizes, currentSize, mode = 'shop', initialChip = '' }: {
+export function NeedsCart({ childId, legacyIds = [], list, types, sizeLabels, monthsBy = {}, nowBy, filters, allSizes, currentSize, mode = 'shop', initialChip = '' }: {
   /** Whose cart: the household's (the account id). */
   childId: string;
   /** Older per-child carts on this device, merged into this one the first time. */
   legacyIds?: string[];
-  /** With several children: who a cart line can be for. */
-  kids?: { id: string; initial: string; name: string; tone: number | string }[];
-  /** Who each size is for unless changed: everyone it fits now, else whoever grows into it next (by size id). */
-  forDefault?: Record<string, string[]>;
   /** Shop: −/+ fills the cart. Goals: the same list, every goal in it, and −/+ changes the goal. */
   mode?: 'shop' | 'goals';
   /** A size order to start on (grouped by size), such as from Home's progress by size. */
@@ -121,10 +117,10 @@ export function NeedsCart({ childId, legacyIds = [], kids = [], forDefault = {},
   const [cart, setCart] = useState<Cart>({});
   const [loaded, setLoaded] = useState(false);
   // Sections whose folded rows are showing.
+  const [showCovered, setShowCovered] = useState(false);
   const [unfolded, setUnfolded] = useState<Set<string>>(new Set());
   // Who each cart line is for, when changed from the default (kept on this device with the cart).
-  const [forMap, setForMap] = useState<Record<string, string[]>>({});
-  const [open, setOpen] = useState<{ categoryId: string; sizeId: string; need: number; info?: CellInfo; goalRow?: NeedsListRow } | null>(null);
+  const [open, setOpen] = useState<{ categoryId: string; sizeId: string; need: number; info?: CellInfo; goalRow?: NeedsListRow; shopRow?: NeedsListRow } | null>(null);
   const [showCart, setShowCart] = useState(false);
   // Counts for a panel opened without them (an extra with no goal): looked up when it opens.
   const [looked, setLooked] = useState<{ key: string; info: CellInfo } | null>(null);
@@ -152,9 +148,8 @@ export function NeedsCart({ childId, legacyIds = [], kids = [], forDefault = {},
       const old = legacyIds.map((id) => parseCart(window.localStorage.getItem(cartStorageKey(id))));
       setCart(mergeCarts(own, ...old));
       for (const id of legacyIds) window.localStorage.removeItem(cartStorageKey(id));
-      // One child per line before; several now.
-      const saved = JSON.parse(window.localStorage.getItem(`${cartStorageKey(childId)}:for`) ?? '{}') as Record<string, string | string[]>;
-      setForMap(Object.fromEntries(Object.entries(saved).map(([k, v]) => [k, Array.isArray(v) ? v : [v]])));
+      // Who each line was for is no longer asked (the closet is shared); drop what an older version saved.
+      window.localStorage.removeItem(`${cartStorageKey(childId)}:for`);
     } catch {
       // Storage can be unavailable (private mode); the cart then lasts as long as the page.
     }
@@ -170,29 +165,10 @@ export function NeedsCart({ childId, legacyIds = [], kids = [], forDefault = {},
       // See above.
     }
   }, [cart, childId, loaded]);
-  useEffect(() => {
-    if (!loaded) return;
-    try {
-      window.localStorage.setItem(`${cartStorageKey(childId)}:for`, JSON.stringify(forMap));
-    } catch {
-      // See above.
-    }
-  }, [forMap, childId, loaded]);
-  const forOf = (categoryId: string, sizeId: string): string[] => {
-    const picked = (forMap[cartKey(categoryId, sizeId)] ?? []).filter((id) => kids.some((k) => k.id === id));
-    return picked.length ? picked : (forDefault[sizeId] ?? []);
-  };
-  // Tap an initial to add or remove that child; a line is always for at least one.
-  const toggleFor = (categoryId: string, sizeId: string, id: string) => {
-    const now = forOf(categoryId, sizeId);
-    const next = now.includes(id) ? now.filter((x) => x !== id) : [...now, id];
-    if (next.length) setForMap((m) => ({ ...m, [cartKey(categoryId, sizeId)]: kids.map((k) => k.id).filter((x) => next.includes(x)) }));
-  };
-
   const inCart = (categoryId: string, sizeId: string) => cart[cartKey(categoryId, sizeId)] ?? 0;
   const set = (categoryId: string, sizeId: string, n: number) => setCart((c) => setInCart(c, cartKey(categoryId, sizeId), n));
   const needOf = (categoryId: string, sizeId: string) => list.find((g) => g.categoryId === categoryId && g.sizeId === sizeId)?.need ?? 0;
-  const lines = cartLines(cart).map((l) => ({ ...l, childIds: kids.length > 1 ? forOf(l.categoryId, l.sizeId) : undefined }));
+  const lines = cartLines(cart);
   const pieces = cartPieces(cart);
 
   async function bought() {
@@ -313,29 +289,11 @@ export function NeedsCart({ childId, legacyIds = [], kids = [], forDefault = {},
   else sections.sort((a, b) => Number(a.key) - Number(b.key));
   const stepBtn = 'flex size-11 items-center justify-center rounded-full border border-line bg-surface text-xl font-bold disabled:opacity-40';
 
-  return (
-    <>
-      {message && <p role={message.bad ? 'alert' : 'status'} className={`text-sm ${message.bad ? 'text-bad' : 'text-good'}`}>{message.text}</p>}
-      {/* One row of drop-downs: the page's (whose, how soon), then size or item group. */}
-      {/* One way to put anything in the cart, needed or not: a floating button above the cart bar; starts on the size
-          picked in the filter. */}
-      {!goals && !open && !showCart && !adding && pieces === 0 && (
-        <button type="button" onClick={startAdding}
-          className="fixed bottom-[calc(var(--nav-h,0px)+0.75rem)] right-4 z-30 flex h-12 items-center gap-1 rounded-full bg-accent px-5 text-sm font-bold text-accent-ink shadow-lg md:bottom-6 md:right-8">
-          <span aria-hidden="true" className="text-lg leading-none">+</span> Add to cart
-        </button>
-      )}
-      {(filters || sizeOpts.length > 1 || itemOpts.length > 1) && (
-        // Every filter the same size: two to a row.
-        <div className="grid grid-cols-2 gap-2">
-          {filters}
-          {sizeOpts.length > 1 && <FilterSelect label="Size" value={sizeF} onChange={setSizePick} options={[{ value: '', label: 'All sizes' }, ...sizeOpts]} />}
-          {itemOpts.length > 1 && <FilterSelect label="Item group" value={itemF} onChange={setItemPick} options={[{ value: '', label: 'All items' }, ...itemOpts]} />}
-        </div>
-      )}
-      {sections.length === 0 ? (
-        <p className="rounded-xl border border-dashed border-line p-6 text-center text-muted">{goals ? 'No goals here yet. Show all item types (in ⋯) to set some, or take the goal survey.' : list.length ? 'Nothing needed here.' : 'Nothing is needed right now. Set goals to see what to buy.'}</p>
-      ) : sections.map((sec) => {
+  // Shop: sections that still need something first; sections where everything is covered fold into one line at the end.
+  const allCovered = (sec: (typeof sections)[number]) => !goals && sec.rows.length > 0 && sec.rows.every(isFolded);
+  const shopFirst = sections.filter((sec) => !allCovered(sec));
+  const coveredSecs = sections.filter(allCovered);
+  const renderSection = (sec: (typeof sections)[number]) => {
         // Folded away under the section: goals at zero (Goals), or goals already covered (Shop).
         const folded = sec.rows.filter(isFolded);
         const rowsShown = unfolded.has(sec.key) ? sec.rows : sec.rows.filter((g) => !isFolded(g));
@@ -373,7 +331,7 @@ export function NeedsCart({ childId, legacyIds = [], kids = [], forDefault = {},
               return (
                 <li key={cartKey(g.categoryId, g.sizeId) + (g.who?.id ?? '') + (g.twins?.map((t) => t.id).join() ?? '')} className="flex min-h-16 items-center gap-3 border-t border-line py-2 first:border-t-0">
                   <button type="button" className="flex min-w-0 flex-1 items-center gap-3 text-left"
-                    onClick={() => setOpen({ categoryId: g.categoryId, sizeId: g.sizeId, need: g.need, info: { goal: g.goal, owned: g.owned, incoming: g.incoming }, goalRow: goals ? g : undefined })}>
+                    onClick={() => setOpen({ categoryId: g.categoryId, sizeId: g.sizeId, need: g.need, info: { goal: g.goal, owned: g.owned, incoming: g.incoming }, goalRow: goals ? g : undefined, shopRow: goals ? undefined : g })}>
                     {group === 'size' && <ItemIcon itemKey={icon(g.categoryId)} size={26} className="shrink-0 text-accent" />}
                     {g.who && <Initial letter={g.who.initial} name={g.who.name} tone={g.who.tone} size="md" />}
                     <span className="flex min-w-0 flex-col">
@@ -415,7 +373,44 @@ export function NeedsCart({ childId, legacyIds = [], kids = [], forDefault = {},
           </ul>
         </section>
         );
-      })}
+  };
+
+  return (
+    <>
+      {message && <p role={message.bad ? 'alert' : 'status'} className={`text-sm ${message.bad ? 'text-bad' : 'text-good'}`}>{message.text}</p>}
+      {/* One row of drop-downs: the page's (whose, how soon), then size or item group. */}
+      {/* One way to put anything in the cart, needed or not: a floating button above the cart bar; starts on the size
+          picked in the filter. */}
+      {!goals && !open && !showCart && !adding && pieces === 0 && (
+        <button type="button" onClick={startAdding}
+          className="fixed bottom-[calc(var(--nav-h,0px)+0.75rem)] right-4 z-30 flex h-12 items-center gap-1 rounded-full bg-accent px-5 text-sm font-bold text-accent-ink shadow-lg md:bottom-6 md:right-8">
+          <span aria-hidden="true" className="text-lg leading-none">+</span> Add to cart
+        </button>
+      )}
+      {(filters || sizeOpts.length > 1 || itemOpts.length > 1) && (
+        // Every filter the same size: two to a row.
+        <div className="grid grid-cols-2 gap-2">
+          {filters}
+          {sizeOpts.length > 1 && <FilterSelect label="Size" value={sizeF} onChange={setSizePick} options={[{ value: '', label: 'All sizes' }, ...sizeOpts]} />}
+          {itemOpts.length > 1 && <FilterSelect label="Item group" value={itemF} onChange={setItemPick} options={[{ value: '', label: 'All items' }, ...itemOpts]} />}
+        </div>
+      )}
+      {sections.length === 0 ? (
+        <p className="rounded-xl border border-dashed border-line p-6 text-center text-muted">{goals ? 'No goals here yet. Show all item types (in ⋯) to set some, or take the goal survey.' : list.length ? 'Nothing needed here.' : 'Nothing is needed right now. Set goals to see what to buy.'}</p>
+      ) : (
+        <>
+          {shopFirst.map(renderSection)}
+          {coveredSecs.length > 0 && (
+            <section className="rounded-xl border border-dashed border-line px-4 py-3">
+              <button type="button" aria-expanded={showCovered} className="flex w-full items-center justify-between gap-2 text-left text-sm" onClick={() => setShowCovered((v) => !v)}>
+                <span><b>Covered</b> <span className="text-muted">· {coveredSecs.length} {group === 'size' ? `size${coveredSecs.length === 1 ? '' : 's'}` : `item type${coveredSecs.length === 1 ? '' : 's'}`} with everything they need</span></span>
+                <span className="text-accent">{showCovered ? 'Hide' : 'Show'}</span>
+              </button>
+            </section>
+          )}
+          {showCovered && coveredSecs.map(renderSection)}
+        </>
+      )}
       {!goals && sections.length === 0 && <button type="button" className="self-center text-sm text-accent underline" onClick={() => setAdding({})}>+ Add something not on the list</button>}
       {adding && (
         <Sheet onClose={() => setAdding(null)} label="Add something not on the list">
@@ -528,6 +523,27 @@ export function NeedsCart({ childId, legacyIds = [], kids = [], forDefault = {},
             <button type="button" className={stepBtn} aria-label="One more" disabled={inCart(open.categoryId, open.sizeId) >= MAX_IN_CART}
               onClick={() => set(open.categoryId, open.sizeId, inCart(open.categoryId, open.sizeId) + 1)}>+</button>
           </div>
+          {/* Shop: change the goal here too, without going to Goals. */}
+          {open.shopRow && (
+            <div className="flex flex-col gap-1 border-t border-line pt-2">
+              <p className="text-xs font-semibold uppercase tracking-wide text-muted">Goal</p>
+              {open.shopRow.members && open.shopRow.members.length > 1
+                ? open.shopRow.members.filter((m) => !m.later).map((m) => (
+                  <div key={m.who.id} className="flex min-h-12 items-center justify-between gap-3">
+                    <span className="flex min-w-0 items-center gap-2"><Initial letter={m.who.initial} name={m.who.name} tone={m.who.tone} /><b className="truncate">{m.who.name}</b></span>
+                    <GoalStepper key={`shop:${open.categoryId}:${open.sizeId}:${m.who.id}`} childId={m.who.id} categoryId={open.categoryId} sizeId={open.sizeId}
+                      target={m.tracked ? m.goal : null} label={`${m.who.name}’s ${name(open.categoryId)} ${open.shopRow!.sizeLabel}`} />
+                  </div>
+                ))
+                : (
+                  <div className="flex min-h-12 items-center justify-between gap-3">
+                    <span className="text-sm text-muted">{open.shopRow.who ? `${open.shopRow.who.name}’s goal` : 'How many to have'}</span>
+                    <GoalStepper key={`shop:${open.categoryId}:${open.sizeId}:${open.shopRow.who?.id ?? ''}`} childId={open.shopRow.who?.id} childIds={open.shopRow.twins?.map((t) => t.id)}
+                      categoryId={open.categoryId} sizeId={open.sizeId} target={open.shopRow.tracked === false ? null : open.shopRow.goal} label={`${name(open.categoryId)} ${open.shopRow.sizeLabel}`} />
+                  </div>
+                )}
+            </div>
+          )}
           {/* Only once something is in the cart: with none, it would just repeat the need. */}
           {inCart(open.categoryId, open.sizeId) > 0 && (
             <p className="text-center text-sm text-muted">
@@ -592,20 +608,6 @@ export function NeedsCart({ childId, legacyIds = [], kids = [], forDefault = {},
                   <span className="min-w-0 flex-1">
                     <b className="block truncate">{name(l.categoryId)}</b>
                     <span className="text-xs text-muted">{sizeLabels[l.sizeId] ?? ''}{need ? ` · need ${need}` : ''}</span>
-                    {kids.length > 1 && (
-                      <span className="mt-1 flex items-center gap-1 text-xs text-muted" role="group" aria-label={`Who the ${name(l.categoryId)} is for`}>
-                        For
-                        {kids.map((k) => {
-                          const on = l.childIds?.includes(k.id) ?? false;
-                          return (
-                            <button key={k.id} type="button" aria-pressed={on} title={k.name} onClick={() => toggleFor(l.categoryId, l.sizeId, k.id)}
-                              className={`rounded-full p-0.5 ${on ? 'ring-2 ring-accent' : 'opacity-50'}`}>
-                              <Initial letter={k.initial} name={k.name} tone={k.tone} size="md" />
-                            </button>
-                          );
-                        })}
-                      </span>
-                    )}
                   </span>
                   <button type="button" className="flex size-9 items-center justify-center rounded-full border border-line" aria-label="One fewer" onClick={() => set(l.categoryId, l.sizeId, l.qty - 1)}>−</button>
                   <b className="w-6 text-center tabular-nums">{l.qty}</b>

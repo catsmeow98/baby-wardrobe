@@ -69,10 +69,10 @@ begin
   reset role; perform t.as_user('N');
   perform t.ok((select count(*) from public.outfits) = 0 and (select count(*) from public.outfit_items) = 0 and (select count(*) from public.user_settings) = 0, 'another account sees none of it');
 
-  -- deleting a child keeps the household's outfits (minus that child's pieces)
+  -- deleting a child keeps the household's outfits and their pieces (items belong to the account, migration 33)
   reset role; perform t.as_user('M');
   perform t.ok(t.affected(format($q$delete from public.children where id = %L$q$, c1)) = 1, 'a child can be deleted');
   perform t.ok((select count(*) from public.outfits where id = o) = 1 and (select child_id from public.outfits where id = o) is null, 'outfits made under that child stay');
-  perform t.ok((select count(*) from public.outfit_items where outfit_id = o) = 0, 'that child''s pieces leave them');
+  perform t.ok((select count(*) from public.outfit_items where outfit_id = o) = 11, 'that child''s pieces stay in them');
 end $$;
 select 'SETTINGS COLOR OUTFITS TESTS PASSED' as result;

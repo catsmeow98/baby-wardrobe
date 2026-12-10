@@ -54,8 +54,7 @@ export async function mergeBrand(formData: FormData) {
   const to = uuid.safeParse(formData.get('into'));
   if (!from.success || !to.success || from.data === to.data) return fail('Choose another brand to merge into.');
   const ctx = await getContext();
-  const ids = ctx.children.map((c) => c.id);
-  const { error } = await ctx.supabase.from('inventory_items').update({ brand_id: to.data }).eq('brand_id', from.data).in('child_id', ids);
+  const { error } = await ctx.supabase.from('inventory_items').update({ brand_id: to.data }).eq('brand_id', from.data).eq('owner_id', ctx.user.id);
   if (error) return fail('We could not move those items.');
   await ctx.supabase.from('brands').delete().eq('id', from.data);
   refresh();

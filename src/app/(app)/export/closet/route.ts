@@ -19,13 +19,12 @@ export async function GET() {
   ]);
   const labelById = new Map(((labels ?? []) as SizeLabelRow[]).map((l) => [l.id, l.label]));
   const brandById = new Map(((brands ?? []) as { id: string; name: string }[]).map((b) => [b.id, b.name]));
-  const childName = new Map(ctx.children.map((c) => [c.id, c.name]));
   const size = (id: string | null) => { const s = id ? ctx.sizeById.get(id) : undefined; return s ? sizeName(s) : ''; };
-  const rows: unknown[][] = [['Child', 'Name', 'Item type', 'Item category', 'Brand', 'Quantity', 'Tag size', 'Fits from', 'Fits through', 'Gender', 'Color', 'Tags', 'Status', 'Notes']];
+  const rows: unknown[][] = [['Name', 'Item type', 'Item category', 'Brand', 'Quantity', 'Tag size', 'Fits from', 'Fits through', 'Gender', 'Color', 'Tags', 'Status', 'Notes']];
   for (const i of (items ?? []) as ItemRow[]) {
     const c = ctx.catById.get(i.category_id);
     rows.push([
-      childName.get(i.child_id) ?? '', i.name, c?.name ?? '', c?.grp ?? '', brandById.get(i.brand_id ?? '') ?? '', i.quantity,
+      i.name, c?.name ?? '', c?.grp ?? '', brandById.get(i.brand_id ?? '') ?? '', i.quantity,
       i.label_id ? labelById.get(i.label_id) ?? '' : i.custom_tag ?? '', size(i.fit_from_size_id), size(i.fit_to_size_id),
       label(GENDERS, i.gender), label(COLORS.map(([v, l]) => [v, l] as const), i.color), (tagsOf.get(i.id) ?? []).join(', '), label(STATUSES, i.status), i.notes ?? '',
     ]);

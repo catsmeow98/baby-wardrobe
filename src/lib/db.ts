@@ -22,14 +22,15 @@ export interface ChildRow { id: string; name: string; birth_date: string | null;
 export interface MeasurementRow { id: string; child_id: string; measured_on: string; length_in: number | string }
 export interface BrandRow { id: string; name: string; owner_id: string | null; size_offset: number | string }
 export interface ItemRow {
-  id: string; child_id: string; tracking_type: 'individual' | 'grouped'; name: string; brand_id: string | null;
+  /** The child it was added for; null once that child is deleted (items belong to the account). */
+  id: string; child_id: string | null; tracking_type: 'individual' | 'grouped'; name: string; brand_id: string | null;
   category_id: string; label_id: string | null; fit_from_size_id: string | null; fit_to_size_id: string | null;
   quantity: number; condition: string; season: string; status: string; fit_override: string | null;
   fit_feedback: number | null; notes: string | null; needs_details?: boolean; custom_tag: string | null; gender: string | null; color: string | null;
 }
 export interface GoalRow { id: string; child_id: string; category_id: string; size_id: string; target_quantity: number }
 export interface ShoppingRow {
-  id: string; child_id: string; category_id: string; size_id: string; quantity_needed: number; quantity_ordered: number;
+  id: string; child_id: string | null; category_id: string; size_id: string; quantity_needed: number; quantity_ordered: number;
   quantity_received: number; status: string; priority: string; estimated_price: number | null; notes: string | null;
   order_id?: string | null;
 }

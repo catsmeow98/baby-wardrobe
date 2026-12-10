@@ -11,7 +11,7 @@ import { addBrand, deleteBrand, mergeBrand, updateBrand } from '@/app/(app)/bran
 export async function BrandsSection({ ctx, error, ok }: { ctx: Ctx; error?: string; ok?: string }) {
   const [brands, { data: used }] = await Promise.all([
     loadBrands(ctx),
-    ctx.supabase.from('inventory_items').select('brand_id').in('child_id', ctx.children.map((c) => c.id)).not('brand_id', 'is', null),
+    ctx.supabase.from('inventory_items').select('brand_id').eq('owner_id', ctx.user.id).not('brand_id', 'is', null),
   ]);
   const itemCount = new Map<string, number>();
   for (const r of (used ?? []) as { brand_id: string }[]) itemCount.set(r.brand_id, (itemCount.get(r.brand_id) ?? 0) + 1);

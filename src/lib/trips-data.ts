@@ -11,7 +11,7 @@ export async function loadTrips(ctx: Ctx, childIds: string[], tripId?: string): 
     .select('trip_id, received_at, trip_name, item:inventory_items!inner(id, category_id, fit_from_size_id, label_id, quantity, needs_details, child_id)')
     .not('trip_id', 'is', null)
     .eq('item.needs_details', true)
-    .in('item.child_id', childIds);
+    .eq('item.owner_id', ctx.user.id);
   if (tripId) q = q.eq('trip_id', tripId);
   const { data, error } = await q;
   if (error) {

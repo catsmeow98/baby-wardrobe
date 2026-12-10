@@ -11,9 +11,9 @@ import { loadSizeSpans } from '@/lib/size-months';
 export async function loadHousehold(ctx: Ctx) {
   const ids = ctx.children.map((c) => c.id);
   const [{ data: itemRows }, { data: goalRows }, { data: shopRows }, spans] = await Promise.all([
-    ctx.supabase.from('inventory_items').select('*').in('child_id', ids).order('created_at', { ascending: false }),
+    ctx.supabase.from('inventory_items').select('*').eq('owner_id', ctx.user.id).order('created_at', { ascending: false }),
     ctx.supabase.from('wardrobe_goals').select('*').in('child_id', ids),
-    ctx.supabase.from('shopping_items').select('*').in('child_id', ids).order('created_at', { ascending: false }),
+    ctx.supabase.from('shopping_items').select('*').eq('owner_id', ctx.user.id).order('created_at', { ascending: false }),
     // When each child wears each size: for sharing between children, and for how soon a need comes up.
     loadSizeSpans(ctx),
   ]);

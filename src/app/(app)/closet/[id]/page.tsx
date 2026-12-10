@@ -113,7 +113,7 @@ export default async function EditItemPage({
             {photos.map((p) => (
               <li key={p.id} className="flex flex-col gap-1.5">
                 {urls.get(p.storage_path) ? (
-                  <ItemPhoto photoId={p.id} url={urls.get(p.storage_path)!} path={p.storage_path} originalPath={p.original_path ?? undefined} alt={item.name} userId={ctx.user.id} childId={item.child_id}>
+                  <ItemPhoto photoId={p.id} url={urls.get(p.storage_path)!} path={p.storage_path} originalPath={p.original_path ?? undefined} alt={item.name} userId={ctx.user.id} childId={item.child_id ?? 'shared'}>
                     <form action={deletePhoto}>
                       <input type="hidden" name="photoId" value={p.id} />
                       <button type="submit" className="text-sm text-bad underline">Delete photo</button>
@@ -132,7 +132,7 @@ export default async function EditItemPage({
             ))}
           </ul>
         )}
-        <PhotoUploader itemId={item.id} userId={ctx.user.id} childId={item.child_id} remaining={MAX_PHOTOS_PER_ITEM - photos.length} removeBg={ctx.settings.removeBackground} />
+        <PhotoUploader itemId={item.id} userId={ctx.user.id} childId={item.child_id ?? 'shared'} remaining={MAX_PHOTOS_PER_ITEM - photos.length} removeBg={ctx.settings.removeBackground} />
       </section>
       <ItemForm
         action={saveItem}

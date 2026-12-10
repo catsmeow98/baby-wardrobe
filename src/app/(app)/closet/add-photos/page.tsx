@@ -19,7 +19,7 @@ export default async function AddPhotosPage({ searchParams }: { searchParams: Pr
   const ctx = await getContext();
   if (!ctx.active) return <NoChild />;
   const [{ data: rows }, { data: photoRows }, { data: labelData }, { data: brandData }, tagInfo, pickerHints] = await Promise.all([
-    ctx.supabase.from('inventory_items').select('*').in('child_id', ctx.children.map((c) => c.id)).eq('needs_details', false).order('created_at'),
+    ctx.supabase.from('inventory_items').select('*').eq('owner_id', ctx.user.id).eq('needs_details', false).order('created_at'),
     ctx.supabase.from('inventory_photos').select('inventory_item_id'),
     ctx.supabase.from('size_labels').select('id, size_id, label, sort_order'),
     ctx.supabase.from('brands').select('id, name').order('name'),
