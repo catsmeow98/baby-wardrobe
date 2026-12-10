@@ -17,14 +17,14 @@ export default async function AppStart() {
   const { data } = await supabase.auth.getUser();
   if (data.user) redirect('/dashboard');
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col gap-6 px-5 pb-8 pt-10">
+    <main className="mx-auto flex h-[calc(100dvh-var(--safe-top))] w-full max-w-md flex-col gap-4 overflow-hidden px-5 pt-6 pb-[calc(1rem+var(--safe-bottom))]">
       <div className="text-center">
         <p className="font-display text-2xl font-bold">One Size Ahead</p>
         <p className="mt-1 text-muted">The right clothes, ready before they&apos;re needed.</p>
       </div>
-      <div className="flex flex-1 flex-col justify-center">
+      <div className="flex min-h-0 flex-1 flex-col justify-center">
         <SwipeCards cards={[
-          { title: 'Know what to buy next', text: 'See what’s missing before they outgrow what fits.', visual: <ShoppingListSample compact /> },
+          { title: 'Know what to buy next', text: 'See what’s missing before they outgrow what fits.', visual: <ShoppingListSample compact className="border-0! bg-transparent! p-0! shadow-none!" /> },
           { title: 'See the next size coming', text: 'Know when they’re likely to move up, from their growth.', visual: <TimelineSample /> },
           { title: 'Shop the list', text: 'Add to the cart as you shop, then snap photos when new pieces arrive.', visual: <CartSample /> },
         ]} />

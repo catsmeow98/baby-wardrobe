@@ -13,11 +13,14 @@ export function SwipeCards({ cards }: { cards: { title: string; text: string; vi
   const go = (i: number) => ref.current?.scrollTo({ left: i * ref.current.clientWidth, behavior: 'smooth' });
   return (
     <div className="flex flex-col gap-3">
-      <ul ref={ref} onScroll={onScroll} aria-label="What the app does" className="flex snap-x snap-mandatory overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <ul ref={ref} onScroll={onScroll} aria-label="What the app does" className="flex w-full snap-x snap-mandatory overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {cards.map((c, i) => (
           <li key={c.title} aria-label={`${i + 1} of ${cards.length}`} className="flex w-full shrink-0 snap-center flex-col gap-4 px-1">
-            <div className="pointer-events-none">{c.visual}</div>
-            <div className="text-center">
+            {/* Every card's picture sits in the same frame, so the cards are the same size whatever is inside. */}
+            <div className="pointer-events-none flex h-48 items-center overflow-hidden rounded-2xl border border-line bg-surface p-4 shadow-sm">
+              <div className="w-full">{c.visual}</div>
+            </div>
+            <div className="min-h-[5.5rem] text-center">
               <h2 className="font-display text-xl font-bold">{c.title}</h2>
               <p className="mt-1 text-muted">{c.text}</p>
             </div>
