@@ -150,7 +150,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           </p>
           <p className="text-sm text-muted">
             {ctx.plan.tier === 'trial' ? `${ctx.plan.trialDaysLeft} day${ctx.plan.trialDaysLeft === 1 ? '' : 's'} left. After that, the free plan: one child and ${FREE_LIMITS.items} closet items. Nothing is deleted.`
-              : ctx.plan.tier === 'free' ? `${PLAN_PERKS.free.tagline}: one child and up to ${FREE_LIMITS.items} closet pieces.`
+              : ctx.plan.tier === 'free' ? `${PLAN_PERKS.free.tagline}, with up to ${FREE_LIMITS.items} closet pieces.`
               : 'Everything is on.'}
           </p>
           {ctx.plan.tier !== 'premium' && (
@@ -275,7 +275,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         {/* Adding a child opens over the page: the essentials first, the rest under More details. */}
         <div>
           {!ctx.plan.premium && ctx.children.length >= FREE_LIMITS.children ? (
-            <PremiumLock title="Add a child" what="Add brothers and sisters to one shared closet. Twins share one plan, and outgrown clothes count toward a younger child."
+            <PremiumLock title="Add a child" what="Add brothers and sisters to one shared closet. Kids in the same size at the same time can share a shopping list, and outgrown clothes count toward a younger child."
               className={`${btnGhostCls} inline-flex items-center gap-1.5`}>+ Add a child <Crown /></PremiumLock>
           ) : (
           <PopupSheet label="Add a child" button="+ Add a child" buttonClass={btnCls} defaultOpen={Boolean(dest) || add === '1' || ctx.children.length === 0}>

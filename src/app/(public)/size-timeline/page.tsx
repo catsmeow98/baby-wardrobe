@@ -7,7 +7,7 @@ import { SURVEY_SIZES, displaySize, forecast, sizeSpans, transition, type Sex } 
 
 export const metadata: Metadata = {
   title: 'What size when? Baby clothes sizes by month',
-  description: 'Enter a birth or due date, and optionally a recent length from a checkup, to see the months your baby is likely to wear each clothing size, from newborn to 5T.',
+  description: 'Enter a birth or due date, and optionally a recent height, to see the months your baby is likely to wear each clothing size, from newborn to 5T.',
 };
 
 const SEASON = ['Winter', 'Winter', 'Spring', 'Spring', 'Spring', 'Summer', 'Summer', 'Summer', 'Fall', 'Fall', 'Fall', 'Winter'];
@@ -60,7 +60,7 @@ export default async function SizeTimelinePage({ searchParams }: { searchParams:
     <>
       <div>
         <h1 className="font-display text-3xl font-bold">What size when?</h1>
-        <p className="mt-1 text-muted">Enter a birth or due date to see the months a typical baby wears each size, from newborn to 5T. Add a recent length from a checkup to make it personal. No account needed.</p>
+        <p className="mt-1 text-muted">Enter a birth or due date to see the months a typical baby wears each size, from newborn to 5T. Add a recent height to make it personal. No account needed.</p>
       </div>
       <form method="get" className="flex flex-col gap-4 rounded-xl border border-line bg-surface p-4">
         <label className="flex flex-col gap-1 text-sm font-medium">Birth or due date
@@ -86,7 +86,7 @@ export default async function SizeTimelinePage({ searchParams }: { searchParams:
               <input className={`${inputCls} w-44`} type="date" name="on" defaultValue={sp.on ?? today} max={today} />
             </label>
           </div>
-          <p className="mt-2 text-xs text-muted">Length is on most checkup summaries. Nothing you enter here is saved.</p>
+          <p className="mt-2 text-xs text-muted">Nothing you enter here is saved.</p>
         </details>
         <div><button className={btnCls} type="submit">Show sizes</button></div>
       </form>
@@ -98,7 +98,7 @@ export default async function SizeTimelinePage({ searchParams }: { searchParams:
             ? <p className="text-lg">Next size: <b className="text-accent">{sizeName(next.size)}</b>, likely around <b>{monthYear(next.date)}</b>.</p>
             : <p className="text-lg">Likely to stay in <b className="text-accent">{sizeName(transition(chartF).now)}</b> for a while.</p>}
           <ForecastChart f={chartF} sex={personal.sex} offset={0} sizeLabel={sizeName} />
-          <p className="text-xs text-muted">An estimate from one measurement, using the WHO growth standard and a standard US size chart. A second checkup makes it sharper.</p>
+          <p className="text-xs text-muted">An estimate from one measurement, using the WHO growth standard and a standard US size chart. Adding another height later makes it sharper.</p>
         </section>
       )}
       {!born && <TimelineSample full />}
@@ -119,7 +119,7 @@ export default async function SizeTimelinePage({ searchParams }: { searchParams:
           <p className="text-sm text-muted">Typical ages from the size chart. Babies grow at their own pace, so check fit before buying ahead.</p>
           <section className="flex flex-col gap-2 rounded-xl bg-accent p-4 text-accent-ink">
             <b>{personal ? 'Save this forecast' : 'Save this and track what you have'}</b>
-            <span className="text-sm opacity-90">{personal ? 'Add each checkup and the forecast stays up to date, with a shopping list for every size.' : 'A free account keeps these dates, turns them into goals for each size, and shows what to buy and when.'}</span>
+            <span className="text-sm opacity-90">{personal ? 'Add their height as they grow and the forecast stays up to date, with a shopping list for every size.' : 'A free account keeps these dates, turns them into goals for each size, and shows what to buy and when.'}</span>
             <div><Link className="inline-flex h-10 items-center rounded-full bg-accent-ink px-4 text-sm font-bold text-accent" href="/signup">Create a free account</Link></div>
           </section>
         </>

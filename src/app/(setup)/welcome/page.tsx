@@ -237,7 +237,7 @@ export default async function WelcomePage({ searchParams }: { searchParams: Prom
                 )}
                 <label className={labelCls}>Length (inches)
                   <input className={inputCls} type="number" name="length" min={10} max={60} step="0.25" inputMode="decimal" required />
-                  <span className="text-xs">From the latest checkup is fine. You can add more later on the Forecast page.</span>
+                  <span className="text-xs">A recent height is fine. You can add more later on the Forecast page.</span>
                 </label>
                 <label className={labelCls}>Measured on
                   <input className={inputCls} type="date" name="date" defaultValue={todayIso()} max={todayIso()} required />

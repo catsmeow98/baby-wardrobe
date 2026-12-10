@@ -107,7 +107,7 @@ export default async function CalculatorPage({ searchParams }: { searchParams: P
                 <input className={`${inputCls} w-44`} type="date" name="on" defaultValue={today} max={today} />
               </label>
             </div>
-            <p className="mt-2 text-xs text-muted">Length is on most checkup summaries. The months then come from your baby&apos;s growth, not just age. Nothing you enter here is saved.</p>
+            <p className="mt-2 text-xs text-muted">The months then come from your baby&apos;s growth, not just age. Nothing you enter here is saved.</p>
           </details>
           <div><button className={btnCls} type="submit">Start</button></div>
         </form>

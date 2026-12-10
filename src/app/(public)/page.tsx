@@ -67,7 +67,7 @@ export default async function Landing() {
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
           {([
-            ['/size-timeline', 'calendar', 'Map it out', 'Sizes by month, from a birth date or a recent checkup', <TimelineSample key="t" />],
+            ['/size-timeline', 'calendar', 'Map it out', 'Sizes by month, from a birth date or their height', <TimelineSample key="t" />],
             ['/calculator', 'list', 'Make a shopping list', 'How many of each, for this size and the next', <ChecklistSample key="c" />],
           ] as const).map(([href, icon, title, line, sample]) => (
             <Link key={href} href={href} className={`${card} group flex flex-col gap-4 p-5 transition hover:border-accent hover:shadow-sm`}>
@@ -158,7 +158,7 @@ export default async function Landing() {
           {([
             ['Is my family’s information private?', 'Your account’s information is only visible to you. You can download everything or delete your account at any time in Settings.'],
             ['What happens after the 14-day trial?', 'You move to the free plan unless you subscribe. Nothing is deleted: anything over the free limits stays visible, you just can’t add more.'],
-            ['Does it work for twins and siblings?', 'Yes. Kids in the same size share one plan, and outgrown clothes count toward a younger child as hand-downs. More than one child is part of Premium.'],
+            ['Does it work for twins and siblings?', 'Yes. Kids in the same size at the same time can share one shopping list, and outgrown clothes count toward a younger child as hand-downs. More than one child is part of Premium.'],
             ['Our older clothes are packed away. Can I still start?', 'Yes. Start with what your kids wear now. The size timeline and goals work before you add anything, and you can add stored clothes one size at a time.'],
             ['What sizes does it cover?', 'Newborn through 5T, on a standard US size chart.'],
             ['Is there an app?', 'It works in any phone or computer browser today. Android and iPhone apps are on the way.'],

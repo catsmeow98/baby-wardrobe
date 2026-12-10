@@ -22,20 +22,20 @@ export const PLAN_PERKS = {
   free: {
     tagline: 'One child, always one size ahead',
     perks: [
-      ['Know what to buy next', 'A shopping list for the size they wear now and the next one.'],
-      ['See the next size coming', 'A growth forecast from their checkups, and reminders before each move up.'],
-      ['Track one closet', `Up to ${FREE_LIMITS.items} pieces, with photos.`],
-      ['Follow your orders', 'Check deliveries into the closet as they arrive.'],
+      ['Shopping list for this size and the next', 'Know exactly what to buy before they outgrow what fits.'],
+      ['Size forecast', 'See when they\u2019re likely to move up a size from their growth, with a reminder before each move.'],
+      [`Closet for one child, up to ${FREE_LIMITS.items} pieces`, 'See what they have in each size, with photos, so you don\u2019t buy doubles.'],
+      ['Cart', 'Add pieces to your cart as you shop, with a reminder to photograph new items after they arrive.'],
     ],
   },
   premium: {
     tagline: 'For siblings and planning further ahead',
     perks: [
-      ['Every child in one closet', 'Twins share one plan, and outgrown clothes count toward a younger child.'],
-      ['Buy ahead on sales', 'Goals and lists for every size, sorted by when you need them.'],
-      ['No closet limit', 'Room for packed-away bins and bags of hand-me-downs.'],
-      ['Outfits', 'Mix and match pieces and see which outfits fit each child today.'],
-      ['Shopping history', 'Every order and store trip, with the pieces and photos from each.'],
+      ['More than one child', 'Keep everyone in one closet. Kids in the same size at the same time can share a shopping list, and outgrown clothes count toward a younger child.'],
+      ['Goals and shopping list for every size', 'Buy ahead on sales and out of season, sorted by when you\u2019ll need each piece.'],
+      ['Unlimited closet', 'Room for packed-away bins and bags of hand-me-downs.'],
+      ['Outfit builder', 'Mix and match pieces and see which outfits fit each child today.'],
+      ['Shopping history', 'Look back at every order and store trip, with the pieces and photos from each.'],
     ],
   },
 } as const;
