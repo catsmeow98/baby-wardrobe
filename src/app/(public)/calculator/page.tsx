@@ -5,7 +5,7 @@ import { ShoppingListCards } from '@/components/shopping-list-cards';
 import { PrintSheet } from '@/components/print-sheet';
 import { btnCls, btnGhostCls, inputCls } from '@/components/ui';
 import { ShoppingListSample } from '@/components/samples';
-import { DRESSY_KEY, DRESSY_LABEL, SURVEY_SIZES, allTogether, answersToParams, defaultGearOptions, defaultOptions, displaySize, forecast, parseAnswers, seasonForSize, sizeSpans, suggestAll, transition, windowFromDates, type Sex } from '@/lib/domain';
+import { SURVEY_SIZES, allTogether, answersToParams, defaultGearOptions, defaultOptions, displaySize, forecast, parseAnswers, seasonForSize, simplifyRows, sizeSpans, suggestAll, transition, windowFromDates, type Sex } from '@/lib/domain';
 
 export const metadata: Metadata = {
   title: 'How many baby clothes do you need?',
@@ -61,20 +61,14 @@ export default async function CalculatorPage({ searchParams }: { searchParams: P
   }, born ? Number(born.slice(5, 7)) - 1 : new Date().getUTCMonth(), plan.length ? plan : [0, 1]);
   if (plan.length) answers.sizes = plan;
   if (born) answers.birthMonth = Number(born.slice(5, 7)) - 1;
-  // A typical list (nothing tailored yet): the dressy outfit is just "Dressy outfit", left to the parent, and there's a
-  // layer to go over outfits: a cardigan for the smallest sizes, a light jacket after that, plus a hoodie for toddlers. No
-  // weather is assumed, so nothing warmer. Tailoring starts from the same and can change it.
-  if (first(sp.touched) === undefined) {
-    for (const s of answers.sizes) {
-      answers.stages[s] = {
-        ...answers.stages[s],
-        dressy: [{ cats: [DRESSY_KEY], freq: '1-2' }],
-        gear: s <= 1 ? ['cardigan'] : s >= 6 ? ['jacket', 'pullover'] : ['jacket'],
-      };
-    }
-  }
-  const labels = { [DRESSY_KEY]: DRESSY_LABEL };
-  const results = suggestAll(answers, answers.sizes, (size) => windows[size]?.season ?? seasonForSize(answers.birthMonth, size), (size) => windows[size], labels);
+  // A typical list (nothing tailored yet) has a layer to go over outfits: a cardigan for the smallest sizes, a light
+  // jacket after that, plus a hoodie for toddlers. No weather is assumed, so nothing warmer. Tailoring starts from the same
+  // and can change it.
+  const typical = first(sp.touched) === undefined;
+  if (typical) for (const s of answers.sizes) answers.stages[s] = { ...answers.stages[s], gear: s <= 1 ? ['cardigan'] : s >= 6 ? ['jacket', 'pullover'] : ['jacket'] };
+  const counted = suggestAll(answers, answers.sizes, (size) => windows[size]?.season ?? seasonForSize(answers.birthMonth, size), (size) => windows[size]);
+  // Until it's tailored, the list keeps it simple: bodysuits, tops, and pants or shorts, without sleeve lengths.
+  const results = typical ? counted.map(simplifyRows) : counted;
 
   // The same answers, handed to the signed-in survey so nothing has to be typed twice.
   const signupHref = `/signup?next=${encodeURIComponent(`/survey?${answersToParams(answers).toString()}`)}`;
@@ -86,14 +80,14 @@ export default async function CalculatorPage({ searchParams }: { searchParams: P
   // This list as it stands (details and any answers), without the screen switch.
   const here = new URLSearchParams();
   for (const [k, v] of Object.entries(sp)) if (k !== 'view' && v !== undefined) for (const x of Array.isArray(v) ? v : [v]) here.append(k, x);
-  const tailored = first(sp.touched) !== undefined;
+  const tailored = !typical;
   const tailorHref = `/calculator?${new URLSearchParams([...here, ['view', 'tailor']]).toString()}`;
 
   // Tailoring: the same step-by-step questions as the signed-in survey, for these two sizes, then back to the list.
   if (cur !== null && first(sp.view) === 'tailor') {
     const initial = { ...answers, groups: answers.groups ?? allTogether(answers.sizes) };
     return (
-      <SurveyWizard initial={initial} options={[...defaultOptions(), { key: DRESSY_KEY, name: DRESSY_LABEL, group: 'Outfits' }]} gearOptions={defaultGearOptions()} windows={windows} currentSize={cur}
+      <SurveyWizard initial={initial} options={defaultOptions()} gearOptions={defaultGearOptions()} windows={windows} currentSize={cur}
         monthClasses={null} placeName={null} hasBirthDate back={`/calculator?${here.toString()}`} publicList={`/calculator?${base.toString()}`} />
     );
   }

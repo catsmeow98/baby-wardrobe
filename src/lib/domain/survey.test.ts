@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   CATEGORY_NAMES, CAT_KEYS, FREQ_KEYS, SURVEY_SIZES, answersToParams, comboToString, defaultAnswers, defaultSizes, defaultStages, gearQty, monthClass, parseAnswers,
-  parseCombo, laterSizes, weekCover, copyAnswers, effectiveStages, normalizeGroups, typicalFor, seasonForSize, seasonOfMonth, sizeWindow, suggest, suggestAll, suggestGear, type Answers, type Combo, type Freq,
+  parseCombo, laterSizes, weekCover, copyAnswers, effectiveStages, normalizeGroups, typicalFor, simplifyRows, seasonForSize, seasonOfMonth, sizeWindow, suggest, suggestAll, suggestGear, type Answers, type Combo, type Freq,
 } from './survey';
 
 const base = (): Answers => defaultAnswers(0);
@@ -519,4 +519,14 @@ test('typical routines: socks every day outside sleepers, short and long sleeves
   assert.deepEqual(typicalFor(7).sleep[0].cats, ['pjs']);
   for (const s of [2, 3]) assert.ok(typicalFor(s).day.every((x) => !x.cats.includes('top') && !x.cats.includes('lst'))); // bodysuits under 9M
   for (const s of [7, 10]) { const k = typicalFor(s).day.flatMap((x) => x.cats); assert.ok(k.includes('shorts') && k.includes('pants')); }
+});
+
+test('simplifyRows puts bodysuits, tops and pants or shorts on one line each', () => {
+  const r = { size: 7, window: sizeWindow(0, 7), season: 'summer' as const, temp: null, notes: [], rows: [
+    { key: 'top', name: 'Short-sleeve top', qty: 4, why: '' }, { key: 'lst', name: 'Long-sleeve top', qty: 3, why: '' },
+    { key: 'pants', name: 'Pants', qty: 4, why: '' }, { key: 'shorts', name: 'Shorts', qty: 4, why: '' }, { key: 'socks', name: 'Socks', qty: 8, why: 'x' },
+  ] };
+  const s = simplifyRows(r);
+  assert.deepEqual(s.rows.map((x) => [x.name, x.qty]), [['Tops', 7], ['Pants or shorts', 8], ['Socks', 8]]);
+  assert.equal(r.rows[0].qty, 4); // the original is left alone
 });

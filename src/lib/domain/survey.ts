@@ -304,12 +304,6 @@ const TYPICAL: readonly StageAnswers[] = [
 export const typicalBand = (size: number): number => (size <= 1 ? 0 : size <= 3 ? 1 : size === 4 ? 2 : size === 5 ? 3 : size === 6 ? 4 : 5);
 export const typicalFor = (size: number): StageAnswers => cloneStage(TYPICAL[typicalBand(size)]);
 
-/**
- * The public shopping list's dressy outfit: one piece called "Dressy outfit", left to the parent to decide what it means.
- * It has an id like a person's own item type, so it isn't a built-in; in an account there is no such type and it's skipped.
- */
-export const DRESSY_KEY = '00000000-0000-4000-8000-000000d7e55e';
-export const DRESSY_LABEL = 'Dressy outfit';
 
 /**
  * Answers copied from a sibling onto this child's: the sibling's laundry, outfit changes, spares, weather and rounds, with
@@ -505,6 +499,30 @@ export interface Suggestion {
   qty: number;
   why: string;
 }
+/** On a typical list, pieces shown as one line each: sleeve length and pants or shorts are left to the parent. */
+const SIMPLE_LINES: readonly { keys: readonly CatKey[]; name: string; why: string }[] = [
+  { keys: ['sbs', 'lsb'], name: 'Bodysuits', why: 'Short or long sleeves, whatever suits your weather.' },
+  { keys: ['top', 'lst'], name: 'Tops', why: 'Short or long sleeves, whatever suits your weather.' },
+  { keys: ['pants', 'shorts'], name: 'Pants or shorts', why: 'Whatever suits your weather.' },
+];
+
+/**
+ * A size's suggestion with bodysuits, tops, and pants or shorts each on one line (counts added together), for a list that
+ * hasn't been tailored yet. Everything else is unchanged.
+ */
+export function simplifyRows(r: SizeSuggestion): SizeSuggestion {
+  const rows: Suggestion[] = [];
+  for (const x of r.rows) {
+    const line = SIMPLE_LINES.find((l) => (l.keys as readonly string[]).includes(x.key));
+    if (!line) { rows.push(x); continue; }
+    const key = line.keys[0];
+    const have = rows.find((y) => y.key === key);
+    if (have) have.qty += x.qty;
+    else rows.push({ ...x, key, name: line.name, qty: x.qty, why: line.why });
+  }
+  return { ...r, rows };
+}
+
 export interface SizeSuggestion {
   size: number;
   window: SizeWindow;
