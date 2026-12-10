@@ -284,7 +284,7 @@ export default async function ShoppingPage({ searchParams }: { searchParams: Pro
             {many && <NavSelect label="Whose" value={kidF?.id ?? ''}
               options={[{ value: '', label: 'All children', href: needHref({ kid: null }) }, ...ctx.children.map((c) => ({ value: c.id, label: c.name, href: needHref({ kid: c.id }) }))]} />}
             {mode === 'shop' && !ctx.plan.premium && (
-              <PremiumLock title="Needed by" what="Plan further ahead: what's needed in the next 3 months, the next 6, or every size to come, for sales and buying out of season."
+              <PremiumLock title="Needed by" what="See what you'll need in the next 3 or 6 months, or for every size ahead, so you can buy on sale and out of season."
                 className="flex h-10 w-full items-center justify-between rounded-full border border-line bg-surface px-3 text-sm">This size and next <Crown /></PremiumLock>
             )}
             {mode === 'shop' && ctx.plan.premium && <NavSelect label="Needed by" value={whenKey} base="3"

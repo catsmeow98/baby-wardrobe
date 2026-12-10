@@ -216,7 +216,7 @@ export default async function ClosetPage({ searchParams }: { searchParams: Promi
         <div className="flex shrink-0 gap-2">
           {filtered.length > 0 && <SelectToggle />}
           {!ctx.plan.premium && rows.length >= FREE_LIMITS.items
-            ? <PremiumLock title="Add more items" what={`The free plan holds ${FREE_LIMITS.items} closet items. Premium has no limit.`} className="flex h-10 items-center gap-1.5 rounded-[10px] border border-line bg-surface px-3.5 text-sm font-bold">+ Add <Crown /></PremiumLock>
+            ? <PremiumLock title="Add more items" what={`The free plan holds ${FREE_LIMITS.items} pieces. Premium has no limit, with room for packed-away bins and bags of hand-me-downs.`} className="flex h-10 items-center gap-1.5 rounded-[10px] border border-line bg-surface px-3.5 text-sm font-bold">+ Add <Crown /></PremiumLock>
             : <Link className="flex h-10 items-center rounded-[10px] bg-accent px-3.5 text-sm font-bold text-accent-ink" href={`/closet/bulk?back=${bk}`}>+ Add</Link>}
         </div>
       </div>

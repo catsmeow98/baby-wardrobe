@@ -35,7 +35,7 @@ export default async function EditOutfitPage({ params, searchParams }: { params:
         <FormMessage error={error} />
         {outfit.notes && <p className="text-muted">{outfit.notes as string}</p>}
         <div className="max-w-sm"><OutfitCollage items={mine} /></div>
-        <UpgradeLine what="Editing outfits and making new ones is part of Premium." />
+        <UpgradeLine what="Premium lets you edit outfits and make new ones, and shows which fit each child today." />
         <details className="text-sm">
           <summary className="cursor-pointer text-muted">Delete this outfit</summary>
           <form action={deleteOutfit} className="mt-2 flex flex-col gap-2">

@@ -17,6 +17,29 @@ export interface Plan {
 export const FREE_LIMITS = { children: 1, items: 100, outfits: 0 } as const;
 export const PRICE = { month: 5, year: 50 } as const;
 
+/** What each plan gets you, said as results. One list for the landing page and Settings, so they never disagree. */
+export const PLAN_PERKS = {
+  free: {
+    tagline: 'One child, always one size ahead',
+    perks: [
+      ['Know what to buy next', 'A shopping list for the size they wear now and the next one.'],
+      ['See the next size coming', 'A growth forecast from their checkups, and reminders before each move up.'],
+      ['Track one closet', `Up to ${FREE_LIMITS.items} pieces, with photos.`],
+      ['Follow your orders', 'Check deliveries into the closet as they arrive.'],
+    ],
+  },
+  premium: {
+    tagline: 'For siblings and planning further ahead',
+    perks: [
+      ['Every child in one closet', 'Twins share one plan, and outgrown clothes count toward a younger child.'],
+      ['Buy ahead on sales', 'Goals and lists for every size, sorted by when you need them.'],
+      ['No closet limit', 'Room for packed-away bins and bags of hand-me-downs.'],
+      ['Outfits', 'Mix and match pieces and see which outfits fit each child today.'],
+      ['Shopping history', 'Every order and store trip, with the pieces and photos from each.'],
+    ],
+  },
+} as const;
+
 export interface PlanRow { plan: Tier; trial_ends_at: string | null; paid_until: string | null; kept_child_id: string | null }
 
 /** A plan from its row. No row (the database not updated yet) counts as Premium, so nothing locks by mistake. */

@@ -269,7 +269,7 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
         {allowedSizes ? (
           <p className="flex flex-wrap items-center gap-1.5 text-xs text-muted">
             The free plan sets goals for the size baby wears now and the next one. When baby moves up, the next size opens.
-            <PremiumLock title="Plan every size" what="Set goals for every size ahead, for sales, hand-downs and buying out of season." className="inline-flex items-center gap-1 font-bold text-accent">Plan every size <Crown /></PremiumLock>
+            <PremiumLock title="Plan every size" what="Set goals for sizes further ahead, so you can buy on sale, shop out of season and plan for hand-downs." className="inline-flex items-center gap-1 font-bold text-accent">Plan every size <Crown /></PremiumLock>
           </p>
         ) : (
           <>
@@ -441,7 +441,7 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
             </div>
           )}
           {list.some((x) => x.cats.length > 0) && !premium && (
-            <PremiumLock title="Swap items in cold weather" what="Say what changes in cool and cold months, like long sleeves for short, and the counts follow the months each size is worn."
+            <PremiumLock title="Swap items in cold weather" what="Tell us what changes in colder months, like long sleeves instead of short, and the counts follow the months each size is worn."
               className="flex items-center justify-between gap-2 rounded-xl border border-line bg-surface p-3 text-left font-semibold text-ink">Swap items in cold weather? <Crown /></PremiumLock>
           )}
           {list.some((x) => x.cats.length > 0) && premium && !monthClasses && (

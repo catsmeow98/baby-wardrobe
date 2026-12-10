@@ -5,7 +5,7 @@ import { getContext } from '@/lib/context';
 import { FormMessage } from '@/components/form-message';
 import { PopupSheet } from '@/components/popup-sheet';
 import { Crown, PremiumLock } from '@/components/premium';
-import { FREE_LIMITS, PRICE, canEditChild } from '@/lib/plan';
+import { FREE_LIMITS, PLAN_PERKS, PRICE, canEditChild } from '@/lib/plan';
 import { todayIso } from '@/lib/forecast-data';
 import { safeNext } from '@/lib/auth/redirect';
 import { btnCls, btnGhostCls, inputCls, labelCls } from '@/components/ui';
@@ -150,9 +150,17 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           </p>
           <p className="text-sm text-muted">
             {ctx.plan.tier === 'trial' ? `${ctx.plan.trialDaysLeft} day${ctx.plan.trialDaysLeft === 1 ? '' : 's'} left. After that, the free plan: one child and ${FREE_LIMITS.items} closet items. Nothing is deleted.`
-              : ctx.plan.tier === 'free' ? `One child and ${FREE_LIMITS.items} closet items. Premium adds more children, no item limit, outfits, goals for every size, the Needed by filter and shopping history.`
+              : ctx.plan.tier === 'free' ? `${PLAN_PERKS.free.tagline}: one child and up to ${FREE_LIMITS.items} closet pieces.`
               : 'Everything is on.'}
           </p>
+          {ctx.plan.tier !== 'premium' && (
+            <div className="flex flex-col gap-1.5 border-t border-line pt-3">
+              <p className="text-sm font-bold">{ctx.plan.tier === 'trial' ? 'What Premium gives you' : 'Premium adds'}</p>
+              <ul className="flex flex-col gap-1.5 text-sm">
+                {PLAN_PERKS.premium.perks.map(([t, d]) => <li key={t} className="flex items-start gap-2"><Crown className="mt-0.5" /><span><b>{t}.</b> <span className="text-muted">{d}</span></span></li>)}
+              </ul>
+            </div>
+          )}
           {ctx.plan.tier !== 'premium' && (
             <div className="flex flex-col gap-2 border-t border-line pt-3">
               <div className="grid grid-cols-2 gap-2">
@@ -267,7 +275,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         {/* Adding a child opens over the page: the essentials first, the rest under More details. */}
         <div>
           {!ctx.plan.premium && ctx.children.length >= FREE_LIMITS.children ? (
-            <PremiumLock title="Add a child" what="Premium adds brothers and sisters to one shared closet, with twins counted together and hand-downs between children."
+            <PremiumLock title="Add a child" what="Add brothers and sisters to one shared closet. Twins share one plan, and outgrown clothes count toward a younger child."
               className={`${btnGhostCls} inline-flex items-center gap-1.5`}>+ Add a child <Crown /></PremiumLock>
           ) : (
           <PopupSheet label="Add a child" button="+ Add a child" buttonClass={btnCls} defaultOpen={Boolean(dest) || add === '1' || ctx.children.length === 0}>

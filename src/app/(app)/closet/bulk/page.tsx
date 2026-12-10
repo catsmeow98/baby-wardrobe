@@ -78,7 +78,7 @@ export default async function BulkPage({ searchParams }: { searchParams: Promise
           <Link href={back} className="text-sm text-accent underline">← Back</Link>
           <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-4">
             <h1 className="flex items-center gap-2 font-display text-xl font-bold">Your closet is full on the free plan <Crown /></h1>
-            <UpgradeLine what={`The free plan holds ${FREE_LIMITS.items} closet items, and you have ${count}. Premium has no limit; everything you have stays either way.`} />
+            <UpgradeLine what={`The free plan holds ${FREE_LIMITS.items} pieces, and you have ${count}. Premium has no limit, with room for packed-away bins and hand-me-downs. Everything you have stays either way.`} />
           </section>
         </>
       );

@@ -64,13 +64,13 @@ export default async function OutfitsPage({ searchParams }: { searchParams: Prom
       <div className="flex items-center justify-between gap-3">
         <h1 className="font-display text-2xl font-bold">Outfits</h1>
         {!ctx.plan.premium
-          ? <PremiumLock title="Outfits" what="Mix and match closet pieces into outfits, and see which ones fit each child right now." className={`${btnCls} inline-flex items-center gap-1.5`}>+ New <Crown /></PremiumLock>
+          ? <PremiumLock title="Outfits" what="Mix and match closet pieces into outfits for daycare, outings and photos, and see which ones fit each child today." className={`${btnCls} inline-flex items-center gap-1.5`}>+ New <Crown /></PremiumLock>
           : <Link className={btnCls} href="/outfits/new">+ New</Link>}
       </div>
       <FormMessage error={sp.error} message={sp.ok} />
       {!ctx.plan.premium && outfits.length > 0 && <p className="text-sm text-muted">Your outfits stay here to look at. Making and editing outfits is part of Premium.</p>}
       {!ctx.plan.premium && outfits.length === 0 && (
-        <PremiumPreview title="Outfits" what="Mix and match closet pieces into outfits, and see which ones fit each child right now." note="Sample outfits">
+        <PremiumPreview title="Outfits" what="Mix and match closet pieces into outfits for daycare, outings and photos, and see which ones fit each child today." note="Sample outfits">
           <ul className="grid grid-cols-2 gap-2.5">
             {SAMPLE_OUTFITS.map((o) => (
               <li key={o.name} className="flex flex-col gap-1.5 rounded-xl border border-line bg-surface p-2.5">
