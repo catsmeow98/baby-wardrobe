@@ -2,6 +2,8 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { z } from 'zod';
 import { getContext } from '@/lib/context';
+import { OutfitCollage } from '@/components/outfit-collage';
+import { UpgradeLine } from '@/components/premium';
 import { FormMessage } from '@/components/form-message';
 import { OutfitBuilder } from '@/components/outfit-builder';
 import type { ItemRow } from '@/lib/db';
@@ -23,6 +25,28 @@ export default async function EditOutfitPage({ params, searchParams }: { params:
     ctx.supabase.from('inventory_items').select('*').in('child_id', ctx.children.map((c) => c.id)).order('created_at', { ascending: false }),
   ]);
   const items = await pickItems(ctx, (rows ?? []) as ItemRow[]);
+  if (!ctx.plan.premium) {
+    // Free: outfits made earlier (on a trial) stay to look at; making and editing them is Premium.
+    const ids = ((links ?? []) as { item_id: string }[]).map((l) => l.item_id);
+    const mine = ids.map((i) => items.find((x) => x.id === i)).filter((x): x is NonNullable<typeof x> => Boolean(x));
+    return (
+      <>
+        <h1 className="font-display text-2xl font-bold [overflow-wrap:anywhere]">{outfit.name as string}</h1>
+        <FormMessage error={error} />
+        {outfit.notes && <p className="text-muted">{outfit.notes as string}</p>}
+        <div className="max-w-sm"><OutfitCollage items={mine} /></div>
+        <UpgradeLine what="Editing outfits and making new ones is part of Premium." />
+        <details className="text-sm">
+          <summary className="cursor-pointer text-muted">Delete this outfit</summary>
+          <form action={deleteOutfit} className="mt-2 flex flex-col gap-2">
+            <input type="hidden" name="id" value={id} />
+            <p className="text-muted">This deletes the outfit only. The items stay in the closet.</p>
+            <div><button className="rounded-lg bg-bad-soft px-3 py-1.5 font-bold text-bad" type="submit">Delete outfit</button></div>
+          </form>
+        </details>
+      </>
+    );
+  }
   return (
     <>
       <h1 className="font-display text-2xl font-bold">Edit outfit</h1>

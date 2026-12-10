@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { redirect } from 'next/navigation';
 import { getContext } from '@/lib/context';
 import { FormMessage } from '@/components/form-message';
 import { NoChild } from '@/components/no-child';
@@ -13,6 +14,7 @@ export default async function NewOutfitPage({ searchParams }: { searchParams: Pr
   const { error } = await searchParams;
   const ctx = await getContext();
   if (!ctx.active) return <NoChild />;
+  if (!ctx.plan.premium) redirect('/outfits');
   const { data } = await ctx.supabase.from('inventory_items').select('*').in('child_id', ctx.children.map((c) => c.id)).order('created_at', { ascending: false });
   const items = await pickItems(ctx, (data ?? []) as ItemRow[]);
   return (

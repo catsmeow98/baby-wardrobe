@@ -14,7 +14,7 @@ export interface Plan {
   keptChildId: string | null;
 }
 
-export const FREE_LIMITS = { children: 1, items: 50, outfits: 5 } as const;
+export const FREE_LIMITS = { children: 1, items: 100, outfits: 0 } as const;
 export const PRICE = { month: 5, year: 50 } as const;
 
 export interface PlanRow { plan: Tier; trial_ends_at: string | null; paid_until: string | null; kept_child_id: string | null }
@@ -40,6 +40,6 @@ export function canEditChild(plan: Plan, childIds: readonly string[], childId: s
   return childId === kept;
 }
 
-/** A free limit hit in the database comes back as its own message ("Free accounts hold 50 closet items…"). */
+/** A free limit hit in the database comes back as its own message ("Free accounts hold 100 closet items…"). */
 export const limitMessage = (e: { message?: string; hint?: string } | null | undefined): string | null =>
   e?.hint?.startsWith('premium:') || e?.message?.includes('Premium') ? e!.message ?? null : null;

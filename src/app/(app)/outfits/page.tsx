@@ -8,13 +8,21 @@ import { btnCls } from '@/components/ui';
 import type { ItemRow } from '@/lib/db';
 import { pickItems } from '@/lib/outfit-data';
 import { Initial, initialsCls } from '@/components/initial';
-import { Crown, PremiumLock } from '@/components/premium';
-import { FREE_LIMITS } from '@/lib/plan';
+import { Crown, PremiumLock, PremiumPreview } from '@/components/premium';
+import type { PickItem } from '@/lib/outfit-data';
 import { toInventory } from '@/lib/context';
 import { canWear, fitStateFor } from '@/lib/domain';
 import { initialOf } from '@/lib/household-data';
 
 export const metadata: Metadata = { title: 'Outfits' };
+
+const sample = (name: string, icon: string, color: string): PickItem =>
+  ({ id: name, name, typeId: '', typeName: name, groupId: '', icon, color, photoUrl: null, cutout: false, warn: null });
+/** Made-up outfits for the free plan's preview. */
+const SAMPLE_OUTFITS = [
+  { name: 'Park day', items: [sample('Tee', 'top', 'yellow'), sample('Shorts', 'shorts', 'blue')] },
+  { name: 'Cozy Sunday', items: [sample('Sweater', 'sweater', 'green'), sample('Leggings', 'leggings', 'gray')] },
+];
 
 export default async function OutfitsPage({ searchParams }: { searchParams: Promise<{ error?: string; ok?: string; who?: string }> }) {
   const sp = await searchParams;
@@ -55,11 +63,25 @@ export default async function OutfitsPage({ searchParams }: { searchParams: Prom
     <>
       <div className="flex items-center justify-between gap-3">
         <h1 className="font-display text-2xl font-bold">Outfits</h1>
-        {!ctx.plan.premium && outfits.length >= FREE_LIMITS.outfits
-          ? <PremiumLock title="More outfits" what={`The free plan has ${FREE_LIMITS.outfits} outfits. Premium has no limit.`} className={`${btnCls} inline-flex items-center gap-1.5`}>+ New <Crown /></PremiumLock>
+        {!ctx.plan.premium
+          ? <PremiumLock title="Outfits" what="Mix and match closet pieces into outfits, and see which ones fit each child right now." className={`${btnCls} inline-flex items-center gap-1.5`}>+ New <Crown /></PremiumLock>
           : <Link className={btnCls} href="/outfits/new">+ New</Link>}
       </div>
       <FormMessage error={sp.error} message={sp.ok} />
+      {!ctx.plan.premium && outfits.length > 0 && <p className="text-sm text-muted">Your outfits stay here to look at. Making and editing outfits is part of Premium.</p>}
+      {!ctx.plan.premium && outfits.length === 0 && (
+        <PremiumPreview title="Outfits" what="Mix and match closet pieces into outfits, and see which ones fit each child right now." note="Sample outfits">
+          <ul className="grid grid-cols-2 gap-2.5">
+            {SAMPLE_OUTFITS.map((o) => (
+              <li key={o.name} className="flex flex-col gap-1.5 rounded-xl border border-line bg-surface p-2.5">
+                <OutfitCollage items={o.items} />
+                <span className="font-bold leading-tight">{o.name}</span>
+                <span className="text-xs text-muted">{o.items.length} pieces · fits</span>
+              </li>
+            ))}
+          </ul>
+        </PremiumPreview>
+      )}
       {outfits.length > 0 && (
         <nav aria-label="Show outfits" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
           <Link href="/outfits" aria-current={who === 'all' ? 'true' : undefined} className={chip(who === 'all')}>All outfits</Link>
@@ -74,7 +96,7 @@ export default async function OutfitsPage({ searchParams }: { searchParams: Prom
           ))}
         </nav>
       )}
-      {outfits.length === 0 ? (
+      {outfits.length === 0 ? (!ctx.plan.premium ? null :
         <div className="rounded-xl border border-dashed border-line p-8 text-center text-muted">No outfits yet. Mix and match closet items into your first one; outfits don&apos;t count toward goals.</div>
       ) : shown.length === 0 ? (
         <div className="rounded-xl border border-dashed border-line p-8 text-center text-muted">{whoKid ? `No outfit fits ${whoKid.name} right now.` : 'No outfit fits right now.'}</div>

@@ -127,7 +127,7 @@ export default async function ShoppingPage({ searchParams }: { searchParams: Pro
   const tabs: { key: string; label: React.ReactNode; href: string; on: boolean }[] = [
     { key: 'shop', label: `Shop${needCount ? ` · ${needCount}` : ''}`, href: needHref({ mode: '', all: false }), on: tab === 'need' && mode === 'shop' },
     { key: 'goals', label: 'Goals', href: needHref({ mode: 'goals' }), on: tab === 'need' && mode === 'goals' },
-    { key: 'orders', label: ctx.plan.premium ? `Orders${orders.length ? ` · ${orders.length}` : ''}` : <span className="inline-flex items-center gap-1">Orders <Crown /></span>, href: '/shopping?tab=orders', on: tab === 'orders' },
+    { key: 'orders', label: `Orders${orders.length ? ` · ${orders.length}` : ''}`, href: '/shopping?tab=orders', on: tab === 'orders' },
     { key: 'history', label: ctx.plan.premium ? 'History' : <span className="inline-flex items-center gap-1">History <Crown /></span>, href: '/shopping?tab=history', on: tab === 'history' },
   ];
   const allSizes = ctx.sizes.map((z) => ({ sizeId: z.id, label: sizeName(z) }));
@@ -310,17 +310,17 @@ export default async function ShoppingPage({ searchParams }: { searchParams: Pro
         />
       )}
 
-      {(tab === 'orders' || tab === 'history') && !ctx.plan.premium && (
-        // Orders and History are Premium: a preview with sample orders.
-        <PremiumPreview title={tab === 'orders' ? 'Orders' : 'History'} what="Check out from the cart, track what you ordered, check it in as it arrives, and see what you bought before." note="Sample orders">
+      {tab === 'history' && !ctx.plan.premium && (
+        // History is Premium: a preview with sample entries. Orders are on every plan.
+        <PremiumPreview title="History" what="See everything you bought before, by order and store trip, with the pieces and photos from each." note="Sample history">
           <ul className="text-sm">
-            <li className="flex justify-between border-b border-line py-2"><span>Online order · 8 pieces</span><span>3 of 8 here</span></li>
+            <li className="flex justify-between border-b border-line py-2"><span>Online order · 8 pieces</span><span>Arrived</span></li>
             <li className="flex justify-between border-b border-line py-2"><span>Store trip · 5 pieces</span><span>Received</span></li>
             <li className="flex justify-between py-2"><span>Hand-me-down bag · 12 pieces</span><span>Checked in</span></li>
           </ul>
         </PremiumPreview>
       )}
-      {tab === 'orders' && ctx.plan.premium && (orders.length === 0 ? (
+      {tab === 'orders' && (orders.length === 0 ? (
         <p className="rounded-xl border border-dashed border-line p-6 text-center text-muted">Nothing on order. Put things in the cart on Need, then Check out and Mark ordered.</p>
       ) : orders.map((o) => {
         const total = o.lines.reduce((t, l) => t + l.ordered, 0);

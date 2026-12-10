@@ -22,12 +22,11 @@ begin
   perform t.ok(not public.has_premium(auth.uid()), 'free is not Premium');
   perform t.ok((select count(*) from public.children) = 2, 'children added during the trial stay');
   perform t.fails($q$insert into public.children (name) values ('Three')$q$, 'free cannot add another child', 'P0001');
-  for i in 1..50 loop
+  for i in 1..100 loop
     insert into public.inventory_items (child_id, category_id, name) select c1, id, 'Piece' from public.categories where owner_id is null limit 1;
   end loop;
-  perform t.fails(format($q$insert into public.inventory_items (child_id, category_id, name) select %L, id, 'One too many' from public.categories where owner_id is null limit 1$q$, c1), 'free holds 50 items', 'P0001');
-  for i in 1..5 loop insert into public.outfits (name) values ('Outfit'); end loop;
-  perform t.fails($q$insert into public.outfits (name) values ('Sixth')$q$, 'free has 5 outfits', 'P0001');
+  perform t.fails(format($q$insert into public.inventory_items (child_id, category_id, name) select %L, id, 'One too many' from public.categories where owner_id is null limit 1$q$, c1), 'free holds 100 items', 'P0001');
+  perform t.fails($q$insert into public.outfits (name) values ('Outfit')$q$, 'outfits are Premium', 'P0001');
   perform public.keep_child(c2);
   perform t.ok((select kept_child_id from public.account_plans where user_id = auth.uid()) = c2, 'the person picks the child that stays editable');
   reset role;

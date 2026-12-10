@@ -149,8 +149,8 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
             {ctx.plan.tier !== 'free' && <Crown />}
           </p>
           <p className="text-sm text-muted">
-            {ctx.plan.tier === 'trial' ? `${ctx.plan.trialDaysLeft} day${ctx.plan.trialDaysLeft === 1 ? '' : 's'} left. After that, the free plan: one child, ${FREE_LIMITS.items} closet items and ${FREE_LIMITS.outfits} outfits. Nothing is deleted.`
-              : ctx.plan.tier === 'free' ? `One child, ${FREE_LIMITS.items} closet items and ${FREE_LIMITS.outfits} outfits. Premium adds more children, no limits, the time filter, orders, the growth chart and more.`
+            {ctx.plan.tier === 'trial' ? `${ctx.plan.trialDaysLeft} day${ctx.plan.trialDaysLeft === 1 ? '' : 's'} left. After that, the free plan: one child and ${FREE_LIMITS.items} closet items. Nothing is deleted.`
+              : ctx.plan.tier === 'free' ? `One child and ${FREE_LIMITS.items} closet items. Premium adds more children, no item limit, outfits, goals for every size, the Needed by filter and shopping history.`
               : 'Everything is on.'}
           </p>
           {ctx.plan.tier !== 'premium' && (

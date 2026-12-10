@@ -23,6 +23,7 @@ export async function saveOutfit(formData: FormData) {
   const v = parsed.data;
   const ctx = await getContext();
 
+  if (!ctx.plan.premium) return redirect('/outfits?error=' + encodeURIComponent('Making and editing outfits is part of Premium.'));
   if (!ctx.children.length) return fail('Add a child first.');
   if (id.success) {
     const { data: existing } = await ctx.supabase.from('outfits').select('id').eq('id', id.data).maybeSingle();

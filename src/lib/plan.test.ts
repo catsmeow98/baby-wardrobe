@@ -15,6 +15,6 @@ test('free: only the kept child (else the first) can be edited', () => {
   assert.equal(canEditChild(free, ['a', 'b'], 'a'), true);
   assert.equal(canEditChild(free, ['a', 'b'], 'b'), false);
   assert.equal(canEditChild({ ...free, keptChildId: 'b' }, ['a', 'b'], 'b'), true);
-  assert.equal(limitMessage({ message: 'Free accounts hold 50 closet items. Premium has no limit.', hint: 'premium:items' }), 'Free accounts hold 50 closet items. Premium has no limit.');
+  assert.equal(limitMessage({ message: 'Free accounts hold 100 closet items. Premium has no limit.', hint: 'premium:items' }), 'Free accounts hold 100 closet items. Premium has no limit.');
   assert.equal(limitMessage({ message: 'duplicate key' }), null);
 });
