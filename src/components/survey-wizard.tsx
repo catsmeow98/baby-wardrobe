@@ -13,6 +13,7 @@ import {
 import { buildSteps, nextSizeStart, previousSize, sizeStepId, startStepId } from '@/lib/survey-flow';
 import { saveSurveyDraft } from '@/app/(app)/survey/actions';
 import { ItemPicker } from '@/components/item-tiles';
+import { ComboEditor } from '@/components/combo-editor';
 import { ItemIcon } from '@/components/item-icon';
 import { btnCls as btnBase, btnGhostCls, inputCls, labelCls } from '@/components/ui';
 
@@ -432,18 +433,10 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
           {list.length === 0 && <p className="rounded-xl border border-dashed border-line p-4 text-sm text-muted">{occ === 'dressy' ? 'Nothing chosen. That is fine if baby does not wear dressy clothes.' : 'Nothing chosen yet, so typical clothes for this size will be used.'}</p>}
           <ul className="flex flex-col gap-3">
             {list.map((x, i) => (
-              <li key={i} className="flex flex-col gap-2 rounded-xl border border-line bg-surface p-3">
-                <div className="flex flex-wrap items-center gap-2">
-                  {x.cats.length === 0 && <span className="text-sm text-warn">No pieces chosen. Add some or remove this.</span>}
-                  {x.cats.map((k, n) => (
-                    <span key={k} className="flex items-center gap-2">
-                      {n > 0 && <span aria-hidden className="font-bold text-muted">+</span>}
-                      <span className="flex flex-col items-center gap-0.5 rounded-xl bg-accent-soft px-2.5 py-1.5 text-accent">
-                        <ItemIcon itemKey={k} group={groups[k]} size={28} /><span className="text-xs text-ink">{labels[k] ?? 'Item'}</span>
-                      </span>
-                    </span>
-                  ))}
-                </div>
+              <li key={`${step.id}-${i}-${list.length}`} className="flex flex-col gap-2 rounded-xl border border-line bg-surface p-3">
+                <ComboEditor cats={x.cats} options={options} max={MAX_PIECES} label={`Combination ${i + 1}`} startAdding={x.cats.length === 0}
+                  onChange={(cats) => setCombos(size, occ, (l) => l.map((y, j) => (j === i ? { ...y, cats } : y)))} />
+                {x.cats.length === 0 && <span className="text-sm text-warn">No pieces chosen. Add some or remove this combination.</span>}
                 <div className="flex flex-wrap items-center gap-3 text-sm">
                   <div role="radiogroup" aria-label="Days a week" className="flex w-full flex-wrap items-center gap-1.5">
                     <span className="mr-1 text-muted">Days a week</span>
@@ -455,8 +448,7 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
                       </button>
                     ))}
                   </div>
-                  <button type="button" className="underline" onClick={() => setPicking({ occ, index: i })}>Change pieces</button>
-                  <button type="button" className="text-bad underline" onClick={() => setCombos(size, occ, (l) => l.filter((_, j) => j !== i))}>Remove</button>
+                  <button type="button" className="text-bad underline" onClick={() => setCombos(size, occ, (l) => l.filter((_, j) => j !== i))}>Remove combination</button>
                 </div>
               </li>
             ))}
@@ -468,7 +460,7 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
           )}
           {list.length < MAX_COMBOS && (
             <div>
-              <button type="button" className={btnGhostCls} onClick={() => { setCombos(size, occ, (l) => [...l, { cats: [], freq: l.length ? '3-4' : '7' }]); setPicking({ occ, index: list.length }); }}>Add a combination</button>
+              <button type="button" className={btnGhostCls} onClick={() => setCombos(size, occ, (l) => [...l, { cats: [], freq: l.length ? '3-4' : '7' }])}>Add a combination</button>
             </div>
           )}
           {list.some((x) => x.cats.length > 0) && !premium && !fixedSizes && (
