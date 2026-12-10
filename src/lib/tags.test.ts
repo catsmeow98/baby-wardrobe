@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseTags } from './tags.ts';
+import { parseTags } from './tags';
 
 test('parseTags tidies, dedupes and merges shared tags', () => {
   assert.deepEqual(parseTags(JSON.stringify([' Christmas ', 'christmas', 'Hand-me-down', '', 3])), ['Christmas', 'Hand-me-down']);

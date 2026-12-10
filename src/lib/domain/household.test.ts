@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { canWear, handDowns, householdFit, householdProgress, poolTotals, whoCanWear, type HouseholdTiming } from './household';
-import { sizeSpans, spanLabel, spansOverlap } from './windows';
+import { sizeSpans, spanLabel, spansOverlap, type SizeSpan } from './windows';
 import { goalProgress } from './goals';
 import type { InventoryItem, ShoppingItem } from './types';
 
@@ -123,7 +123,7 @@ test('one swimsuit for 6-24M and three children in it at once (two sizes): two m
   const items = [item('suit', null, 1, 'swim', 3, 6)];
   const w = [{ id: 'A', wears: 'any' as const }, { id: 'B', wears: 'any' as const }, { id: 'C', wears: 'any' as const }];
   const now = { start: '2026-11-29', end: '2027-03-01', label: '' };
-  const timing: HouseholdTiming = { spans: new Map([['A', { 4: now }], ['B', { 6: now }], ['C', { 6: now }]]), from: new Map([['A', 4], ['B', 6], ['C', 6]]) };
+  const timing: HouseholdTiming = { spans: new Map<string, Record<number, SizeSpan>>([['A', { 4: now }], ['B', { 6: now }], ['C', { 6: now }]]), from: new Map([['A', 4], ['B', 6], ['C', 6]]) };
   const p = householdProgress(goals, items, [], w, timing);
   assert.equal(p.reduce((t, x) => t + x.remaining, 0), 2);
   assert.equal(p.reduce((t, x) => t + x.owned, 0), 1);

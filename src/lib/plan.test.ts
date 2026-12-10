@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { canEditChild, limitMessage, planFrom } from './plan.ts';
+import { canEditChild, limitMessage, planFrom } from './plan';
 
 const now = Date.parse('2026-12-01T12:00:00Z');
 test('plans: trial, paid, ended, and no row', () => {

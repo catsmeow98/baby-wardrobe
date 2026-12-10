@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { compactRange, tagFitText } from './fit-text.ts';
+import { compactRange, tagFitText } from './fit-text';
 
 test('compactRange joins sizes into one short range', () => {
   assert.equal(compactRange('6-9M', '9-12M'), '6-12M');

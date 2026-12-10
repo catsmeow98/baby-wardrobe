@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { reminderFor, snoozeUntil } from './goal-reminders.ts';
+import { reminderFor, snoozeUntil } from './goal-reminders';
 
 const base = { today: '2027-01-01', moveDate: '2027-05-01', hasGoals: false, goalsChanged: null, row: undefined };
 const row = (o: Partial<{ snoozed_until: string | null; reviewed_at: string | null }>) => ({ child_id: 'c', size_order: 5, snoozed_until: null, reviewed_at: null, ...o });

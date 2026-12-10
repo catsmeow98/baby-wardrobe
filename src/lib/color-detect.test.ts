@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { colorOfPixel, judge, pickColor } from './color-detect.ts';
+import { colorOfPixel, judge, pickColor } from './color-detect';
 
 test('names common clothing colors, including dim and pale ones from real photos', () => {
   const cases: [number, number, number, string][] = [
