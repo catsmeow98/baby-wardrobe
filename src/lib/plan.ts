@@ -24,7 +24,7 @@ export const PLAN_PERKS = {
     perks: [
       ['Shopping list for this size and the next', 'Know exactly what to buy before they outgrow what fits.'],
       ['Size forecast', 'See when they\u2019re likely to move up a size from their growth, with a reminder before each move.'],
-      [`Closet for one child, up to ${FREE_LIMITS.items} pieces`, 'See what they have in each size, with photos, so you don\u2019t buy doubles.'],
+      [`Closet up to ${FREE_LIMITS.items} pieces`, 'See what they have in each size, with photos, so you don\u2019t buy doubles.'],
       ['Cart', 'Add pieces to your cart as you shop, with a reminder to photograph new items after they arrive.'],
     ],
   },
