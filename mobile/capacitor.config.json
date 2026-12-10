@@ -3,8 +3,9 @@
   "appName": "One Size Ahead",
   "webDir": "www",
   "server": {
-    "url": "https://baby-clothes-tracker-gamma.vercel.app",
+    "url": "https://baby-clothes-tracker-gamma.vercel.app/app",
     "androidScheme": "https",
     "errorPath": "offline.html"
-  }
+  },
+  "appendUserAgent": "OneSizeAheadApp"
 }

@@ -1,7 +1,12 @@
 # Android app (One Size Ahead)
 
-A Capacitor shell that opens the live site (`server.url` in `capacitor.config.json`), so website changes reach the app as soon as
+A Capacitor shell that opens the live site at its app start screen, `/app` (`server.url` in `capacitor.config.json`), so website changes reach the app as soon as
 they are deployed, with no new app needed. A new app file is needed only for native changes (plugins, permissions, icon, app id).
+
+## The app tag
+
+`appendUserAgent` adds `OneSizeAheadApp` to every request, so the site knows it is inside the app (`src/lib/in-app.ts`): the
+sign-in pages leave out website links and sign out returns to `/app`. Later, the app hides web prices (Google Play rules).
 
 ## Builds
 
