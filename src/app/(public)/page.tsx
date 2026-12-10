@@ -128,7 +128,7 @@ export default async function Landing() {
 
       <section aria-labelledby="plans-h" className="flex flex-col gap-4 pt-8">
         <h2 id="plans-h" className="font-display text-2xl font-bold">Start free, upgrade when you need more</h2>
-        <div className={`${card} p-4 sm:p-5`}><PlanTable /></div>
+        <div className={`${card} p-4 sm:p-5`}><PlanTable cta /></div>
       </section>
 
       <section aria-labelledby="faq-h" className="flex flex-col gap-4 pt-8">
