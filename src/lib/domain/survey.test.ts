@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   CATEGORY_NAMES, CAT_KEYS, FREQ_KEYS, SURVEY_SIZES, answersToParams, comboToString, defaultAnswers, defaultSizes, defaultStages, gearQty, monthClass, parseAnswers,
-  parseCombo, laterSizes, weekCover, copyAnswers, effectiveStages, normalizeGroups, typicalFor, simplifyRows, pluralName, seasonForSize, seasonOfMonth, sizeWindow, suggest, suggestAll, suggestGear, type Answers, type Combo, type Freq,
+  parseCombo, laterSizes, weekCover, copyAnswers, effectiveStages, normalizeGroups, typicalFor, simplifyRows, shortNotes, moveAnswers, pluralName, seasonForSize, seasonOfMonth, sizeWindow, suggest, suggestAll, suggestGear, type Answers, type Combo, type Freq,
 } from './survey';
 
 const base = (): Answers => defaultAnswers(0);
@@ -550,4 +550,31 @@ test('pluralName: plural when the count is not 1', () => {
     ['Bodysuit', 0, 'Bodysuits'], ['Onesie', 2, 'Onesies'], ['Baby', 2, 'Babies'],
   ];
   for (const [n, c, want] of cases) assert.equal(pluralName(n, c), want, `${n} x${c}`);
+});
+
+test('moveAnswers carries a routine onto new sizes in order', () => {
+  const a = defaultAnswers(0, [4, 5]);
+  a.laundry = 5;
+  a.stages[4].day = [combo('7', 'top', 'pants')];
+  a.stages[5].day = [combo('7', 'dress')];
+  a.stages[5].gear = ['coat'];
+  a.groups = { sleep: [[4, 5]], day: [[4], [5]], dressy: [[4, 5]] };
+  const m = moveAnswers(a, [3, 4]);
+  assert.deepEqual(m.sizes, [3, 4]);
+  assert.equal(m.laundry, 5);
+  assert.deepEqual(m.stages[3].day, [combo('7', 'top', 'pants')]);
+  assert.deepEqual(m.stages[4].day, [combo('7', 'dress')]);
+  assert.deepEqual(m.stages[4].gear, ['coat']);
+  assert.deepEqual(m.groups?.day, [[3], [4]]);
+  assert.deepEqual(m.groups?.sleep, [[3, 4]]);
+  assert.equal(moveAnswers(a, [4, 5]).stages[4], a.stages[4]); // same sizes: unchanged
+});
+
+test('shortNotes keeps outerwear notes and day-and-night sleeper counts only', () => {
+  const r = { size: 3, window: sizeWindow(0, 3), season: 'summer' as const, temp: null, notes: [], rows: [
+    { key: 'sbs', name: 'Short-sleeve bodysuit', qty: 4, why: '4 for 7 daytime outfits (...).' },
+    { key: 'footy', name: 'Footy sleeper', qty: 6, why: '6 for sleep (Footy sleeper + Sleep sack, every day): 5 to wear between loads, plus 1 in the wash.' },
+    { key: 'jacket', name: 'Light jacket', qty: 1, why: 'Add more to suit your weather.' },
+  ] };
+  assert.deepEqual(shortNotes(r).rows.map((x) => x.why), ['', '', 'Add more to suit your weather.']);
 });

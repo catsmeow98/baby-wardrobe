@@ -515,26 +515,35 @@ const SLEEP_KEYS: readonly string[] = ['footy', 'footless', 'pjs', 'gown', 'sack
  */
 export function simplifyRows(r: SizeSuggestion): SizeSuggestion {
   const rows: Suggestion[] = [];
-  for (const x of r.rows) {
+  for (const x of shortNotes(r).rows) {
     const line = SIMPLE_LINES.find((l) => (l.keys as readonly string[]).includes(x.key));
-    if (line) {
-      const key = line.keys[0];
-      const have = rows.find((y) => y.key === key);
-      if (have) have.qty += x.qty;
-      else rows.push({ ...x, key, name: line.name, why: line.why });
-      continue;
-    }
-    let why = x.why;
-    if (x.key === 'socks') why = '';
-    else if (SLEEP_KEYS.includes(x.key)) {
-      // Worn in the day too (newborn sleepers): "7 for daytime, 3 for sleep." Only at night: no note.
-      const day = /^(\d+) for \d+ daytime outfits/.exec(x.why)?.[1];
-      const night = /(\d+) for sleep/.exec(x.why)?.[1];
-      why = day && night ? `${day} for daytime, ${night} for sleep.` : '';
-    }
-    rows.push({ ...x, why });
+    if (!line) { rows.push(x); continue; }
+    const key = line.keys[0];
+    const have = rows.find((y) => y.key === key);
+    if (have) have.qty += x.qty;
+    else rows.push({ ...x, key, name: line.name, why: line.why });
   }
   return { ...r, rows };
+}
+
+/**
+ * The public list's short notes, for a tailored list too: a sleeper worn day and night says how many of each
+ * ("7 for daytime, 3 for sleep."), outerwear and seasonal pieces keep their note, and everything else has none, since the
+ * count follows the routine the parent just gave.
+ */
+export function shortNotes(r: SizeSuggestion): SizeSuggestion {
+  return {
+    ...r,
+    rows: r.rows.map((x) => {
+      if ((GEAR_KEYS as readonly string[]).includes(x.key)) return x;
+      if (SLEEP_KEYS.includes(x.key)) {
+        const day = /^(\d+) for \d+ daytime outfits/.exec(x.why)?.[1];
+        const night = /(\d+) for sleep/.exec(x.why)?.[1];
+        return { ...x, why: day && night ? `${day} for daytime, ${night} for sleep.` : '' };
+      }
+      return { ...x, why: '' };
+    }),
+  };
 }
 
 /**
@@ -845,4 +854,27 @@ export function parseAnswers(get: (k: string) => string | null, getAll: (k: stri
     groups: readGroups(getAll, sizes, touched),
     stages,
   };
+}
+
+/**
+ * Answers moved onto other sizes, in order: the first size answered goes to the first new size, and so on (the last one
+ * answered fills any extra). Used when a parent changes the size their baby wears after tailoring the public list, so
+ * their routine follows the baby instead of being dropped. Unchanged when the sizes are the same.
+ */
+export function moveAnswers(a: Answers, to: readonly number[]): Answers {
+  const from = [...a.sizes].sort((x, y) => x - y);
+  const target = [...to].sort((x, y) => x - y);
+  if (!from.length || !target.length || from.join() === target.join()) return { ...a, sizes: target.length ? target : a.sizes };
+  const stages = { ...a.stages };
+  const map = new Map<number, number>();
+  target.forEach((t, i) => {
+    const src = from[Math.min(i, from.length - 1)];
+    stages[t] = cloneStage(a.stages[src]);
+    map.set(src, t);
+  });
+  const groups = a.groups === undefined ? undefined : (Object.fromEntries(OUTFIT_OCCASIONS.map((occ) => [
+    occ,
+    normalizeGroups((a.groups![occ] ?? []).map((g) => g.map((x) => map.get(x)).filter((x): x is number => x !== undefined)), target),
+  ])) as Record<Occasion, number[][]>);
+  return { ...a, sizes: target, stages, groups };
 }

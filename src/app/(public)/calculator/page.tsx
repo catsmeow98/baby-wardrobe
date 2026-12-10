@@ -5,7 +5,7 @@ import { ShoppingListCards } from '@/components/shopping-list-cards';
 import { PrintSheet } from '@/components/print-sheet';
 import { btnCls, btnGhostCls, inputCls } from '@/components/ui';
 import { ShoppingListSample } from '@/components/samples';
-import { SURVEY_SIZES, allTogether, answersToParams, defaultGearOptions, defaultOptions, displaySize, forecast, parseAnswers, seasonForSize, simplifyRows, sizeSpans, suggestAll, transition, windowFromDates, type Sex } from '@/lib/domain';
+import { SURVEY_SIZES, allTogether, answersToParams, defaultGearOptions, defaultOptions, displaySize, forecast, moveAnswers, parseAnswers, seasonForSize, shortNotes, simplifyRows, sizeSpans, suggestAll, transition, windowFromDates, type Sex } from '@/lib/domain';
 
 export const metadata: Metadata = {
   title: 'How many baby clothes do you need?',
@@ -54,20 +54,21 @@ export default async function CalculatorPage({ searchParams }: { searchParams: P
   const cur = !born ? null : (f ? fCur : curSet) ?? byDate ?? (born > today ? 0 : SURVEY_SIZES[SURVEY_SIZES.length - 1]);
   const plan = cur === null ? [] : SURVEY_SIZES.filter((s) => s >= cur).slice(0, 2);
   const windows = Object.fromEntries(plan.filter((s) => spans[s]).map((s) => [s, windowFromDates(spans[s].start, spans[s].end, s === cur && born! <= today)]));
-  const answers = parseAnswers((k) => (k === 'size' ? null : first(sp[k]) ?? null), (k) => {
-    if (k === 'size') return plan.map(String);
+  // Tailored answers are kept for the sizes they were given for; when the sizes planned change (a new size now, a new
+  // birth date or height), the routine moves onto the new sizes in order rather than being lost.
+  const parsed = parseAnswers((k) => first(sp[k]) ?? null, (k) => {
     const v = sp[k];
     return v === undefined ? [] : Array.isArray(v) ? v : [v];
   }, born ? Number(born.slice(5, 7)) - 1 : new Date().getUTCMonth(), plan.length ? plan : [0, 1]);
-  if (plan.length) answers.sizes = plan;
+  const answers = plan.length ? moveAnswers(parsed, plan) : parsed;
   if (born) answers.birthMonth = Number(born.slice(5, 7)) - 1;
   // A typical list (nothing tailored yet) has 1 light jacket in every size. No weather is assumed, so nothing warmer.
   // Tailoring starts from the same and can change it.
   const typical = first(sp.touched) === undefined;
   if (typical) for (const s of answers.sizes) answers.stages[s] = { ...answers.stages[s], gear: ['jacket'] };
   const counted = suggestAll(answers, answers.sizes, (size) => windows[size]?.season ?? seasonForSize(answers.birthMonth, size), (size) => windows[size]);
-  // Until it's tailored, the list keeps it simple: bodysuits, tops, pants or shorts and a dressy outfit, short notes.
-  const results = typical ? counted.map(simplifyRows) : counted;
+  // Short notes either way; until it's tailored, bodysuits, tops, pants or shorts and a dressy outfit are one line each.
+  const results = counted.map(typical ? simplifyRows : shortNotes);
 
   // The same answers, handed to the signed-in survey so nothing has to be typed twice.
   const signupHref = `/signup?next=${encodeURIComponent(`/survey?${answersToParams(answers).toString()}`)}`;
