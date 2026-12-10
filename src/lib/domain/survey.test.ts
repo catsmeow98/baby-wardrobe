@@ -158,7 +158,7 @@ test('sleep sacks and swaddles follow the laundry like everything else', () => {
   assert.equal(qOf(a, 1, 'sack'), qOf(a, 1, 'swaddle'));
 });
 
-test('without a location no weather is assumed: no label, no gear suggestions, swaps left out, gear counted over the whole size', () => {
+test('without a location no weather is assumed: no label, no gear suggestions, swaps left out, 1 of each seasonal piece', () => {
   const a = only(base(), 6, 'day', [combo('7', 'sbs')]);
   a.stages[6].gear = ['coat'];
   a.stages[6].swaps = { day: [{ from: 'sbs', to: 'lsb' }] };
@@ -166,7 +166,7 @@ test('without a location no weather is assumed: no label, no gear suggestions, s
   const r = suggest(a, 6, 'summer', win);
   assert.equal(r.temp, null);
   assert.equal(r.rows.find((x) => x.key === 'lsb')?.qty ?? 0, 0);
-  assert.equal(r.rows.find((x) => x.key === 'coat')!.qty, 2); // 3 months
+  assert.equal(r.rows.find((x) => x.key === 'coat')!.qty, 1); // no weather: 1 to start
   assert.deepEqual(suggestGear([11, 0, 1], 6), []);
 });
 
@@ -473,36 +473,50 @@ test('typical day answers make a week for every size', () => {
 });
 
 test('copying a sibling keeps their routine on this child sizes, filling unanswered sizes from the nearest one', () => {
-  const sib = defaultAnswers(3, [4, 5]);
+  const sib = defaultAnswers(3, [2, 3]);
   sib.laundry = 9;
   sib.changes = 'three-plus';
-  sib.stages[5].day = [combo('7', 'romper')];
-  sib.stages[5].gear = ['coat'];
-  sib.groups = { sleep: [[4], [5]], day: [[5], [4]], dressy: [[4, 5]] };
+  sib.stages[3].day = [combo('7', 'romper')];
+  sib.stages[3].gear = ['coat'];
+  sib.groups = { sleep: [[2], [3]], day: [[3], [2]], dressy: [[2, 3]] };
   const mine = defaultAnswers(8, [6, 7]);
   const out = copyAnswers(sib, mine);
   assert.equal(out.laundry, 9);
   assert.equal(out.changes, 'three-plus');
   assert.equal(out.birthMonth, 8);
   assert.deepEqual(out.sizes, [6, 7]);
-  assert.deepEqual(out.stages[5].day, [combo('7', 'romper')]); // answered
-  assert.deepEqual(out.stages[4].day, typicalFor(4).day); // its own round, left typical
+  assert.deepEqual(out.stages[3].day, [combo('7', 'romper')]); // answered
+  assert.deepEqual(out.stages[2].day, typicalFor(2).day); // its own round, left typical
   assert.deepEqual(out.stages[6].day, typicalFor(6).day); // toddler band: none answered
-  assert.deepEqual(out.stages[3].day, typicalFor(3).day);
-  const near = copyAnswers({ ...sib, sizes: [5] }, defaultAnswers(0, [4]));
-  assert.deepEqual(near.stages[4].day, [combo('7', 'romper')]); // nearest in the same band
-  assert.deepEqual(near.stages[4].gear, []); // seasonal clothes follow the months
+  assert.deepEqual(out.stages[1].day, typicalFor(1).day);
+  const near = copyAnswers({ ...sib, sizes: [3] }, defaultAnswers(0, [2]));
+  assert.deepEqual(near.stages[2].day, [combo('7', 'romper')]); // nearest in the same band
+  assert.deepEqual(near.stages[2].gear, []); // seasonal clothes follow the months
 });
 
 test('copied answers keep each size its own outfits through the rounds', () => {
-  const sib = defaultAnswers(3, [6, 7]);
+  const sib = defaultAnswers(3, [7, 8]);
   sib.groups = undefined;
-  sib.stages[6].day = [combo('7', 'romper')];
-  sib.stages[7].day = [combo('7', 'top', 'pants')];
-  const out = copyAnswers(sib, defaultAnswers(0, [6, 7]));
+  sib.stages[7].day = [combo('7', 'romper')];
+  sib.stages[8].day = [combo('7', 'top', 'pants')];
+  const out = copyAnswers(sib, defaultAnswers(0, [7, 8]));
   const eff = effectiveStages(out);
-  assert.deepEqual(eff[6].day, [combo('7', 'romper')]);
-  assert.deepEqual(eff[7].day, [combo('7', 'top', 'pants')]);
-  assert.deepEqual(out.groups?.day, [[6], [7]]);
-  assert.deepEqual(out.groups?.sleep, [[6, 7]]);
+  assert.deepEqual(eff[7].day, [combo('7', 'romper')]);
+  assert.deepEqual(eff[8].day, [combo('7', 'top', 'pants')]);
+  assert.deepEqual(out.groups?.day, [[7], [8]]);
+  assert.deepEqual(out.groups?.sleep, [[7, 8]]);
+});
+
+test('typical routines: socks every day outside sleepers, short and long sleeves, toddlers in shorts and pants', () => {
+  for (const s of SURVEY_SIZES) {
+    const day = typicalFor(s).day;
+    assert.equal(weekCover(day).fits, true, `week for ${s}`);
+    for (const x of day) if (!x.cats.includes('footy')) assert.ok(x.cats.includes('socks'), `socks for ${s}`);
+  }
+  assert.ok(typicalFor(0).day.find((x) => x.cats.includes('footy'))!.freq === '5-6'); // newborns: mostly sleepers
+  for (const s of [4, 5, 6]) assert.ok(typicalFor(s).sleep[0].cats.includes('footy'));
+  assert.ok(!typicalFor(6).sleep[0].cats.includes('sack'));
+  assert.deepEqual(typicalFor(7).sleep[0].cats, ['pjs']);
+  for (const s of [2, 3]) assert.ok(typicalFor(s).day.every((x) => !x.cats.includes('top') && !x.cats.includes('lst'))); // bodysuits under 9M
+  for (const s of [7, 10]) { const k = typicalFor(s).day.flatMap((x) => x.cats); assert.ok(k.includes('shorts') && k.includes('pants')); }
 });

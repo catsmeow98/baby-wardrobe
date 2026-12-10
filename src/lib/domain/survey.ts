@@ -257,38 +257,59 @@ const sw = (from: CatKey | null, to: CatKey | null): Swap => ({ from, to });
  * are for warm weather; the swaps are the usual changes for cool and cold months. Each question's days add up to a week.
  */
 const TYPICAL: readonly StageAnswers[] = [
-  { // newborn and 0-3M
+  { // Newborn and 0-3M: mostly sleepers, day and night
     sleep: [c('7', 'footy', 'swaddle')],
-    day: [c('3-4', 'sbs', 'pants', 'socks'), c('3-4', 'footy')],
+    day: [c('5-6', 'footy'), c('1-2', 'lsb', 'pants', 'socks')],
+    dressy: [c('1-2', 'romper')],
+    pj: 'daily', gear: [],
+    swaps: { day: [] },
+  },
+  { // 3-6M and 6-9M: bodysuits, short and long sleeves
+    sleep: [c('7', 'footy', 'sack')],
+    day: [c('3-4', 'sbs', 'pants', 'socks'), c('3-4', 'lsb', 'pants', 'socks')],
     dressy: [c('1-2', 'romper')],
     pj: 'daily', gear: [],
     swaps: { day: [sw('sbs', 'lsb')] },
   },
-  { // 3-9M
+  { // 9-12M: mostly bodysuits, a few tops
     sleep: [c('7', 'footy', 'sack')],
-    day: [c('3-4', 'sbs', 'pants', 'socks'), c('3-4', 'top', 'pants')],
+    day: [c('3-4', 'sbs', 'pants', 'socks'), c('1-2', 'lsb', 'pants', 'socks'), c('1-2', 'lst', 'pants', 'socks')],
     dressy: [c('1-2', 'romper')],
     pj: 'daily', gear: [],
-    swaps: { day: [sw('sbs', 'lsb'), sw('top', 'lst')] },
+    swaps: { day: [sw('sbs', 'lsb')] },
   },
-  { // 9-18M
-    sleep: [c('7', 'footless', 'sack')],
-    day: [c('5-6', 'top', 'pants', 'socks'), c('1-2', 'sbs', 'pants')],
+  { // 12-18M: mostly tops, a few bodysuits
+    sleep: [c('7', 'footy', 'sack')],
+    day: [c('3-4', 'top', 'pants', 'socks'), c('1-2', 'lst', 'pants', 'socks'), c('1-2', 'lsb', 'pants', 'socks')],
     dressy: [c('1-2', 'romper')],
     pj: 'daily', gear: [],
-    swaps: { day: [sw('top', 'lst'), sw('sbs', 'lsb')] },
+    swaps: { day: [sw('top', 'lst')] },
   },
-  { // 18M and up: toddlers
+  { // 18-24M: toddler clothes, still footy sleepers at night (no sleep sack)
+    sleep: [c('7', 'footy')],
+    day: [c('3-4', 'top', 'shorts', 'socks'), c('3-4', 'lst', 'pants', 'socks')],
+    dressy: [c('1-2', 'set')],
+    pj: 'daily', gear: [],
+    swaps: { day: [sw('top', 'lst'), sw('shorts', 'pants')] },
+  },
+  { // 2T to 5T: each size lasts about a year, so shorts and pants, short and long sleeves
     sleep: [c('7', 'pjs')],
-    day: [c('7', 'top', 'shorts', 'socks')],
-    dressy: [c('1-2', 'dress')],
+    day: [c('3-4', 'top', 'shorts', 'socks'), c('3-4', 'lst', 'pants', 'socks')],
+    dressy: [c('1-2', 'set')],
     pj: 'daily', gear: [],
-    swaps: { day: [sw('top', 'lst'), sw('shorts', 'pants')], dressy: [sw('dress', 'ldress')] },
+    swaps: { day: [sw('top', 'lst'), sw('shorts', 'pants')] },
   },
 ];
-/** Which typical routine a size starts from: 0 newborn and 0-3M, 1 to 9M, 2 to 18M, 3 toddlers. */
-export const typicalBand = (size: number): number => (size <= 1 ? 0 : size <= 3 ? 1 : size <= 5 ? 2 : 3);
+/** Which typical routine a size starts from: Newborn and 0-3M, 3-9M, 9-12M, 12-18M, 18-24M, then 2T to 5T. */
+export const typicalBand = (size: number): number => (size <= 1 ? 0 : size <= 3 ? 1 : size === 4 ? 2 : size === 5 ? 3 : size === 6 ? 4 : 5);
 export const typicalFor = (size: number): StageAnswers => cloneStage(TYPICAL[typicalBand(size)]);
+
+/**
+ * The public shopping list's dressy outfit: one piece called "Dressy outfit", left to the parent to decide what it means.
+ * It has an id like a person's own item type, so it isn't a built-in; in an account there is no such type and it's skipped.
+ */
+export const DRESSY_KEY = '00000000-0000-4000-8000-000000d7e55e';
+export const DRESSY_LABEL = 'Dressy outfit';
 
 /**
  * Answers copied from a sibling onto this child's: the sibling's laundry, outfit changes, spares, weather and rounds, with
@@ -612,9 +633,8 @@ export function suggest(a: Answers, size: number, season: Season, window?: SizeW
       continue;
     }
     if (!known) {
-      // No location: no weather assumed. Count the size's months; the person adjusts for their seasons.
-      const n = classes.length;
-      ensure(k, gearQty(n), `You chose this for ${win.months} (${n} month${n === 1 ? '' : 's'}). Adjust for your weather.`);
+      // No location: no weather assumed, so 1 of each; the person adjusts for their seasons.
+      ensure(k, 1, `One to start for ${win.months}. Add another if it's worn most days.`);
       continue;
     }
     const inSeason = classes.filter((x) => profile.includes(x)).length;

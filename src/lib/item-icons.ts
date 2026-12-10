@@ -1,4 +1,4 @@
-import { CATEGORY_NAMES } from './domain/survey';
+import { CATEGORY_NAMES, DRESSY_KEY } from './domain/survey';
 
 /**
  * Original line icons for item types, drawn for this app. Each is a list of SVG path strings on a 24 x 24 grid, meant to be
@@ -72,6 +72,9 @@ const GROUP_HINTS: [RegExp, string][] = [
 ];
 
 /** The icon for an item: its own built-in icon, else a generic one from its item category's name, else a hanger. */
+// The public shopping list's "Dressy outfit" uses the matching set's icon.
+ITEM_ICONS[DRESSY_KEY] = ITEM_ICONS.set;
+
 export function iconKeyFor(key: string, groupName?: string): string {
   if (key in ITEM_ICONS) return key;
   const hit = GROUP_HINTS.find(([re]) => re.test(groupName ?? ''));
