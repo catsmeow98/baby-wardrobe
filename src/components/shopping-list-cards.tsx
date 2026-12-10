@@ -50,7 +50,7 @@ export function ShoppingListCards({ results }: { results: SizeSuggestion[] }) {
         })}
       </div>
       <div className="flex flex-wrap items-center gap-3 text-sm print:hidden">
-        <button type="button" className="font-semibold text-accent underline" onClick={() => window.print()}>Print this list</button>
+        <button type="button" className="font-semibold text-accent underline" onClick={() => window.print()}>Print a one-page list</button>
         <span className="text-muted">Tap an item to tick it off. Ticks aren&apos;t saved.</span>
       </div>
     </div>

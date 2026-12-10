@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { SurveyWizard } from '@/components/survey-wizard';
 import { ShoppingListCards } from '@/components/shopping-list-cards';
+import { PrintSheet } from '@/components/print-sheet';
 import { btnCls, btnGhostCls, inputCls } from '@/components/ui';
 import { ShoppingListSample } from '@/components/samples';
 import { SURVEY_SIZES, allTogether, answersToParams, defaultGearOptions, defaultOptions, displaySize, forecast, parseAnswers, seasonForSize, sizeSpans, suggestAll, transition, windowFromDates, type Sex } from '@/lib/domain';
@@ -60,6 +61,9 @@ export default async function CalculatorPage({ searchParams }: { searchParams: P
   }, born ? Number(born.slice(5, 7)) - 1 : new Date().getUTCMonth(), plan.length ? plan : [0, 1]);
   if (plan.length) answers.sizes = plan;
   if (born) answers.birthMonth = Number(born.slice(5, 7)) - 1;
+  // A typical list (nothing tailored yet) includes a layer to go over outfits: a cardigan for the smallest sizes, a light
+  // jacket after that. No weather is assumed, so nothing warmer. Tailoring starts from the same and can change it.
+  if (first(sp.touched) === undefined) for (const s of answers.sizes) answers.stages[s] = { ...answers.stages[s], gear: [s <= 1 ? 'cardigan' : 'jacket'] };
   const results = suggestAll(answers, answers.sizes, (size) => windows[size]?.season ?? seasonForSize(answers.birthMonth, size), (size) => windows[size]);
 
   // The same answers, handed to the signed-in survey so nothing has to be typed twice.
@@ -146,6 +150,7 @@ export default async function CalculatorPage({ searchParams }: { searchParams: P
               </div>
             )}
             <ShoppingListCards results={results} />
+            <PrintSheet results={results} detail={`${born && born > today ? 'Due' : 'Born'} ${new Date(`${born}T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })}`} />
             <p className="text-xs text-muted">Seasonal clothes like coats and swimsuits depend on your weather, so add what your months call for.</p>
           </section>
 

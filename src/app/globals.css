@@ -85,3 +85,14 @@ body {
 body {
   padding-top: var(--safe-top);
 }
+
+/*
+ * Printing a page that has a print version (#print-sheet): only that prints, on its own page. Used by the public
+ * shopping list.
+ */
+@media print {
+  body:has(#print-sheet) * { visibility: hidden; }
+  body:has(#print-sheet) #print-sheet, body:has(#print-sheet) #print-sheet * { visibility: visible; }
+  body:has(#print-sheet) #print-sheet { position: absolute; inset: 0 auto auto 0; width: 100%; }
+  @page { margin: 0.5in; }
+}

@@ -614,7 +614,7 @@ export function suggest(a: Answers, size: number, season: Season, window?: SizeW
     if (!known) {
       // No location: no weather assumed. Count the size's months; the person adjusts for their seasons.
       const n = classes.length;
-      ensure(k, gearQty(n), `You chose this for ${win.months.toLowerCase()} (${n} month${n === 1 ? '' : 's'}). Adjust for your weather.`);
+      ensure(k, gearQty(n), `You chose this for ${win.months} (${n} month${n === 1 ? '' : 's'}). Adjust for your weather.`);
       continue;
     }
     const inSeason = classes.filter((x) => profile.includes(x)).length;
@@ -623,8 +623,8 @@ export function suggest(a: Answers, size: number, season: Season, window?: SizeW
       k,
       gearQty(inSeason),
       inSeason === 0
-        ? `You chose this, so at least 1, though ${win.months.toLowerCase()} has no ${kinds} months.`
-        : `${inSeason} ${kinds} month${inSeason === 1 ? '' : 's'} in ${win.months.toLowerCase()}${gearQty(inSeason) === 1 && inSeason > 0 ? ': 1 is enough' : ''}.`,
+        ? `You chose this, so at least 1, though ${win.months} has no ${kinds} months.`
+        : `${inSeason} ${kinds} month${inSeason === 1 ? '' : 's'} in ${win.months}${gearQty(inSeason) === 1 && inSeason > 0 ? ': 1 is enough' : ''}.`,
     );
   }
 
