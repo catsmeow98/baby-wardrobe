@@ -430,15 +430,24 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
               </p>
             </div>
           )}
+          {occ === 'sleep' && (
+            <div role="radiogroup" aria-label="How often are pajamas changed?" className="flex flex-col gap-2">
+              <p className="font-bold">How often are pajamas changed?</p>
+              <div className="flex flex-wrap gap-2">
+                {(Object.keys(PJ_CHANGE) as PjKey[]).map((k) => (
+                  <button key={k} type="button" role="radio" aria-checked={st.pj === k} onClick={() => patchStage(size, (x) => ({ ...x, pj: k }))}
+                    className={`rounded-full border px-3 py-1.5 text-sm font-semibold ${st.pj === k ? 'border-accent bg-accent text-accent-ink' : 'border-line bg-surface'}`}>
+                    {PJ_CHANGE[k].label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
           {list.length === 0 && <p className="rounded-xl border border-dashed border-line p-4 text-sm text-muted">{occ === 'dressy' ? 'Nothing chosen. That is fine if baby does not wear dressy clothes.' : 'Nothing chosen yet, so typical clothes for this size will be used.'}</p>}
           <ul className="flex flex-col gap-3">
             {list.map((x, i) => (
               <li key={`${step.id}-${i}-${list.length}`} className="flex flex-col gap-2 rounded-xl border border-line bg-surface p-3">
-                <ComboEditor cats={x.cats} options={options} max={MAX_PIECES} label={`Combination ${i + 1}`} startAdding={x.cats.length === 0}
-                  onChange={(cats) => setCombos(size, occ, (l) => l.map((y, j) => (j === i ? { ...y, cats } : y)))} />
-                {x.cats.length === 0 && <span className="text-sm text-warn">No pieces chosen. Add some or remove this combination.</span>}
-                <div className="flex flex-wrap items-center gap-3 text-sm">
-                  <div role="radiogroup" aria-label="Days a week" className="flex w-full flex-wrap items-center gap-1.5">
+                <div role="radiogroup" aria-label="Days a week" className="flex w-full flex-wrap items-center gap-1.5 text-sm">
                     <span className="mr-1 text-muted">Days a week</span>
                     {FREQ_KEYS.map((f) => (
                       <button key={f} type="button" role="radio" aria-checked={x.freq === f} aria-label={FREQ[f].label}
@@ -448,6 +457,10 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
                       </button>
                     ))}
                   </div>
+                <ComboEditor cats={x.cats} options={options} max={MAX_PIECES} label={`Combination ${i + 1}`} startAdding={x.cats.length === 0}
+                  onChange={(cats) => setCombos(size, occ, (l) => l.map((y, j) => (j === i ? { ...y, cats } : y)))} />
+                {x.cats.length === 0 && <span className="text-sm text-warn">No pieces chosen. Add some or remove this combination.</span>}
+                <div className="flex flex-wrap items-center gap-3 text-sm">
                   <button type="button" className="text-bad underline" onClick={() => setCombos(size, occ, (l) => l.filter((_, j) => j !== i))}>Remove combination</button>
                 </div>
               </li>
@@ -508,13 +521,6 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
                 </select>
               </label>
             </div>
-          )}
-          {occ === 'sleep' && (
-            <label className={`${labelCls} sm:w-80`}>How often are pajamas changed?
-              <select className={inputCls} value={st.pj} onChange={(e) => patchStage(size, (x) => ({ ...x, pj: e.target.value as PjKey }))}>
-                {(Object.keys(PJ_CHANGE) as PjKey[]).map((k) => <option key={k} value={k}>{PJ_CHANGE[k].label}</option>)}
-              </select>
-            </label>
           )}
         </Screen>
       );
