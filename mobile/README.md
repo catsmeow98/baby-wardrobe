@@ -8,6 +8,13 @@ they are deployed, with no new app needed. A new app file is needed only for nat
 `appendUserAgent` adds `OneSizeAheadApp` to every request, so the site knows it is inside the app (`src/lib/in-app.ts`): the
 sign-in pages leave out website links and sign out returns to `/app`. Later, the app hides web prices (Google Play rules).
 
+## Plugins
+
+`@capacitor/app` (the back button: previous page, and closes the app only from Home or the start screen, see
+`src/components/native-back.tsx`), `@capacitor/filesystem` and `@capacitor/share` (Settings → Your data downloads open the
+share sheet, see `src/components/data-download.tsx`). The site reaches them through the bridge, so it has no Capacitor
+packages of its own.
+
 ## Builds
 
 On a phone, open the releases link below, download `baby-wardrobe.apk` and open it. The first time, Android asks to allow

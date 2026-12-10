@@ -6,6 +6,7 @@ import { FormMessage } from '@/components/form-message';
 import { PopupSheet } from '@/components/popup-sheet';
 import { Crown, PremiumLock } from '@/components/premium';
 import { PlanTable } from '@/components/plan-table';
+import { DataDownload } from '@/components/data-download';
 import { FREE_LIMITS, PLAN_TAGLINE, PRICE, canEditChild } from '@/lib/plan';
 import { todayIso } from '@/lib/forecast-data';
 import { safeNext } from '@/lib/auth/redirect';
@@ -461,8 +462,8 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         <h2 className="font-display text-lg font-bold">Your data</h2>
         <p className="text-sm text-muted">Download everything as spreadsheet files, for every child.</p>
         <div className="flex flex-wrap gap-2">
-          <a className={btnGhostCls} href="/export/closet" download>Download closet (CSV)</a>
-          <a className={btnGhostCls} href="/export/goals" download>Download goals (CSV)</a>
+          <DataDownload className={btnGhostCls} href="/export/closet" filename="one-size-ahead-closet.csv" label="Download closet (CSV)" />
+          <DataDownload className={btnGhostCls} href="/export/goals" filename="one-size-ahead-goals.csv" label="Download goals (CSV)" />
         </div>
         <form action={cleanupPhotos} className="flex flex-wrap items-center gap-3 border-t border-line pt-3">
           <button className={btnGhostCls} type="submit">Clean up unused photos</button>
