@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { getContext } from '@/lib/context';
 import { FocusShell } from '@/components/focus-shell';
 import { FormMessage } from '@/components/form-message';
-import { SurveyResults } from '@/components/survey-results';
+import { GoalReview } from '@/components/goal-review';
 import { SurveyWizard } from '@/components/survey-wizard';
 import { btnCls, btnGhostCls } from '@/components/ui';
 import { OUTFIT_OCCASIONS, SURVEY_SIZES, allTogether, copyAnswers, answersToParams, defaultSizes, displaySize, normalizeGroups, parseAnswers, sizeWindow } from '@/lib/domain';
@@ -135,7 +135,7 @@ export default async function SurveyPage({ searchParams }: { searchParams: Promi
         {whose}
         <h1 className="font-display text-2xl font-bold">Your suggested goals</h1>
         <p className="text-muted">
-          {child ? `For ${child.name}. ` : ''}These are starting suggestions. You can change any number afterward on the Goals page.
+          {child ? `For ${child.name}. ` : ''}Tap an item to see where it comes from. You can change any number later on the Goals page.
         </p>
       </div>
       <FormMessage error={first(sp.error)} />
@@ -146,12 +146,7 @@ export default async function SurveyPage({ searchParams }: { searchParams: Promi
         </div>
       )}
 
-      <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-4">
-        <p className="text-sm text-muted">
-          {usedForecast ? 'Months and seasons come from the size forecast where it reaches a size, and from age elsewhere. ' : 'Each size is planned for the season it falls in, estimated from the birth month. '}
-        </p>
-        <SurveyResults results={results} groups={Object.fromEntries(options.map((o) => [o.key, o.group]))} />
-      </section>
+      <GoalReview results={results} names={Object.fromEntries(options.map((o) => [o.key, o.name]))} groups={Object.fromEntries(options.map((o) => [o.key, o.group]))} />
 
       <section className="flex flex-col gap-2">
         <h2 className="font-display text-lg font-bold">Change an answer</h2>

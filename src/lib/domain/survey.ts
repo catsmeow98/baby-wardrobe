@@ -232,7 +232,8 @@ export function coldPieces(cats: readonly ItemKey[], swaps: readonly Swap[] = []
   let out = [...cats];
   for (const w of swaps) {
     if (w.from && out.includes(w.from)) out = w.to ? out.map((k) => (k === w.from ? w.to! : k)) : out.filter((k) => k !== w.from);
-    else if (!w.from && w.to) out.push(w.to);
+    // An added piece: socks aren't added to an outfit with a footy sleeper, whose feet are already covered.
+    else if (!w.from && w.to && !(w.to === 'socks' && out.includes('footy'))) out.push(w.to);
   }
   return [...new Set(out)];
 }
@@ -503,6 +504,17 @@ export interface Suggestion {
   short?: string;
   /** Worn only in cool and cold months (a cold-weather swap). */
   cold?: boolean;
+  /** The outfits this piece is counted for: the pieces worn together, how many sets, and in what weather. */
+  outfits?: OutfitUse[];
+}
+
+export interface OutfitUse {
+  occ: Occasion;
+  /** The outfit's pieces as worn in that weather (the cold version after swaps). */
+  pieces: ItemKey[];
+  /** How many of this piece the outfit accounts for. */
+  n: number;
+  weather: 'all' | 'warm' | 'cold';
 }
 /** On a typical list, pieces shown as one line each: sleeve length, pants or shorts and the dressy outfit are left to the parent. */
 const SIMPLE_LINES: readonly { keys: readonly CatKey[]; name: string; why: string }[] = [
@@ -603,7 +615,8 @@ export function suggest(a: Answers, size: number, season: Season, window?: SizeW
   const why: Record<string, string[]> = {};
   /** For the short reason: how many go to each kind of outfit, and whether every one is a cold-weather piece. */
   const parts: Record<string, { day: number; sleep: number; dressy: number; warm: boolean }> = {};
-  const add = (cat: string, n: number, w: string, occ?: Occasion, coldOnly = false) => {
+  const uses: Record<string, OutfitUse[]> = {};
+  const add = (cat: string, n: number, w: string, occ?: Occasion, coldOnly = false, use?: Omit<OutfitUse, 'n'>) => {
     if (n <= 0) return;
     qty[cat] = (qty[cat] ?? 0) + n;
     (why[cat] ??= []).push(w);
@@ -612,6 +625,17 @@ export function suggest(a: Answers, size: number, season: Season, window?: SizeW
       p[occ] += n;
       if (!coldOnly) p.warm = true;
     }
+    if (use) (uses[cat] ??= []).push({ ...use, n });
+  };
+  /** The outfit as worn in the weather a piece is counted for. */
+  const useOf = (x: Combo, occ: Occasion, when: string): Omit<OutfitUse, 'n'> => {
+    let weather: OutfitUse['weather'] = when.includes('cold') ? 'cold' : when.includes('warm') ? 'warm' : 'all';
+    // A piece in both versions, in a size worn in only one kind of weather: that weather, and that version.
+    if (weather === 'all' && (st.swaps?.[occ] ?? []).length) {
+      if (share(warmM) === 0) weather = 'cold';
+      else if (share(coldM) === 0) weather = 'warm';
+    }
+    return { occ, weather, pieces: weather === 'cold' ? coldPieces(x.cats, st.swaps?.[occ] ?? []) : [...x.cats] };
   };
 
   /** Days per week of each combination, scaled down together if they add up to more than a week. */
@@ -659,7 +683,7 @@ export function suggest(a: Answers, size: number, season: Season, window?: SizeW
         if (f <= 0) continue;
         const k = Math.ceil(n * f);
         const m = k;
-        add(cat, m, `${m} for ${label} (${comboText(x, labels)}, ${FREQ[x.freq].label.toLowerCase()}${when}).`, occ, when.includes('cold'));
+        add(cat, m, `${m} for ${label} (${comboText(x, labels)}, ${FREQ[x.freq].label.toLowerCase()}${when}).`, occ, when.includes('cold'), useOf(x, occ, when));
       }
     }
   };
@@ -678,7 +702,7 @@ export function suggest(a: Answers, size: number, season: Season, window?: SizeW
       if (f <= 0) continue;
       const k = Math.ceil(sets * f);
       const m = k;
-      add(cat, m, `${m} for sleep (${comboText(x, labels)}, ${FREQ[x.freq].label.toLowerCase()}${when}): ${Math.max(1, Math.ceil(nights / perSet))} to wear between loads${days >= 3.5 ? ', plus 1 in the wash' : ''}.`, 'sleep', when.includes('cold'));
+      add(cat, m, `${m} for sleep (${comboText(x, labels)}, ${FREQ[x.freq].label.toLowerCase()}${when}): ${Math.max(1, Math.ceil(nights / perSet))} to wear between loads${days >= 3.5 ? ', plus 1 in the wash' : ''}.`, 'sleep', when.includes('cold'), useOf(x, 'sleep', when));
     }
   }
 
@@ -686,7 +710,7 @@ export function suggest(a: Answers, size: number, season: Season, window?: SizeW
   const dressyFactor = 1 + (changes - 1) * 0.5;
   for (const { x, days } of scaled(st.dressy)) {
     const n = Math.max(1, Math.ceil(((days * L) / 7) * dressyFactor));
-    for (const { cat, f, when } of pieces(x, 'dressy')) if (f > 0) add(cat, Math.ceil(n * f), `${Math.ceil(n * f)} for dressy outfits (${comboText(x, labels)}, ${FREQ[x.freq].label.toLowerCase()}${when}).`, 'dressy', when.includes('cold'));
+    for (const { cat, f, when } of pieces(x, 'dressy')) if (f > 0) add(cat, Math.ceil(n * f), `${Math.ceil(n * f)} for dressy outfits (${comboText(x, labels)}, ${FREQ[x.freq].label.toLowerCase()}${when}).`, 'dressy', when.includes('cold'), useOf(x, 'dressy', when));
   }
 
   // Outerwear and seasonal clothing: sized from how many months of this size's window the piece is in season. A chosen piece is at least 1.
@@ -695,6 +719,7 @@ export function suggest(a: Answers, size: number, season: Season, window?: SizeW
       qty[cat] = n;
       why[cat] = [w];
       delete parts[cat];
+      delete uses[cat];
     }
   };
   if (st.gear.length === 0) notes.push('No outerwear or seasonal clothing was chosen for this size.');
@@ -746,7 +771,7 @@ export function suggest(a: Answers, size: number, season: Season, window?: SizeW
         if (!p || (size <= 3 && (key === 'shoes' || key === 'boots'))) return { short: why[key]?.length === 1 ? why[key][0] : '' };
         const bits = [p.day && `${p.day} for daytime`, p.sleep && `${p.sleep} for sleep`, p.dressy && `${p.dressy} for dressy`].filter(Boolean) as string[];
         if (bits.length === 1 && !p.sleep) bits[0] += ' outfits';
-        return { short: bits.join(', '), cold: !p.warm };
+        return { short: bits.join(', '), cold: !p.warm, outfits: uses[key] ?? [] };
       })(),
     })),
   };
