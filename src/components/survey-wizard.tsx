@@ -10,7 +10,7 @@ import {
   type Answers, type ChangesKey, type Combo, type Freq, type Occasion, type PickOption, type PjKey, type SizeWindow, type SpareKey, type StageAnswers, type Swap, type MonthClass,
   windowLabel,
 } from '@/lib/domain';
-import { buildSteps, nextSizeStart, previousSize, sizeStepId, startStepId } from '@/lib/survey-flow';
+import { buildSteps, previousSize, sizeStepId, startStepId } from '@/lib/survey-flow';
 import { saveSurveyDraft, clearSurveyDraft } from '@/app/(app)/survey/actions';
 import { ItemPicker } from '@/components/item-tiles';
 import { ComboEditor } from '@/components/combo-editor';
@@ -638,7 +638,6 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
     }
   }
 
-  const skipTo = size !== undefined && !picking ? nextSizeStart(steps, size) : null;
 
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto overflow-x-hidden bg-bg pt-[var(--safe-top)]">
@@ -661,10 +660,9 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
           </div>
         </div>
         {body}
-        {(extra || skipTo) && (
+        {extra && (
           <div className="flex flex-wrap items-center gap-2">
             {extra}
-            {skipTo && <button type="button" className="text-sm text-muted underline" onClick={() => go(skipTo)}>Looks right, skip to the next size</button>}
           </div>
         )}
       </div>
