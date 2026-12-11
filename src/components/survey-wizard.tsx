@@ -703,6 +703,8 @@ function SizeReadout() {
         `shell ${r(shell?.clientWidth)}/${r(shell?.offsetWidth)}/${r(shell?.getBoundingClientRect().width)}`,
         `col ${r(col?.getBoundingClientRect().left)}-${r(col?.getBoundingClientRect().right)}`,
         `rem ${getComputedStyle(document.documentElement).fontSize}`, `body ${r(document.body.getBoundingClientRect().width)}`,
+        ...(col ? (() => { const c = getComputedStyle(col); return [`w ${c.width}`, `max ${c.maxWidth}`, `ml ${c.marginLeft}`, `mr ${c.marginRight}`, `pad ${c.paddingLeft}/${c.paddingRight}`, `disp ${c.display}`]; })() : []),
+        ...(shell ? (() => { const c = getComputedStyle(shell); return [`shell-pad ${c.paddingLeft}/${c.paddingRight}`, `shell-disp ${c.display}`, `zoom ${c.zoom}`]; })() : []),
       ].join(' · '));
     };
     read();
