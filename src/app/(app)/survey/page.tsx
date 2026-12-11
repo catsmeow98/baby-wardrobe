@@ -6,7 +6,7 @@ import { FormMessage } from '@/components/form-message';
 import { GoalReview } from '@/components/goal-review';
 import { SurveyWizard } from '@/components/survey-wizard';
 import { btnCls, btnGhostCls } from '@/components/ui';
-import { OUTFIT_OCCASIONS, SURVEY_SIZES, allTogether, copyAnswers, answersToParams, defaultSizes, displaySize, normalizeGroups, parseAnswers, sizeWindow } from '@/lib/domain';
+import { OUTFIT_OCCASIONS, SURVEY_SIZES, allTogether, typicalGroups, copyAnswers, answersToParams, defaultSizes, displaySize, normalizeGroups, parseAnswers, sizeWindow } from '@/lib/domain';
 import { sizeStepId } from '@/lib/survey-flow';
 import { applySurvey } from './actions';
 import { safeBackAny } from '@/lib/back';
@@ -78,7 +78,7 @@ export default async function SurveyPage({ searchParams }: { searchParams: Promi
   if (allowedSizes) {
     const keep = answers.sizes.filter((x) => allowedSizes.includes(x));
     answers.sizes = keep.length ? keep : allowedSizes;
-    answers.groups = answers.groups ? Object.fromEntries(Object.entries(answers.groups).map(([k, g]) => [k, normalizeGroups(g, answers.sizes)])) as typeof answers.groups : allTogether(answers.sizes);
+    answers.groups = answers.groups ? Object.fromEntries(Object.entries(answers.groups).map(([k, g]) => [k, normalizeGroups(g, answers.sizes)])) as typeof answers.groups : typicalGroups(answers.sizes);
   }
   // A first survey (nothing saved, nothing typed yet): seasonal clothes start from suggestions.
   const fresh = !saved && first(sp.touched) === undefined;

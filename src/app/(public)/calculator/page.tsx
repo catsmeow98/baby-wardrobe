@@ -5,7 +5,7 @@ import { ShoppingListCards } from '@/components/shopping-list-cards';
 import { PrintSheet } from '@/components/print-sheet';
 import { btnCls, btnGhostCls, inputCls } from '@/components/ui';
 import { ShoppingListSample } from '@/components/samples';
-import { SURVEY_SIZES, allTogether, answersToParams, defaultGearOptions, defaultOptions, displaySize, forecast, moveAnswers, parseAnswers, seasonForSize, shortNotes, simplifyRows, sizeSpans, suggestAll, transition, windowFromDates, type Sex } from '@/lib/domain';
+import { SURVEY_SIZES, typicalGroups, answersToParams, defaultGearOptions, defaultOptions, displaySize, forecast, moveAnswers, parseAnswers, seasonForSize, shortNotes, simplifyRows, sizeSpans, suggestAll, transition, windowFromDates, type Sex } from '@/lib/domain';
 
 export const metadata: Metadata = {
   title: 'How many baby clothes do you need?',
@@ -90,7 +90,7 @@ export default async function CalculatorPage({ searchParams }: { searchParams: P
 
   // Tailoring: the same step-by-step questions as the signed-in survey, for these two sizes, then back to the list.
   if (cur !== null && first(sp.view) === 'tailor') {
-    const initial = { ...answers, groups: answers.groups ?? allTogether(answers.sizes) };
+    const initial = { ...answers, groups: answers.groups ?? typicalGroups(answers.sizes) };
     return (
       <SurveyWizard initial={initial} options={defaultOptions()} gearOptions={defaultGearOptions()} windows={windows} currentSize={cur}
         monthClasses={null} placeName={null} hasBirthDate back={`/calculator?${here.toString()}`} publicList={`/calculator?${base.toString()}`} fresh={typical} />

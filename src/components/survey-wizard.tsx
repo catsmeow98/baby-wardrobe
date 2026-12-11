@@ -6,7 +6,7 @@ import { Crown, PremiumLock } from '@/components/premium';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
-  CHANGES, FREQ, FREQ_KEYS, MONTH_NAMES, PJ_CHANGE, SPARE, SURVEY_SIZES, answersToParams, COLD_PAIR, allTogether, copyPart, weekCover, defaultAnswers, defaultSizes, displaySize, laterSizes, monthClass, normalizeGroups, sizeWindow, suggestGear, typicalFor,
+  CHANGES, FREQ, FREQ_KEYS, MONTH_NAMES, PJ_CHANGE, SPARE, SURVEY_SIZES, answersToParams, COLD_PAIR, typicalGroups, copyPart, weekCover, defaultAnswers, defaultSizes, displaySize, laterSizes, monthClass, normalizeGroups, sizeWindow, suggestGear, typicalFor,
   type Answers, type ChangesKey, type Combo, type Freq, type Occasion, type PickOption, type PjKey, type SizeWindow, type SpareKey, type StageAnswers, type Swap, type MonthClass,
   windowLabel,
 } from '@/lib/domain';
@@ -244,7 +244,12 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
   const set = (patch: Partial<Answers>) => setA((x) => ({ ...x, ...patch }));
   const patchStage = (s: number, fn: (st: StageAnswers) => StageAnswers) => setA((x) => ({ ...x, stages: { ...x.stages, [s]: fn(x.stages[s]) } }));
   const setCombos = (s: number, occ: Occasion, fn: (list: Combo[]) => Combo[]) => patchStage(s, (st) => ({ ...st, [occ]: fn(st[occ]) }));
-  const toggleSize = (s: number) => set({ sizes: (a.sizes.includes(s) ? a.sizes.filter((x) => x !== s) : [...a.sizes, s]).sort((x, y) => x - y) });
+  /** Picking sizes: while the rounds are still the starting ones, they're worked out again for the new sizes. */
+  const setSizes = (sizes: number[]) => setA((x) => {
+    const untouched = !x.groups || JSON.stringify(x.groups) === JSON.stringify(typicalGroups(x.sizes));
+    return { ...x, sizes, ...(untouched ? { groups: typicalGroups(sizes) } : {}) };
+  });
+  const toggleSize = (s: number) => setSizes((a.sizes.includes(s) ? a.sizes.filter((x) => x !== s) : [...a.sizes, s]).sort((x, y) => x - y));
   const prevSize = size === undefined ? null : previousSize(a.sizes, size);
 
   // Each outfit question's rounds (see buildSteps): sizes answered together.
@@ -293,7 +298,7 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
         stages[newLead] = take(stages[newLead], cur.stages[lead]);
         if (!gs[i].includes(lead)) stages[lead] = take(stages[lead], typicalFor(lead));
       }
-      return { ...cur, groups: { ...(cur.groups ?? allTogether(cur.sizes)), [occ]: next }, stages };
+      return { ...cur, groups: { ...(cur.groups ?? typicalGroups(cur.sizes)), [occ]: next }, stages };
     });
     if (newLead !== lead) go(sizeStepId(newLead, occ));
   };
@@ -364,8 +369,8 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
         ) : (
           <>
             <div className="flex flex-wrap gap-2">
-              <button type="button" className={btnGhostCls} onClick={() => set({ sizes: defaultSizes(currentSize) })}>Current and next size</button>
-              <button type="button" className={btnGhostCls} onClick={() => set({ sizes: laterSizes(currentSize) })}>All sizes from now</button>
+              <button type="button" className={btnGhostCls} onClick={() => setSizes(defaultSizes(currentSize))}>Current and next size</button>
+              <button type="button" className={btnGhostCls} onClick={() => setSizes(laterSizes(currentSize))}>All sizes from now</button>
             </div>
             <p className="text-xs text-muted">Planning just the next size or two is usually enough. When a new size is close, Home offers to set its goals.</p>
           </>

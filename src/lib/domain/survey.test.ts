@@ -398,7 +398,9 @@ test('a newborn due in January gets winter suggestions, though Newborn lasts abo
 
 test("rounds per question: a round's changed answers carry to its sizes; typical ones stay typical per size", () => {
   const a = defaultAnswers(0, [1, 2, 4]);
-  assert.deepEqual(a.groups, { sleep: [[1, 2, 4]], day: [[1, 2, 4]], dressy: [[1, 2, 4]] });
+  // Sizes start together only where their typical answers match: 0-3M sleepers and swaddles apart from the rest at night,
+  // 0-3M, 3-6M and 9-12M each with their own daytime outfits, one dressy round.
+  assert.deepEqual(a.groups, { sleep: [[1], [2, 4]], day: [[1], [2], [4]], dressy: [[1, 2, 4]] });
   assert.deepEqual(effectiveStages(a)[4].sleep, typicalFor(4).sleep);
   // Sleep in two rounds (1-2, then 4); day all together.
   a.groups = { sleep: [[1, 2], [4]], day: [[1, 2, 4]], dressy: [[1, 2, 4]] };

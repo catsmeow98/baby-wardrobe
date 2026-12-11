@@ -362,6 +362,23 @@ export const allTogether = (sizes: readonly number[]): Record<Occasion, number[]
   Object.fromEntries(OUTFIT_OCCASIONS.map((o) => [o, [[...sizes].sort((x, y) => x - y)]])) as Record<Occasion, number[][]>;
 
 /**
+ * Where a survey starts: for each question, sizes whose typical answers are the same are answered together, and sizes with
+ * different typical answers (newborn sleepers vs toddler tops, say) get a round of their own.
+ */
+export function typicalGroups(sizes: readonly number[]): Record<Occasion, number[][]> {
+  const sorted = [...new Set(sizes)].sort((x, y) => x - y);
+  return Object.fromEntries(OUTFIT_OCCASIONS.map((o) => {
+    const rounds = new Map<string, number[]>();
+    for (const x of sorted) {
+      const t = typicalFor(x);
+      const sig = JSON.stringify([t[o], t.swaps?.[o] ?? [], o === 'sleep' ? t.pj : null]);
+      rounds.set(sig, [...(rounds.get(sig) ?? []), x]);
+    }
+    return [o, [...rounds.values()].sort((p, q) => p[0] - q[0])];
+  })) as Record<Occasion, number[][]>;
+}
+
+/**
  * Rounds tidied against the sizes being planned: sizes no longer planned are dropped, sizes not in any round join the first,
  * empty rounds go, and rounds are in size order (each sorted).
  */
@@ -387,7 +404,7 @@ export const defaultAnswers = (birthMonth = 0, sizes: readonly number[] = SURVEY
   cold: false,
   birthMonth,
   sizes: [...sizes],
-  groups: allTogether(sizes),
+  groups: typicalGroups(sizes),
   stages: defaultStages(),
 });
 
@@ -853,7 +870,7 @@ function readGroups(getAll: (k: string) => string[], sizes: number[], touched: b
   if (getAll('grp').length) one = parse(getAll('grp'));
   else if (getAll('own').length || getAll('shared').length) one = [sizes.filter((x) => !getAll('own').map(Number).includes(x)), ...getAll('own').map((x) => [Number(x)])];
   if (one) return Object.fromEntries(OUTFIT_OCCASIONS.map((o) => [o, normalizeGroups(one!, sizes)])) as Record<Occasion, number[][]>;
-  return touched ? undefined : allTogether(sizes);
+  return touched ? undefined : typicalGroups(sizes);
 }
 
 export function parseAnswers(get: (k: string) => string | null, getAll: (k: string) => string[], fallbackBirthMonth = 0, fallbackSizes: readonly number[] = SURVEY_SIZES): Answers {
