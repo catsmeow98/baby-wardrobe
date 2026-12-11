@@ -639,8 +639,10 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
   }
 
 
+  // pr-0!: the app gives a page's first row room for the gear in its corner (see the app layout); the survey covers the
+  // whole screen, so it takes none.
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto overflow-x-hidden bg-bg pt-[var(--safe-top)]">
+    <div className="fixed inset-0 z-50 overflow-y-auto overflow-x-hidden bg-bg pr-0! pt-[var(--safe-top)]">
       {/* A solid strip under the phone's status bar, so the page doesn't scroll behind the clock. */}
       <div aria-hidden className="fixed inset-x-0 top-0 z-[60] h-[var(--safe-top)] bg-bg" />
       <div ref={top} className="mx-auto flex w-full min-w-0 max-w-xl flex-col gap-5 px-4 pb-[calc(8rem+var(--safe-bottom))] pt-3">
@@ -653,7 +655,6 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
             </span>
           </div>
           {saveError && <p role="alert" className="text-sm text-bad">{saveError}</p>}
-          <SizeReadout />
           {note}
           <div role="progressbar" aria-valuemin={0} aria-valuemax={steps.length} aria-valuenow={idx + 1} aria-label="Survey progress" className="h-2 overflow-hidden rounded-full bg-line">
             <span className="block h-full rounded-full bg-accent transition-all" style={{ width: `${((idx + 1) / steps.length) * 100}%` }} />
@@ -684,33 +685,3 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
   );
 }
 
-/**
- * Temporary, Android app only: the numbers behind the empty strip down the right side of the survey, for one screenshot.
- * Remove once that is fixed.
- */
-function SizeReadout() {
-  const ref = useRef<HTMLParagraphElement>(null);
-  const [text, setText] = useState('');
-  useEffect(() => {
-    if (!navigator.userAgent.includes('OneSizeAheadApp')) return;
-    const read = () => {
-      const col = ref.current?.parentElement?.parentElement;
-      const shell = col?.parentElement;
-      const vv = window.visualViewport;
-      const r = (n: number | undefined) => (n === undefined ? '?' : Math.round(n));
-      setText([
-        `inner ${window.innerWidth}`, `doc ${document.documentElement.clientWidth}`, `vv ${r(vv?.width)}@${vv?.scale.toFixed(2)}`,
-        `dpr ${window.devicePixelRatio.toFixed(2)}`, `screen ${window.screen.width}`,
-        `shell ${r(shell?.clientWidth)}/${r(shell?.offsetWidth)}/${r(shell?.getBoundingClientRect().width)}`,
-        `col ${r(col?.getBoundingClientRect().left)}-${r(col?.getBoundingClientRect().right)}`,
-        `rem ${getComputedStyle(document.documentElement).fontSize}`, `body ${r(document.body.getBoundingClientRect().width)}`,
-        ...(col ? (() => { const c = getComputedStyle(col); return [`w ${c.width}`, `max ${c.maxWidth}`, `ml ${c.marginLeft}`, `mr ${c.marginRight}`, `pad ${c.paddingLeft}/${c.paddingRight}`, `disp ${c.display}`]; })() : []),
-        ...(shell ? (() => { const c = getComputedStyle(shell); return [`shell-pad ${c.paddingLeft}/${c.paddingRight}`, `shell-disp ${c.display}`, `zoom ${c.zoom}`]; })() : []),
-      ].join(' · '));
-    };
-    read();
-    const t = window.setInterval(read, 1500);
-    return () => window.clearInterval(t);
-  }, []);
-  return <p ref={ref} className="font-mono text-[10px] leading-tight text-bad">{text}</p>;
-}
