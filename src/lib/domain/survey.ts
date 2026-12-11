@@ -663,8 +663,8 @@ export function suggest(a: Answers, size: number, season: Season, window?: SizeW
       }
     }
   };
-  const sleepCombos = st.sleep.length ? st.sleep : (notes.push('No sleep combinations were chosen for this size, so typical ones were used.'), defaults.sleep);
-  const dayCombos = st.day.length ? st.day : (notes.push('No daytime combinations were chosen for this size, so typical ones were used.'), defaults.day);
+  const sleepCombos = st.sleep.length ? st.sleep : (notes.push('No sleep outfits were chosen for this size, so typical ones were used.'), defaults.sleep);
+  const dayCombos = st.day.length ? st.day : (notes.push('No daytime outfits were chosen for this size, so typical ones were used.'), defaults.day);
 
   const dayOutfits = Math.ceil(L * changes) + spare;
   place(dayCombos, dayOutfits, `${dayOutfits} daytime outfits`, 'day');

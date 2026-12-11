@@ -30,7 +30,7 @@ const FREQ_SHORT: Record<Freq, string> = { lt1: '<1', '1-2': '1-2', '3-4': '3-4'
 
 const OCC_WHY: Record<Occasion, string> = {
   sleep: 'Pajamas and sleep sacks are worn every night, so they usually need the most backups. We use how often they are washed to work out how many.',
-  day: 'Everyday outfits are what you go through fastest. Each combination is a set of pieces worn together, and how many days a week it is worn.',
+  day: 'Everyday outfits are what you go through fastest. Each outfit is a set of pieces worn together, and how many days a week it is worn.',
   dressy: 'Optional. Dressy clothes are worn rarely, so we only count a few. Leave it empty if baby does not wear them at this size.',
 };
 
@@ -459,7 +459,7 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
         <Screen title="Which pieces are worn together?" why="Pick everything that goes on at once, such as a long-sleeve bodysuit, pants and socks. Each piece is counted.">
           <div className="flex flex-col gap-0.5 rounded-xl bg-accent-soft px-3 py-2">
             <p className="text-base font-bold text-ink">{sizeLine(size, occ)}</p>
-            <p className="text-sm text-muted">{asked} · combination {picking.index + 1}</p>
+            <p className="text-sm text-muted">{asked} · outfit {picking.index + 1}</p>
           </div>
           <ItemPicker label="Pieces worn together" options={options} selected={combo.cats} onToggle={toggle} />
         </Screen>
@@ -513,13 +513,13 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
               ))}
               {list.length < MAX_COMBOS && (
                 <button type="button" className="w-full px-3.5 py-3 text-left text-sm font-extrabold text-accent"
-                  onClick={() => { setCombos(size, occ, (l) => [...l, { cats: [], freq: l.length ? '3-4' : '7' }]); setPanel(list.length); }}>+ Add a combination</button>
+                  onClick={() => { setCombos(size, occ, (l) => [...l, { cats: [], freq: l.length ? '3-4' : '7' }]); setPanel(list.length); }}>+ Add an outfit</button>
               )}
             </div>
           </div>
           {occ !== 'dressy' && list.length > 0 && !cover.fits && (
             <p role="status" className="rounded-xl bg-warn-soft px-3 py-2 text-sm text-warn">
-              These add up to {cover.lo === cover.hi ? cover.lo : `${cover.lo} to ${cover.hi}`} days a week, {cover.hi < 7 ? 'not a full week. Add a combination or make one more often.' : 'more than a week. Make one less often; for now the counts are scaled down to 7 days.'}
+              These add up to {cover.lo === cover.hi ? cover.lo : `${cover.lo} to ${cover.hi}`} days a week, {cover.hi < 7 ? 'not a full week. Add an outfit or wear one more often.' : 'more than a week. Make one less often; for now the counts are scaled down to 7 days.'}
             </p>
           )}
 
@@ -564,9 +564,9 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
             </Sheet>
           )}
           {typeof panel === 'number' && open && (
-            <Sheet label={`Combination ${panel + 1}`} onClose={closePanel} layer="z-[70]">
-              <div className="flex items-center justify-between gap-3"><h2 className="font-display text-lg font-bold">Combination {panel + 1}</h2><button type="button" className="font-bold text-accent" onClick={closePanel}>Done</button></div>
-              <ComboEditor cats={open.cats} options={options} max={MAX_PIECES} label={`Combination ${panel + 1}`} startAdding={open.cats.length === 0}
+            <Sheet label={`Outfit ${panel + 1}`} onClose={closePanel} layer="z-[70]">
+              <div className="flex items-center justify-between gap-3"><h2 className="font-display text-lg font-bold">Outfit {panel + 1}</h2><button type="button" className="font-bold text-accent" onClick={closePanel}>Done</button></div>
+              <ComboEditor cats={open.cats} options={options} max={MAX_PIECES} label={`Outfit ${panel + 1}`} startAdding={open.cats.length === 0}
                 onChange={(cats) => editCats(panel, open.cats, cats)} />
               <div role="radiogroup" aria-label="Days a week" className="flex flex-col gap-1.5">
                 <span className="text-xs text-muted">Days a week</span>
@@ -580,7 +580,7 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
                   ))}
                 </div>
               </div>
-              <div><button type="button" className="text-sm text-bad underline" onClick={() => { setCombos(size, occ, (l) => l.filter((_, j) => j !== panel)); setPanel(null); }}>Remove combination</button></div>
+              <div><button type="button" className="text-sm text-bad underline" onClick={() => { setCombos(size, occ, (l) => l.filter((_, j) => j !== panel)); setPanel(null); }}>Remove outfit</button></div>
             </Sheet>
           )}
           {panel === 'cold' && (

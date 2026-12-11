@@ -107,7 +107,7 @@ export function SurveyBuilder({ initial, initialSizes, birthMonth, currentSize, 
 
       <div>
         <h2 className="font-display text-lg font-bold">What baby wears, one size at a time</h2>
-        <p className="text-sm text-muted">Pick a size, then open each part. Build a combination by choosing the pieces worn together, and say how many days a week it is worn.</p>
+        <p className="text-sm text-muted">Pick a size, then open each part. Build an outfit by choosing the pieces worn together, and say how many days a week it is worn.</p>
       </div>
       {sizes.length === 0 && <p className="rounded-lg bg-accent-soft p-3 text-sm">Pick at least one size above. With none picked, all sizes are used.</p>}
 
@@ -137,7 +137,7 @@ export function SurveyBuilder({ initial, initialSizes, birthMonth, currentSize, 
             {OCCASIONS.map(([occ, question]) => (
               <details key={occ} open={occ === 'sleep'} className="rounded-lg border border-line bg-surface">
                 <summary className="cursor-pointer px-3 py-2 font-bold">
-                  {SHORT_TITLE[occ]} <span className="text-sm font-normal text-muted">· {st[occ].length} combination{st[occ].length === 1 ? '' : 's'}</span>
+                  {SHORT_TITLE[occ]} <span className="text-sm font-normal text-muted">· {st[occ].length} outfit{st[occ].length === 1 ? '' : 's'}</span>
                 </summary>
                 <div className="flex flex-col gap-2 border-t border-line p-3">
                   <h3 className="text-sm text-muted">{question}</h3>

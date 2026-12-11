@@ -101,7 +101,7 @@ export function ComboEditor({ cats, options, onChange, max, label, startAdding =
               const used = cats.includes(o.key) && !current;
               return (
                 <button key={o.key} type="button" disabled={used} onClick={() => pick(o.key)} aria-pressed={current}
-                  aria-label={used ? `${o.name}, already in this combination` : o.name}
+                  aria-label={used ? `${o.name}, already in this outfit` : o.name}
                   className={`flex min-h-[4.5rem] w-[5.5rem] shrink-0 snap-start flex-col items-center justify-center gap-0.5 rounded-xl border px-1.5 py-1.5 text-center text-xs leading-tight ${current ? 'border-2 border-accent' : 'border-line'} ${used ? 'bg-bg text-muted' : 'bg-surface text-accent'}`}>
                   {used ? <span aria-hidden className="text-base">✓</span> : <ItemIcon itemKey={o.key} group={o.group} size={24} />}
                   <span className={`break-words ${used ? '' : 'text-ink'}`}>{o.name}</span>
