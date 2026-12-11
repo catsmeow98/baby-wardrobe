@@ -155,9 +155,9 @@ export type SpareKey = keyof typeof SPARE;
 
 /** How many nights one set of pajamas is worn before it goes in the wash. With the laundry gap this decides how many sets are needed. */
 export const PJ_CHANGE = {
-  daily: { label: 'A clean set every night', days: 1 },
-  '2-3': { label: 'The same set for 2 to 3 nights', days: 2.5 },
-  '4-plus': { label: 'The same set for 4 nights or more', days: 4 },
+  daily: { label: 'Every night', days: 1 },
+  '2-3': { label: 'Every 2–3 nights', days: 2.5 },
+  '4-plus': { label: '4+ nights', days: 4 },
 } as const;
 export type PjKey = keyof typeof PJ_CHANGE;
 

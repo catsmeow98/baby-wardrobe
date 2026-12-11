@@ -46,7 +46,12 @@ function Screen({ title, why, children }: { title: string; why?: string; childre
   return (
     <section className="flex flex-col gap-4">
       <h1 className="font-display text-2xl font-bold">{title}</h1>
-      {why && <p className="rounded-xl bg-accent-soft p-3 text-sm"><b>How this helps. </b>{why}</p>}
+      {why && (
+        <details className="-mt-2 text-sm">
+          <summary className="w-fit cursor-pointer list-none text-muted underline">Why we ask</summary>
+          <p className="mt-1.5 rounded-xl bg-accent-soft p-3">{why}</p>
+        </details>
+      )}
       {children}
     </section>
   );
@@ -412,12 +417,15 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
       const title = occ === 'sleep' ? `What does ${who} wear to sleep?` : occ === 'day' ? `What does ${who} wear on a typical day?` : `What does ${who} wear for dressy outfits?`;
       body = (
         <Screen title={title} why={OCC_WHY[occ]}>
-          <p className="text-base font-bold text-ink">{sizeLine(size, occ)}</p>
-          {monthClasses && <p className="text-sm text-muted">Answer for <b className="text-ink">warm weather</b>. Below, swap pieces for cooler months, and the counts follow the months each size is worn.</p>}
+          {monthClasses && <span className="-mt-2 w-fit rounded-full bg-warn-soft px-2.5 py-0.5 text-xs font-semibold text-warn">☀ Warm weather</span>}
+          {!(round && a.sizes.length > 1) && <p className="text-base font-bold text-ink">{sizeLine(size, occ)}</p>}
           {round && a.sizes.length > 1 && (
-            <div className="flex flex-col gap-2 rounded-xl bg-accent-soft px-3 py-2 text-sm">
-              <p>{round.length === a.sizes.length ? 'This answer is for every size.' : 'This answer is for the sizes ticked here.'} Untick a size that is different and you&apos;ll answer this again for it next, before moving on. Each size&apos;s typical outfits fill in unless you change them.</p>
-              <p className="flex flex-wrap items-center gap-1.5">
+            <details className="rounded-xl bg-accent-soft px-3 py-2 text-sm">
+              <summary className="cursor-pointer list-none">
+                <b>Applies to:</b> {round.length === a.sizes.length ? 'All sizes' : round.map(displaySize).join(', ')} · <span className="text-accent underline">Change</span>
+              </summary>
+              <p className="mt-2">Untick a size that&apos;s different and you&apos;ll answer it again next.</p>
+              <p className="mt-2 flex flex-wrap items-center gap-1.5">
                 {[...round, ...later].sort((p, q) => p - q).map((x) => {
                   const on = round.includes(x);
                   return (
@@ -428,7 +436,7 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
                   );
                 })}
               </p>
-            </div>
+            </details>
           )}
           {occ === 'sleep' && (
             <div role="radiogroup" aria-label="How often are pajamas changed?" className="flex flex-col gap-2">
@@ -459,12 +467,17 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
                   </div>
                 <ComboEditor cats={x.cats} options={options} max={MAX_PIECES} label={`Combination ${i + 1}`} startAdding={x.cats.length === 0}
                   onChange={(cats) => patchStage(size, (st) => {
-                    // Shorts newly added: pants in cold weather, unless a swap for shorts is already set.
-                    const addShorts = cats.includes('shorts') && !x.cats.includes('shorts') && !(st.swaps?.[occ] ?? []).some((w) => w.from === 'shorts');
+                    // A piece newly added that has a usual cold-weather version (shorts → pants, short sleeves → long, and so on)
+                    // gets that swap, unless a swap for it is already set or the warm version is already in this combination.
+                    const had = st.swaps?.[occ] ?? [];
+                    const pairOf = (k: string): string | undefined => COLD_PAIR[k as keyof typeof COLD_PAIR];
+                    const added: Swap[] = cats
+                      .filter((k) => !x.cats.includes(k) && pairOf(k) && !cats.includes(pairOf(k)!) && !had.some((w) => w.from === k))
+                      .map((k) => ({ from: k, to: pairOf(k)! }));
                     return {
                       ...st,
                       [occ]: st[occ].map((y, j) => (j === i ? { ...y, cats } : y)),
-                      ...(addShorts ? { swaps: { ...st.swaps, [occ]: [...(st.swaps?.[occ] ?? []), { from: 'shorts', to: 'pants' }] } } : {}),
+                      ...(added.length ? { swaps: { ...st.swaps, [occ]: [...had, ...added] } } : {}),
                     };
                   })} />
                 {x.cats.length === 0 && <span className="text-sm text-warn">No pieces chosen. Add some or remove this combination.</span>}
@@ -486,17 +499,17 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
           )}
           {list.some((x) => x.cats.length > 0) && !premium && !fixedSizes && (
             <PremiumLock title="Swap items in cold weather" what="Tell us what changes in colder months, like long sleeves instead of short, and the counts follow the months each size is worn."
-              className="flex items-center justify-between gap-2 rounded-xl border border-line bg-surface p-3 text-left font-semibold text-ink">Swap items in cold weather? <Crown /></PremiumLock>
+              className="flex items-center justify-between gap-2 rounded-xl border border-line bg-surface p-3 text-left font-semibold text-ink">❄ In cold weather <Crown /></PremiumLock>
           )}
           {list.some((x) => x.cats.length > 0) && premium && !monthClasses && !fixedSizes && (
             <p className="rounded-xl border border-line bg-surface p-3 text-sm text-muted">
-              <b className="text-ink">Swap items in cold weather?</b> Swaps use your local weather. <Link className="text-accent underline" href="/settings?s=location">Add your location</Link> to plan them.
+              <b className="text-ink">❄ In cold weather.</b> Swaps use your local weather. <Link className="text-accent underline" href="/settings?s=location">Add your location</Link> to plan them.
             </p>
           )}
           {list.some((x) => x.cats.length > 0) && premium && monthClasses && (
             <div className="flex flex-col gap-2 rounded-xl border border-line bg-surface p-3">
-              <p className="font-semibold text-ink">Swap items in cold weather?</p>
-              <p className="text-sm text-muted">For cool and cold months, such as a long-sleeve bodysuit in place of a short-sleeve one. Leave a piece as it is if it&apos;s worn all year.</p>
+              <p className="font-semibold text-ink">❄ In cold weather</p>
+              <p className="text-sm text-muted">What changes in cool and cold months. Leave a piece as is if it&apos;s worn all year.</p>
               <ul className="flex flex-col gap-2">
                 {pieceKeys.map((k) => {
                   const w = swaps.find((y) => y.from === k);
