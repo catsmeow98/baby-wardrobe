@@ -499,6 +499,10 @@ export interface Suggestion {
   name: string;
   qty: number;
   why: string;
+  /** The reason in a few words ("7 for daytime, 4 for sleep"); empty when there's nothing to add. */
+  short?: string;
+  /** Worn only in cool and cold months (a cold-weather swap). */
+  cold?: boolean;
 }
 /** On a typical list, pieces shown as one line each: sleeve length, pants or shorts and the dressy outfit are left to the parent. */
 const SIMPLE_LINES: readonly { keys: readonly CatKey[]; name: string; why: string }[] = [
@@ -597,10 +601,17 @@ export function suggest(a: Answers, size: number, season: Season, window?: SizeW
 
   const qty: Record<string, number> = {};
   const why: Record<string, string[]> = {};
-  const add = (cat: string, n: number, w: string) => {
+  /** For the short reason: how many go to each kind of outfit, and whether every one is a cold-weather piece. */
+  const parts: Record<string, { day: number; sleep: number; dressy: number; warm: boolean }> = {};
+  const add = (cat: string, n: number, w: string, occ?: Occasion, coldOnly = false) => {
     if (n <= 0) return;
     qty[cat] = (qty[cat] ?? 0) + n;
     (why[cat] ??= []).push(w);
+    if (occ) {
+      const p = (parts[cat] ??= { day: 0, sleep: 0, dressy: 0, warm: false });
+      p[occ] += n;
+      if (!coldOnly) p.warm = true;
+    }
   };
 
   /** Days per week of each combination, scaled down together if they add up to more than a week. */
@@ -648,7 +659,7 @@ export function suggest(a: Answers, size: number, season: Season, window?: SizeW
         if (f <= 0) continue;
         const k = Math.ceil(n * f);
         const m = k;
-        add(cat, m, `${m} for ${label} (${comboText(x, labels)}, ${FREQ[x.freq].label.toLowerCase()}${when}).`);
+        add(cat, m, `${m} for ${label} (${comboText(x, labels)}, ${FREQ[x.freq].label.toLowerCase()}${when}).`, occ, when.includes('cold'));
       }
     }
   };
@@ -667,7 +678,7 @@ export function suggest(a: Answers, size: number, season: Season, window?: SizeW
       if (f <= 0) continue;
       const k = Math.ceil(sets * f);
       const m = k;
-      add(cat, m, `${m} for sleep (${comboText(x, labels)}, ${FREQ[x.freq].label.toLowerCase()}${when}): ${Math.max(1, Math.ceil(nights / perSet))} to wear between loads${days >= 3.5 ? ', plus 1 in the wash' : ''}.`);
+      add(cat, m, `${m} for sleep (${comboText(x, labels)}, ${FREQ[x.freq].label.toLowerCase()}${when}): ${Math.max(1, Math.ceil(nights / perSet))} to wear between loads${days >= 3.5 ? ', plus 1 in the wash' : ''}.`, 'sleep', when.includes('cold'));
     }
   }
 
@@ -675,7 +686,7 @@ export function suggest(a: Answers, size: number, season: Season, window?: SizeW
   const dressyFactor = 1 + (changes - 1) * 0.5;
   for (const { x, days } of scaled(st.dressy)) {
     const n = Math.max(1, Math.ceil(((days * L) / 7) * dressyFactor));
-    for (const { cat, f, when } of pieces(x, 'dressy')) if (f > 0) add(cat, Math.ceil(n * f), `${Math.ceil(n * f)} for dressy outfits (${comboText(x, labels)}, ${FREQ[x.freq].label.toLowerCase()}${when}).`);
+    for (const { cat, f, when } of pieces(x, 'dressy')) if (f > 0) add(cat, Math.ceil(n * f), `${Math.ceil(n * f)} for dressy outfits (${comboText(x, labels)}, ${FREQ[x.freq].label.toLowerCase()}${when}).`, 'dressy', when.includes('cold'));
   }
 
   // Outerwear and seasonal clothing: sized from how many months of this size's window the piece is in season. A chosen piece is at least 1.
@@ -683,6 +694,7 @@ export function suggest(a: Answers, size: number, season: Season, window?: SizeW
     if (n > (qty[cat] ?? 0)) {
       qty[cat] = n;
       why[cat] = [w];
+      delete parts[cat];
     }
   };
   if (st.gear.length === 0) notes.push('No outerwear or seasonal clothing was chosen for this size.');
@@ -729,6 +741,13 @@ export function suggest(a: Answers, size: number, season: Season, window?: SizeW
       name: nameOf(key),
       qty: Math.min(MAX_GOAL, Math.max(0, Math.round(qty[key] ?? 0))),
       why: (why[key] ?? ['Not part of your answers.']).join(' '),
+      ...(() => {
+        const p = parts[key];
+        if (!p || (size <= 3 && (key === 'shoes' || key === 'boots'))) return { short: why[key]?.length === 1 ? why[key][0] : '' };
+        const bits = [p.day && `${p.day} for daytime`, p.sleep && `${p.sleep} for sleep`, p.dressy && `${p.dressy} for dressy`].filter(Boolean) as string[];
+        if (bits.length === 1 && !p.sleep) bits[0] += ' outfits';
+        return { short: bits.join(', '), cold: !p.warm };
+      })(),
     })),
   };
 }

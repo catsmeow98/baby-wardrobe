@@ -86,7 +86,7 @@ const daysPill = (f: Freq): string => (f === '7' ? 'Daily' : f === 'lt1' ? '<1 d
  * browser's Back button steps back one screen. At the end the answers go into the address of the results page, which works out
  * the suggestions on the server with the same engine as before.
  */
-export function SurveyWizard({ initial, startStep, options, gearOptions, windows, currentSize, allowedSizes, monthClasses, placeName, hasBirthDate, childName, back, note, fresh = false, reseason = false, premium = true, publicList }: {
+export function SurveyWizard({ initial, startStep, options, gearOptions, windows, currentSize, allowedSizes, monthClasses, placeName, hasBirthDate, childName, back, note, fresh = false, reseason = false, restarted = false, premium = true, publicList }: {
   /**
    * The public shopping list (no account): the sizes are fixed, nothing is saved, there are no cold-weather swaps, and the
    * end goes back to the list at this address with the answers added (it holds the birth date and so on).
@@ -96,6 +96,8 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
   fresh?: boolean;
   /** A new location: every size's seasonal clothes are suggested again. */
   reseason?: boolean;
+  /** Opened with Start over from the results page: forget any survey saved part-way. */
+  restarted?: boolean;
   /** Cold-weather swaps are Premium: without it the section is a locked line. */
   premium?: boolean;
   /** Free plan: the only sizes offered (current and next). Undefined offers every size. */
@@ -147,6 +149,7 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
   useEffect(() => setPanel(null), [stepId]);
   /** Quick setup: typical answers for everything after laundry, then only the sizes screen before the results. */
   const [quick, setQuick] = useState(false);
+  useEffect(() => { if (restarted) clearSurveyDraft().catch(() => {}); }, []); // eslint-disable-line react-hooks/exhaustive-deps -- once, on opening
   useEffect(() => { if (stepId === 'laundry') setQuick(false); }, [stepId]);
   const top = useRef<HTMLDivElement>(null);
 
@@ -314,6 +317,7 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
           <p className="text-sm"><b>Short on time?</b> Skip the rest and use typical answers.{fixedSizes ? '' : ' You\'ll just pick the sizes.'}</p>
           <button type="button" className={`${btnGhostCls} self-start`} onClick={quickSetup}>Use typical answers for the rest</button>
         </div>
+        {!fixedSizes && <p className="text-sm"><button type="button" className="text-muted underline" onClick={startOver}>Start over with typical answers</button></p>}
       </Screen>
     );
   } else if (step.kind === 'changes') {
@@ -645,7 +649,6 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
           <div className="flex items-center justify-between text-sm text-muted">
             <span>{sectionLabel} · {idx + 1} of {steps.length}</span>
             <span className="flex items-center gap-3">
-              {!fixedSizes && <button type="button" className="underline" onClick={startOver}>Start over</button>}
               {!fixedSizes && <button type="button" className="font-semibold text-accent underline" disabled={saving} onClick={saveForLater}>{saving ? 'Saving…' : 'Save for later'}</button>}
               <button type="button" className="underline" onClick={leave}>Exit</button>
             </span>

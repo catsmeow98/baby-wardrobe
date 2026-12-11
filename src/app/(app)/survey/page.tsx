@@ -7,7 +7,7 @@ import { SurveyResults } from '@/components/survey-results';
 import { SurveyWizard } from '@/components/survey-wizard';
 import { btnCls, btnGhostCls } from '@/components/ui';
 import { OUTFIT_OCCASIONS, SURVEY_SIZES, allTogether, copyAnswers, answersToParams, defaultSizes, displaySize, normalizeGroups, parseAnswers, sizeWindow } from '@/lib/domain';
-import { SIZE_KINDS, sizeStepId } from '@/lib/survey-flow';
+import { sizeStepId } from '@/lib/survey-flow';
 import { applySurvey } from './actions';
 import { safeBackAny } from '@/lib/back';
 import { defaultBirthMonth, surveyAll } from './compute';
@@ -18,7 +18,6 @@ export const metadata: Metadata = { title: 'Goal survey' };
 
 type SP = Record<string, string | string[] | undefined>;
 const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
-const KIND_LABEL = { sleep: 'Sleep', day: 'Day', dressy: 'Dressy', gear: 'Outerwear' } as const;
 
 export default async function SurveyPage({ searchParams }: { searchParams: Promise<SP> }) {
   const sp = await searchParams;
@@ -52,7 +51,9 @@ export default async function SurveyPage({ searchParams }: { searchParams: Promi
   // The sibling's answers as they saved them (their sizes), before they are put onto this child's sizes.
   const sibling = copied ? parseAnswers((k) => copied.get(k), (k) => copied.getAll(k)) : null;
   if (copied) for (const k of ['birth', 'size', 'draft', 'step']) copied.delete(k);
-  const saved = copied ?? (child?.survey_answers ? new URLSearchParams(child.survey_answers) : null);
+  // Start over (?restart=1): typical answers, ignoring anything saved.
+  const restart = first(sp.restart) === '1' && first(sp.touched) === undefined;
+  const saved = restart ? null : copied ?? (child?.survey_answers ? new URLSearchParams(child.survey_answers) : null);
   // Siblings whose answers can be copied, offered at the start.
   const copyable = ctx.everyone && child && first(sp.touched) === undefined && !copyFrom ? ctx.children.filter((c) => c.id !== child.id && c.survey_answers) : [];
   const fromUrl = first(sp.touched) !== undefined || !saved;
@@ -91,7 +92,8 @@ export default async function SurveyPage({ searchParams }: { searchParams: Promi
     return (
       <SurveyWizard
         // A new start (copied from a sibling, or a different child) is a new wizard, not the old one's answers.
-        key={`${child?.id ?? ''}:${copyFrom?.id ?? ''}`}
+        key={`${child?.id ?? ''}:${copyFrom?.id ?? ''}:${restart ? 'restart' : ''}`}
+        restarted={restart}
         fresh={fresh || (first(sp.only) !== undefined && first(sp.touched) === undefined)}
         reseason={first(sp.reseason) === '1' && first(sp.touched) === undefined}
         premium={ctx.plan.premium}
@@ -151,38 +153,30 @@ export default async function SurveyPage({ searchParams }: { searchParams: Promi
         <SurveyResults results={results} groups={Object.fromEntries(options.map((o) => [o.key, o.group]))} />
       </section>
 
-      <section className="flex flex-col gap-2 rounded-xl border border-line bg-surface p-4">
+      <section className="flex flex-col gap-2">
         <h2 className="font-display text-lg font-bold">Change an answer</h2>
-        <div className="flex flex-wrap gap-2">
-          <Link className={btnGhostCls} href={edit({})}>Start from the beginning</Link>
-          <Link className={btnGhostCls} href={edit({ step: 'laundry' })}>Laundry and outfit changes</Link>
-          <Link className={btnGhostCls} href={edit({ step: 'sizes' })}>Sizes</Link>
+        <div className="flex flex-col divide-y divide-line rounded-xl border border-line bg-surface text-sm">
+          {(() => {
+            const all = (g: readonly number[]) => (g.length === answers.sizes.length && answers.sizes.length > 1 ? 'all sizes' : g.map(displaySize).join(', '));
+            const row = (key: string, label: string, value: string, step: string) => (
+              <Link key={key} href={edit({ step })} className="flex items-center justify-between gap-3 px-3.5 py-3">
+                <span>{label}</span><span className="text-right font-bold">{value} ›</span>
+              </Link>
+            );
+            const OCC_LIST = { sleep: 'Sleep outfits', day: 'Daytime outfits', dressy: 'Dressy outfits' } as const;
+            return [
+              row('laundry', 'Laundry and outfit changes', '', 'laundry'),
+              row('sizes', 'Sizes', all(answers.sizes), 'sizes'),
+              ...OUTFIT_OCCASIONS.flatMap((k) => {
+                // Sizes that share an answer are one row; a size answered on its own gets its own.
+                const gs = answers.groups ? normalizeGroups(answers.groups[k] ?? [], answers.sizes) : answers.sizes.map((x) => [x]);
+                return gs.map((g) => row(`${k}-${g[0]}`, OCC_LIST[k as keyof typeof OCC_LIST], all(g), sizeStepId(g[0], k)));
+              }),
+              ...(answers.groups ? [row('gear', 'Seasonal clothes', '', 'gear')] : answers.sizes.map((x) => row(`gear-${x}`, 'Seasonal clothes', displaySize(x), sizeStepId(x, 'gear')))),
+            ];
+          })()}
         </div>
-        <ul className="flex flex-col gap-1.5 text-sm">
-          {answers.sizes.map((s) => (
-            <li key={s} className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              <b className="w-24">{displaySize(s)}</b>
-              {answers.groups === undefined
-                ? SIZE_KINDS.map((k) => <Link key={k} className="text-accent underline" href={edit({ step: sizeStepId(s, k) })}>{KIND_LABEL[k as keyof typeof KIND_LABEL]}</Link>)
-                : (
-                  <>
-                    {/* Rounds: each question is edited on the screen of the round this size is in. */}
-                    {OUTFIT_OCCASIONS.map((k) => {
-                      const g = normalizeGroups(answers.groups![k] ?? [], answers.sizes).find((x) => x.includes(s));
-                      const lead = g ? g[0] : s;
-                      return (
-                        <Link key={k} className="text-accent underline" href={edit({ step: sizeStepId(lead, k) })}>
-                          {KIND_LABEL[k as keyof typeof KIND_LABEL]}{lead !== s ? ` (with ${displaySize(lead)})` : ''}
-                        </Link>
-                      );
-                    })}
-                    <Link className="text-accent underline" href={edit({ step: 'gear' })}>{KIND_LABEL.gear}</Link>
-                  </>
-                )}
-              <span className="text-muted">{(windows[s] ?? sizeWindow(answers.birthMonth, s)).short}</span>
-            </li>
-          ))}
-        </ul>
+        <p className="text-sm"><Link className="text-muted underline" href={`/survey?restart=1${back !== '/goals' ? `&back=${encodeURIComponent(back)}` : ''}`}>Start over with typical answers</Link></p>
       </section>
 
       <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-4">
@@ -201,7 +195,7 @@ export default async function SurveyPage({ searchParams }: { searchParams: Promi
                 </label>
               ))}
             </fieldset>
-            <p className="text-sm text-muted">Replaces the goals for the ticked sizes: item types you did not pick are set to 0. Sizes you leave unticked keep their goals. Your answers are remembered for next time.</p>
+            <p className="text-sm text-muted">Replaces the goals for the ticked sizes.</p>
           </form>
         ) : (
           <div className="flex flex-col gap-2 rounded-lg bg-accent-soft p-4">

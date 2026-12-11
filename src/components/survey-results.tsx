@@ -1,8 +1,6 @@
 import { displaySize, pluralName, windowLabel, type SizeSuggestion } from '@/lib/domain';
 import { ItemIcon } from '@/components/item-icon';
 
-const SEASON_LABEL = { spring: 'spring', summer: 'summer', fall: 'fall', winter: 'winter' } as const;
-
 /** Suggested quantities for every size: a grid of categories by size, then the reasoning for each size. */
 /** groups: item category name by key, so the person's own types get their category's icon (built-ins have their own). */
 export function SurveyResults({ results, groups = {} }: { results: SizeSuggestion[]; groups?: Record<string, string> }) {
@@ -48,16 +46,28 @@ export function SurveyResults({ results, groups = {} }: { results: SizeSuggestio
         {results.map((r) => (
           <details key={r.size} className="rounded-lg border border-line">
             <summary className="cursor-pointer px-3 py-2 font-bold">
-              {displaySize(r.size)} <span className="text-sm font-normal text-muted">· {windowLabel(r.window)} {r.temp ? ` · planned for ${SEASON_LABEL[r.season]} (${r.temp} weather)` : ''}</span>
+              {displaySize(r.size)} <span className="text-sm font-normal text-muted">· {windowLabel(r.window)}</span>
             </summary>
-            <div className="border-t border-line px-3 py-2">
-              {r.notes.map((n) => <p key={n} className="mb-1 text-sm text-warn">{n}</p>)}
-              <ul>
+            <div className="border-t border-line px-3 py-1">
+              {r.notes.map((n) => <p key={n} className="my-1 text-sm text-warn">{n}</p>)}
+              <ul className="divide-y divide-line">
                 {r.rows.filter((x) => x.qty > 0).map((x) => (
-                  <li key={x.key} className="grid grid-cols-[2.5rem_1fr] gap-x-3 border-t border-line py-2 first:border-t-0 sm:grid-cols-[2.5rem_minmax(140px,1fr)_2fr]">
-                    <b className="font-display text-lg tabular-nums">{x.qty}</b>
-                    <span className="flex items-center gap-1.5 font-bold"><ItemIcon itemKey={x.key} group={groups[x.key]} size={20} className="shrink-0 text-accent" />{pluralName(x.name, x.qty)}</span>
-                    <span className="col-span-2 text-sm text-muted sm:col-span-1">{x.why}</span>
+                  <li key={x.key}>
+                    {/* The count and name, a few words of why; tap for the full reasoning. */}
+                    <details className="group">
+                      <summary className="flex cursor-pointer list-none items-start gap-3 py-2 [&::-webkit-details-marker]:hidden">
+                        <b className="w-7 shrink-0 font-display text-lg tabular-nums">{x.qty}</b>
+                        <span className="flex min-w-0 flex-1 flex-col">
+                          <span className="flex flex-wrap items-center gap-1.5 font-bold">
+                            <ItemIcon itemKey={x.key} group={groups[x.key]} size={20} className="shrink-0 text-accent" />{pluralName(x.name, x.qty)}
+                            {x.cold && <span className="rounded-full bg-accent-soft px-2 py-0.5 text-xs font-semibold text-accent">❄ cold months</span>}
+                          </span>
+                          {x.short && <span className="text-sm text-muted">{x.short}</span>}
+                        </span>
+                        <span aria-hidden className="shrink-0 text-muted transition-transform group-open:rotate-90">›</span>
+                      </summary>
+                      <p className="pb-2 pl-10 text-sm text-muted">{x.why}</p>
+                    </details>
                   </li>
                 ))}
               </ul>
