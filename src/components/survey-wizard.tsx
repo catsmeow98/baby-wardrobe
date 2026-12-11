@@ -506,7 +506,22 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
           </div>
 
           <div className="flex flex-col gap-1.5">
-            <p className="pl-0.5 text-sm font-extrabold text-muted">{OCC_LIST[occ]}</p>
+            {(() => {
+              // Clear all: no outfits (and no swaps) for this question, to build from scratch. Reset: back to the typical ones.
+              const typical = copyPart(st, typicalFor(size), occ);
+              const isTypical = JSON.stringify([st[occ], st.swaps?.[occ] ?? [], occ === 'sleep' ? st.pj : null]) === JSON.stringify([typical[occ], typical.swaps?.[occ] ?? [], occ === 'sleep' ? typical.pj : null]);
+              return (
+                <div className="flex items-center justify-between gap-3 pl-0.5">
+                  <p className="text-sm font-extrabold text-muted">{OCC_LIST[occ]}</p>
+                  <span className="flex items-center gap-3 text-sm">
+                    <button type="button" className="text-accent underline disabled:no-underline disabled:opacity-40" disabled={list.length === 0}
+                      onClick={() => patchStage(size, (x) => ({ ...x, [occ]: [], swaps: { ...x.swaps, [occ]: [] } }))}>Clear all</button>
+                    <button type="button" className="text-accent underline disabled:no-underline disabled:opacity-40" disabled={isTypical}
+                      onClick={() => patchStage(size, (x) => copyPart(x, typicalFor(size), occ))}>Reset</button>
+                  </span>
+                </div>
+              );
+            })()}
             <div className="flex flex-col divide-y divide-line rounded-xl border border-line bg-surface">
               {list.length === 0 && <p className="px-3.5 py-3 text-sm text-muted">{occ === 'dressy' ? 'None. That is fine if baby does not wear dressy clothes.' : 'None yet, so typical clothes for this size will be used.'}</p>}
               {list.map((x, i) => (
