@@ -62,6 +62,14 @@
   }
 }
 
+/*
+ * Nothing may scroll the page sideways. On Android, a page that is even slightly wider than the screen gets zoomed out,
+ * which leaves an empty strip down the right side. Clipping on the root stops that.
+ */
+html {
+  overflow-x: hidden;
+}
+
 body {
   background: var(--bg);
   color: var(--ink);
