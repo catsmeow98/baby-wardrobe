@@ -93,7 +93,7 @@ export default async function CalculatorPage({ searchParams }: { searchParams: P
     const initial = { ...answers, groups: answers.groups ?? allTogether(answers.sizes) };
     return (
       <SurveyWizard initial={initial} options={defaultOptions()} gearOptions={defaultGearOptions()} windows={windows} currentSize={cur}
-        monthClasses={null} placeName={null} hasBirthDate back={`/calculator?${here.toString()}`} publicList={`/calculator?${base.toString()}`} />
+        monthClasses={null} placeName={null} hasBirthDate back={`/calculator?${here.toString()}`} publicList={`/calculator?${base.toString()}`} fresh={typical} />
     );
   }
 

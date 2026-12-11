@@ -118,11 +118,13 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
   const router = useRouter();
   const [a, setA] = useState<Answers>(() => {
     if (!fresh && !reseason) return initial;
-    // Seasonal clothes start with what each size's months call for.
+    // Seasonal clothes start with what each size's months call for (added to anything already there, such as the
+    // calculator's light jacket). A new look after a move starts from the suggestions alone.
     const stages = { ...initial.stages };
     for (const sz of SURVEY_SIZES) {
       const w = windows[sz] ?? sizeWindow(initial.birthMonth, sz);
-      if (reseason || !stages[sz].gear.length) stages[sz] = { ...stages[sz], gear: suggestGear(w.monthIdx, sz, initial.hot, initial.cold, monthClasses).filter((k) => gearOptions.some((o) => o.key === k)).slice(0, MAX_GEAR) };
+      const sugg = suggestGear(w.monthIdx, sz, initial.hot, initial.cold, monthClasses).filter((k) => gearOptions.some((o) => o.key === k));
+      stages[sz] = { ...stages[sz], gear: [...new Set([...(reseason ? [] : stages[sz].gear), ...sugg])].slice(0, MAX_GEAR) };
     }
     return { ...initial, stages };
   });
@@ -348,12 +350,11 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
     body = (
       <Screen title="Coats, hats and seasonal clothing" why={monthClasses
         ? 'Picked for the months baby is expected to wear each size. How many to own depends on how many of those months each piece is in season: at least 1, 2 for 3 or more months, 3 for 5 or more.'
-        : 'Each size shows the months baby is expected to wear it. Pick what those months call for where you live: 1 of each is counted, so add more to suit your weather.'}>
+        : 'Picked for the usual seasons in the months baby is expected to wear each size. Change them to suit your weather: 1 of each is counted.'}>
         {a.sizes.map((sz) => {
           const st = a.stages[sz];
           const w = winOf(sz);
           const sugg = suggestGear(w.monthIdx, sz, a.hot, a.cold, monthClasses).filter((k) => gearOptions.some((o) => o.key === k));
-          const toAdd = sugg.filter((k) => !st.gear.includes(k));
           const toggle = (k: string) => patchStage(sz, (x) => ({ ...x, gear: x.gear.includes(k) ? x.gear.filter((y) => y !== k) : x.gear.length < MAX_GEAR ? [...x.gear, k] : x.gear }));
           return (
             <section key={sz} className="flex flex-col gap-2 rounded-xl border border-line bg-surface p-3">
@@ -362,10 +363,7 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
                 {w.monthIdx.map((m, k) => <span key={`${m}-${k}`} className="rounded-md bg-line px-2 py-0.5 text-xs">{MONTH_SHORT[m]}{monthClasses ? ` · ${monthClass(m, a.hot, a.cold, monthClasses)}` : ''}</span>)}
               </div>
               <ItemPicker label={`Seasonal clothing in ${displaySize(sz)}`} options={gearOptions} selected={st.gear} onToggle={toggle} flat />
-              <div className="flex flex-wrap items-center gap-3">
-                {toAdd.length > 0 && <button type="button" className={btnGhostCls} onClick={() => patchStage(sz, (x) => ({ ...x, gear: [...new Set([...x.gear, ...toAdd])].slice(0, MAX_GEAR) }))}>Add suggestions</button>}
-                {sugg.length === 0 && <span className="text-sm text-muted">No seasonal pieces needed for these months.</span>}
-              </div>
+              {sugg.length === 0 && <span className="text-sm text-muted">No seasonal pieces needed for these months.</span>}
             </section>
           );
         })}
@@ -376,24 +374,16 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
     const w = winOf(size);
     const toggle = (k: string) => patchStage(size, (x) => ({ ...x, gear: x.gear.includes(k) ? x.gear.filter((y) => y !== k) : x.gear.length < MAX_GEAR ? [...x.gear, k] : x.gear }));
     const sugg = suggestGear(w.monthIdx, size, a.hot, a.cold, monthClasses).filter((k) => gearOptions.some((o) => o.key === k));
-    const toAdd = sugg.filter((k) => !st.gear.includes(k));
     body = (
       <Screen title={`Coats, hats and seasonal clothing in ${displaySize(size)}?`} why={monthClasses
         ? 'How many to own depends on how many of the months baby wears this size are in season for each piece: at least 1 of anything you choose, 2 for 3 or more months, 3 for 5 or more.'
-        : 'Pick what these months call for where you live: 1 of each is counted, so add more to suit your weather.'}>
+        : 'Picked for the usual seasons in these months. Change them to suit your weather: 1 of each is counted.'}>
         <p className="text-base font-bold text-ink">{displaySize(size)} · {windowLabel(w)}</p>
         <div className="flex flex-wrap gap-1.5" aria-label={`Months ${w.months}`}>
           {w.monthIdx.map((m, k) => <span key={`${m}-${k}`} className="rounded-md bg-line px-2 py-0.5 text-xs">{MONTH_SHORT[m]}{monthClasses ? ` · ${monthClass(m, a.hot, a.cold, monthClasses)}` : ''}</span>)}
         </div>
         <ItemPicker label="Outerwear and seasonal clothing" options={gearOptions} selected={st.gear} onToggle={toggle} flat />
-        <div className="flex flex-wrap items-center gap-3">
-          <button type="button" className={btnGhostCls} disabled={toAdd.length === 0}
-            onClick={() => patchStage(size, (x) => ({ ...x, gear: [...new Set([...x.gear, ...toAdd])].slice(0, MAX_GEAR) }))}>
-            Add suggestions for {w.short}
-          </button>
-          {sugg.length === 0 ? <span className="text-sm text-muted">No seasonal pieces are needed for these months.</span>
-            : toAdd.length === 0 && <span className="text-sm text-muted">The suggestions are already chosen.</span>}
-        </div>
+        {sugg.length === 0 && <span className="text-sm text-muted">No seasonal pieces are needed for these months.</span>}
       </Screen>
     );
     extra = prevSize !== null && (
