@@ -704,8 +704,11 @@ export function suggest(a: Answers, size: number, season: Season, window?: SizeW
       }
     }
   };
-  const sleepCombos = st.sleep.length ? st.sleep : (notes.push('No sleep outfits were chosen for this size, so typical ones were used.'), defaults.sleep);
-  const dayCombos = st.day.length ? st.day : (notes.push('No daytime outfits were chosen for this size, so typical ones were used.'), defaults.day);
+  // An empty list means none: no goals for that kind of outfit in this size.
+  const sleepCombos = st.sleep;
+  if (!sleepCombos.length) notes.push('No sleep outfits for this size, so no sleep clothes are counted.');
+  const dayCombos = st.day;
+  if (!dayCombos.length) notes.push('No daytime outfits for this size, so no daytime clothes are counted.');
 
   const dayOutfits = Math.ceil(L * changes) + spare;
   place(dayCombos, dayOutfits, `${dayOutfits} daytime outfits`, 'day');

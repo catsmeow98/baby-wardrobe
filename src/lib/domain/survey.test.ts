@@ -240,14 +240,14 @@ test('the person\'s own item types work in combinations, gear and results', () =
   assert.match(row.why, /Poncho/);
 });
 
-test('empty sleep or day answers fall back to typical combinations with a note; empty dressy does not', () => {
+test('an empty outfit list counts as none, with a note for sleep and daytime', () => {
   const a = base();
   a.stages[4].sleep = [];
   a.stages[4].day = [];
   a.stages[4].dressy = [];
   const r = suggest(a, 4, 'spring');
-  assert.equal(r.notes.filter((n) => /typical/.test(n)).length, 2);
-  assert.equal(r.rows.find((x) => x.key === 'romper')!.qty, 0);
+  assert.equal(r.notes.filter((n) => /no (sleep|daytime) clothes are counted/.test(n)).length, 2);
+  for (const k of ['footy', 'sack', 'sbs', 'top', 'shorts', 'romper']) assert.equal(r.rows.find((x) => x.key === k)!.qty, 0, k);
 });
 
 test('combination strings round trip and reject bad input', () => {

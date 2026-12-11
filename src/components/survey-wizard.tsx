@@ -201,7 +201,14 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
     router.push(`/survey?${p.toString()}`);
   };
   const last = idx === steps.length - 1;
-  const next = () => (last || (quick && step.kind === 'sizes') ? finish() : go(steps[idx + 1].id));
+  const next = () => {
+    // An outfit question left with no outfits means no goals for it: check that's meant.
+    const occNow = step.kind === 'sleep' || step.kind === 'day' || step.kind === 'dressy' ? step.kind : null;
+    if (occNow && size !== undefined && a.stages[size][occNow].length === 0
+      && !window.confirm(`Are you sure you don't want to add any goals for ${OCC_LIST[occNow].toLowerCase()}?`)) return;
+    if (last || (quick && step.kind === 'sizes')) finish();
+    else go(steps[idx + 1].id);
+  };
   const quickSetup = () => {
     const t = { ...typicalAnswers(a.birthMonth, a.sizes), laundry: a.laundry };
     setA(t);
@@ -523,7 +530,7 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
               );
             })()}
             <div className="flex flex-col divide-y divide-line rounded-xl border border-line bg-surface">
-              {list.length === 0 && <p className="px-3.5 py-3 text-sm text-muted">{occ === 'dressy' ? 'None. That is fine if baby does not wear dressy clothes.' : 'None yet, so typical clothes for this size will be used.'}</p>}
+              {list.length === 0 && <p className="px-3.5 py-3 text-sm text-muted">{occ === 'dressy' ? 'None. That is fine if baby does not wear dressy clothes.' : `None, so no goals for ${occ === 'sleep' ? 'sleep' : 'daytime'} clothes in ${round && round.length > 1 ? 'these sizes' : 'this size'}.`}</p>}
               {list.map((x, i) => (
                 <button key={`${step.id}-${i}-${list.length}`} type="button" onClick={() => setPanel(i)} className="flex w-full items-center gap-2.5 px-3.5 py-3 text-left">
                   <span className={`min-w-0 flex-1 font-bold ${x.cats.length ? '' : 'text-warn'}`}>{comboName(x)}</span>
