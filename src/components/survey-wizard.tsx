@@ -6,12 +6,12 @@ import { Crown, PremiumLock } from '@/components/premium';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
-  CHANGES, FREQ, FREQ_KEYS, MONTH_NAMES, PJ_CHANGE, SPARE, SURVEY_SIZES, answersToParams, COLD_PAIR, allTogether, copyPart, weekCover, defaultSizes, displaySize, laterSizes, monthClass, normalizeGroups, sizeWindow, suggestGear, typicalFor,
+  CHANGES, FREQ, FREQ_KEYS, MONTH_NAMES, PJ_CHANGE, SPARE, SURVEY_SIZES, answersToParams, COLD_PAIR, allTogether, copyPart, weekCover, defaultAnswers, defaultSizes, displaySize, laterSizes, monthClass, normalizeGroups, sizeWindow, suggestGear, typicalFor,
   type Answers, type ChangesKey, type Combo, type Freq, type Occasion, type PickOption, type PjKey, type SizeWindow, type SpareKey, type StageAnswers, type Swap, type MonthClass,
   windowLabel,
 } from '@/lib/domain';
 import { buildSteps, nextSizeStart, previousSize, sizeStepId, startStepId } from '@/lib/survey-flow';
-import { saveSurveyDraft } from '@/app/(app)/survey/actions';
+import { saveSurveyDraft, clearSurveyDraft } from '@/app/(app)/survey/actions';
 import { ItemPicker } from '@/components/item-tiles';
 import { ComboEditor } from '@/components/combo-editor';
 import { Sheet } from '@/components/sheet';
@@ -116,6 +116,15 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
   back: string;
 }) {
   const router = useRouter();
+  /** Typical answers for these sizes, with each size's seasonal clothes suggested. */
+  const typicalAnswers = (birthMonth: number, sizes: readonly number[]): Answers => {
+    const t = defaultAnswers(birthMonth, sizes);
+    for (const sz of SURVEY_SIZES) {
+      const w = windows[sz] ?? sizeWindow(birthMonth, sz);
+      t.stages[sz] = { ...t.stages[sz], gear: suggestGear(w.monthIdx, sz, t.hot, t.cold, monthClasses).filter((k) => gearOptions.some((o) => o.key === k)).slice(0, MAX_GEAR) };
+    }
+    return t;
+  };
   const [a, setA] = useState<Answers>(() => {
     if (!fresh && !reseason) return initial;
     // Seasonal clothes start with what each size's months call for (added to anything already there, such as the
@@ -136,6 +145,9 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
   /** The panel open over an outfit screen: sizes, pajama changes, cold-weather swaps, or one combination. */
   const [panel, setPanel] = useState<null | 'sizes' | 'pj' | 'cold' | number>(null);
   useEffect(() => setPanel(null), [stepId]);
+  /** Quick setup: typical answers for everything after laundry, then only the sizes screen before the results. */
+  const [quick, setQuick] = useState(false);
+  useEffect(() => { if (stepId === 'laundry') setQuick(false); }, [stepId]);
   const top = useRef<HTMLDivElement>(null);
 
   const idx = Math.max(0, steps.findIndex((s) => s.id === stepId));
@@ -172,21 +184,36 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
     window.history.pushState({ ...window.history.state, s: id }, '');
     top.current?.parentElement?.scrollTo(0, 0);
   };
-  const finish = () => {
+  const finish = (ans: Answers = a) => {
     if (publicList !== undefined) {
       const [path, query = ''] = publicList.split('?');
       const p = new URLSearchParams(query);
-      for (const [k, v] of answersToParams(a)) p.append(k, v);
+      for (const [k, v] of answersToParams(ans)) p.append(k, v);
       router.push(`${path}?${p.toString()}`);
       return;
     }
-    const p = answersToParams(a);
+    const p = answersToParams(ans);
     p.set('view', 'results');
     if (back !== '/goals') p.set('back', back);
     router.push(`/survey?${p.toString()}`);
   };
   const last = idx === steps.length - 1;
-  const next = () => (last ? finish() : go(steps[idx + 1].id));
+  const next = () => (last || (quick && step.kind === 'sizes') ? finish() : go(steps[idx + 1].id));
+  const quickSetup = () => {
+    const t = { ...typicalAnswers(a.birthMonth, a.sizes), laundry: a.laundry };
+    setA(t);
+    if (fixedSizes) return finish(t);
+    setQuick(true);
+    go('sizes');
+  };
+  const startOver = async () => {
+    if (!window.confirm('Start over with typical answers? Your progress in this survey is cleared. Goals you have already saved do not change until you save new ones.')) return;
+    const sizes = defaultSizes(currentSize).filter((x) => !allowedSizes || allowedSizes.includes(x));
+    setA(typicalAnswers(a.birthMonth, sizes.length ? sizes : allowedSizes ?? defaultSizes(currentSize)));
+    setQuick(false);
+    go('laundry');
+    try { await clearSurveyDraft(); } catch { /* the reset on screen stands; the old progress may load next time */ }
+  };
   const prev = () => window.history.back();
   // Leaving before the results page saves nothing: say so first, and offer to save for later instead.
   const [saving, setSaving] = useState(false);
@@ -283,6 +310,10 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           {LAUNDRY_DAYS.map((n) => <Choice key={n} on={a.laundry === n} onClick={() => set({ laundry: n })}><b>{n}</b> {n === 1 ? 'day' : 'days'}</Choice>)}
         </div>
+        <div className="flex flex-col gap-1.5 rounded-xl border border-line bg-surface p-3">
+          <p className="text-sm"><b>Short on time?</b> Skip the rest and use typical answers.{fixedSizes ? '' : ' You\'ll just pick the sizes.'}</p>
+          <button type="button" className={`${btnGhostCls} self-start`} onClick={quickSetup}>Use typical answers for the rest</button>
+        </div>
       </Screen>
     );
   } else if (step.kind === 'changes') {
@@ -311,6 +342,7 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
     canNext = a.sizes.length > 0;
     body = (
       <Screen title="Which sizes do you want goals for?" why="Each size gets its own numbers, planned for the months baby is expected to wear it. Skip sizes already outgrown.">
+        {quick && <p className="rounded-lg bg-accent-soft px-3 py-2 text-sm">Everything else uses typical answers. You can change them later by going through the survey.</p>}
         {placeName && <p className="text-sm text-muted">Using the weather for {placeName}.</p>}
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           {(allowedSizes ?? SURVEY_SIZES).map((s) => (
@@ -613,11 +645,13 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
           <div className="flex items-center justify-between text-sm text-muted">
             <span>{sectionLabel} · {idx + 1} of {steps.length}</span>
             <span className="flex items-center gap-3">
+              {!fixedSizes && <button type="button" className="underline" onClick={startOver}>Start over</button>}
               {!fixedSizes && <button type="button" className="font-semibold text-accent underline" disabled={saving} onClick={saveForLater}>{saving ? 'Saving…' : 'Save for later'}</button>}
               <button type="button" className="underline" onClick={leave}>Exit</button>
             </span>
           </div>
           {saveError && <p role="alert" className="text-sm text-bad">{saveError}</p>}
+          <SizeReadout />
           {note}
           <div role="progressbar" aria-valuemin={0} aria-valuemax={steps.length} aria-valuenow={idx + 1} aria-label="Survey progress" className="h-2 overflow-hidden rounded-full bg-line">
             <span className="block h-full rounded-full bg-accent transition-all" style={{ width: `${((idx + 1) / steps.length) * 100}%` }} />
@@ -641,10 +675,39 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
               setPicking(null);
             }}>Done</button>
           ) : (
-            <button type="button" className={btnCls} onClick={next} disabled={!canNext} aria-disabled={!canNext}>{last ? (fixedSizes ? 'See my list' : 'See my goals') : 'Next'}</button>
+            <button type="button" className={btnCls} onClick={next} disabled={!canNext} aria-disabled={!canNext}>{last || (quick && step.kind === 'sizes') ? (fixedSizes ? 'See my list' : 'See my goals') : 'Next'}</button>
           )}
         </div>
       </div>
     </div>
   );
+}
+
+/**
+ * Temporary, Android app only: the numbers behind the empty strip down the right side of the survey, for one screenshot.
+ * Remove once that is fixed.
+ */
+function SizeReadout() {
+  const ref = useRef<HTMLParagraphElement>(null);
+  const [text, setText] = useState('');
+  useEffect(() => {
+    if (!navigator.userAgent.includes('OneSizeAheadApp')) return;
+    const read = () => {
+      const col = ref.current?.parentElement?.parentElement;
+      const shell = col?.parentElement;
+      const vv = window.visualViewport;
+      const r = (n: number | undefined) => (n === undefined ? '?' : Math.round(n));
+      setText([
+        `inner ${window.innerWidth}`, `doc ${document.documentElement.clientWidth}`, `vv ${r(vv?.width)}@${vv?.scale.toFixed(2)}`,
+        `dpr ${window.devicePixelRatio.toFixed(2)}`, `screen ${window.screen.width}`,
+        `shell ${r(shell?.clientWidth)}/${r(shell?.offsetWidth)}/${r(shell?.getBoundingClientRect().width)}`,
+        `col ${r(col?.getBoundingClientRect().left)}-${r(col?.getBoundingClientRect().right)}`,
+        `rem ${getComputedStyle(document.documentElement).fontSize}`, `body ${r(document.body.getBoundingClientRect().width)}`,
+      ].join(' · '));
+    };
+    read();
+    const t = window.setInterval(read, 1500);
+    return () => window.clearInterval(t);
+  }, []);
+  return <p ref={ref} className="font-mono text-[10px] leading-tight text-bad">{text}</p>;
 }

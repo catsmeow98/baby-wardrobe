@@ -2,7 +2,6 @@ import type { Metadata, Viewport } from 'next';
 import { Fraunces, Nunito } from 'next/font/google';
 import './globals.css';
 import { NativeBack } from '@/components/native-back';
-import { WidthCheck } from '@/components/width-check';
 
 const body = Nunito({ subsets: ['latin'], variable: '--font-body' });
 const display = Fraunces({ subsets: ['latin'], variable: '--font-display' });
@@ -28,7 +27,7 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className={`${body.variable} ${display.variable}`}>
-      <body className="min-h-dvh antialiased"><NativeBack /><WidthCheck />{children}</body>
+      <body className="min-h-dvh antialiased"><NativeBack />{children}</body>
     </html>
   );
 }

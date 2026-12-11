@@ -96,3 +96,12 @@ export async function saveSurveyDraft(params: string, step: string): Promise<str
   if (error) return 'We could not save your answers. Try again.';
   revalidatePath('/survey');
 }
+
+/** Start over: forget a survey saved part-way for this child, so it doesn't open there again. A finished survey is kept. */
+export async function clearSurveyDraft(): Promise<void> {
+  const ctx = await getContext();
+  const child = ctx.active;
+  if (!child?.survey_answers || new URLSearchParams(child.survey_answers).get('draft') !== '1') return;
+  await ctx.supabase.from('children').update({ survey_answers: null }).eq('id', child.id);
+  revalidatePath('/survey');
+}
