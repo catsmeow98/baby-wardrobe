@@ -461,7 +461,7 @@ export function BulkBuilder({ userId, childId, categories, labels, sizes, brands
 
   return (
     <SharedCtx.Provider value={{ shared, setShared }}>
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-bg pt-[var(--safe-top)]" onKeyDown={noEnter}>
+    <div className="fixed inset-0 z-50 overflow-y-auto bg-bg pr-0! pt-[var(--safe-top)]" onKeyDown={noEnter}>
       <div ref={top} className="mx-auto flex max-w-xl flex-col gap-5 px-4 pb-[calc(8rem+var(--safe-bottom))] pt-3">
         <input type="hidden" name="rows" value={rows.length} />
         {/* Blocks submit while photos upload. Not read-only, because read-only fields skip validation. */}
