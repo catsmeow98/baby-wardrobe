@@ -254,50 +254,51 @@ const sw = (from: CatKey | null, to: CatKey | null): Swap => ({ from, to });
 
 /**
  * Typical routines, used as the starting point for each size and as a fallback when a section is left empty. Combinations
- * are for warm weather; the swaps are the usual changes for cool and cold months. Each question's days add up to a week.
+ * are the warm-weather version (short sleeves, shorts, no socks); the swaps are the usual changes for cool and cold months.
+ * Each question's days add up to a week.
  */
 const TYPICAL: readonly StageAnswers[] = [
-  { // Newborn and 0-3M: mostly sleepers, day and night
+  { // Newborn and 0-3M: mostly sleepers, day and night; legs stay covered
     sleep: [c('7', 'footy', 'swaddle')],
-    day: [c('5-6', 'footy'), c('1-2', 'lsb', 'pants', 'socks')],
+    day: [c('5-6', 'footy'), c('1-2', 'sbs', 'pants')],
     dressy: [c('1-2', 'romper')],
     pj: '2-3', gear: [],
-    swaps: { day: [] },
+    swaps: { day: [sw('sbs', 'lsb'), sw(null, 'socks')] },
   },
-  { // 3-6M and 6-9M: bodysuits, short and long sleeves
+  { // 3-6M and 6-9M: bodysuits
     sleep: [c('7', 'footy', 'sack')],
-    day: [c('3-4', 'sbs', 'pants', 'socks'), c('3-4', 'lsb', 'pants', 'socks')],
+    day: [c('7', 'sbs', 'shorts')],
     dressy: [c('1-2', 'romper')],
     pj: '2-3', gear: [],
-    swaps: { day: [sw('sbs', 'lsb')] },
+    swaps: { day: [sw('sbs', 'lsb'), sw('shorts', 'pants'), sw(null, 'socks')] },
   },
   { // 9-12M: mostly bodysuits, a few tops
     sleep: [c('7', 'footy', 'sack')],
-    day: [c('3-4', 'sbs', 'pants', 'socks'), c('1-2', 'lsb', 'pants', 'socks'), c('1-2', 'lst', 'pants', 'socks')],
+    day: [c('5-6', 'sbs', 'shorts'), c('1-2', 'top', 'shorts')],
     dressy: [c('1-2', 'romper')],
     pj: '2-3', gear: [],
-    swaps: { day: [sw('sbs', 'lsb')] },
+    swaps: { day: [sw('sbs', 'lsb'), sw('top', 'lst'), sw('shorts', 'pants'), sw(null, 'socks')] },
   },
-  { // 12-18M: half bodysuits, half tops, short and long sleeves
+  { // 12-18M: half bodysuits, half tops
     sleep: [c('7', 'footy', 'sack')],
-    day: [c('1-2', 'sbs', 'pants', 'socks'), c('1-2', 'lsb', 'pants', 'socks'), c('1-2', 'top', 'pants', 'socks'), c('1-2', 'lst', 'pants', 'socks')],
+    day: [c('3-4', 'sbs', 'shorts'), c('3-4', 'top', 'shorts')],
     dressy: [c('1-2', 'romper')],
     pj: '2-3', gear: [],
-    swaps: { day: [sw('sbs', 'lsb'), sw('top', 'lst')] },
+    swaps: { day: [sw('sbs', 'lsb'), sw('top', 'lst'), sw('shorts', 'pants'), sw(null, 'socks')] },
   },
   { // 18-24M: toddler clothes, still footy sleepers at night (no sleep sack)
     sleep: [c('7', 'footy')],
-    day: [c('3-4', 'top', 'shorts', 'socks'), c('3-4', 'lst', 'pants', 'socks')],
+    day: [c('7', 'top', 'shorts')],
     dressy: [c('1-2', 'set')],
     pj: '2-3', gear: [],
-    swaps: { day: [sw('top', 'lst'), sw('shorts', 'pants')] },
+    swaps: { day: [sw('top', 'lst'), sw('shorts', 'pants'), sw(null, 'socks')] },
   },
-  { // 2T to 5T: each size lasts about a year, so shorts and pants, short and long sleeves
+  { // 2T to 5T: pajama sets at night
     sleep: [c('7', 'pjs')],
-    day: [c('3-4', 'top', 'shorts', 'socks'), c('3-4', 'lst', 'pants', 'socks')],
+    day: [c('7', 'top', 'shorts')],
     dressy: [c('1-2', 'set')],
     pj: '2-3', gear: [],
-    swaps: { day: [sw('top', 'lst'), sw('shorts', 'pants')] },
+    swaps: { day: [sw('top', 'lst'), sw('shorts', 'pants'), sw(null, 'socks')] },
   },
 ];
 /** Which typical routine a size starts from: Newborn and 0-3M, 3-9M, 9-12M, 12-18M, 18-24M, then 2T to 5T. */
@@ -624,8 +625,8 @@ export function suggest(a: Answers, size: number, season: Season, window?: SizeW
   };
   /** Each piece of a combination with the share of a full rotation it needs, and when it is worn. */
   const pieces = (x: Combo, occ: Occasion): { cat: string; f: number; when: string }[] => {
-    // Swaps need the weather: without a location they're left out rather than guessed.
-    const swaps = known ? st.swaps?.[occ] ?? [] : [];
+    // Swaps follow the months each size is worn: local weather with a location, else the usual seasons (and the climate answers).
+    const swaps = st.swaps?.[occ] ?? [];
     if (!swaps.length) return x.cats.map((cat) => ({ cat, f: 1, when: '' }));
     const cold = coldPieces(x.cats, swaps);
     const all = [...new Set([...x.cats, ...cold])];

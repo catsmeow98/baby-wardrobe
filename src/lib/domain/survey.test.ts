@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   CATEGORY_NAMES, CAT_KEYS, FREQ_KEYS, SURVEY_SIZES, answersToParams, comboToString, defaultAnswers, defaultSizes, defaultStages, gearQty, monthClass, parseAnswers,
-  parseCombo, laterSizes, weekCover, copyAnswers, effectiveStages, normalizeGroups, typicalFor, simplifyRows, shortNotes, moveAnswers, pluralName, seasonForSize, seasonOfMonth, sizeWindow, suggest, suggestAll, suggestGear, type Answers, type Combo, type Freq,
+  parseCombo, laterSizes, weekCover, copyAnswers, effectiveStages, normalizeGroups, typicalFor, coldPieces, simplifyRows, shortNotes, moveAnswers, pluralName, seasonForSize, seasonOfMonth, sizeWindow, suggest, suggestAll, suggestGear, type Answers, type Combo, type Freq,
 } from './survey';
 
 const base = (): Answers => defaultAnswers(0);
@@ -507,18 +507,22 @@ test('copied answers keep each size its own outfits through the rounds', () => {
   assert.deepEqual(out.groups?.sleep, [[7, 8]]);
 });
 
-test('typical routines: socks every day outside sleepers, short and long sleeves, toddlers in shorts and pants', () => {
+test('typical routines: warm-weather outfits, with cold swaps to long sleeves, pants and socks', () => {
   for (const s of SURVEY_SIZES) {
-    const day = typicalFor(s).day;
-    assert.equal(weekCover(day).fits, true, `week for ${s}`);
-    for (const x of day) if (!x.cats.includes('footy')) assert.ok(x.cats.includes('socks'), `socks for ${s}`);
+    const t = typicalFor(s);
+    assert.equal(weekCover(t.day).fits, true, `week for ${s}`);
+    const k = t.day.flatMap((x) => x.cats);
+    assert.ok(!k.includes('socks') && !k.includes('lsb') && !k.includes('lst'), `warm pieces for ${s}`);
+    const cold = t.day.flatMap((x) => coldPieces(x.cats, t.swaps?.day ?? []));
+    assert.ok(cold.includes('socks') && !cold.includes('shorts') && !cold.includes('sbs') && !cold.includes('top'), `cold swaps for ${s}`);
   }
   assert.ok(typicalFor(0).day.find((x) => x.cats.includes('footy'))!.freq === '5-6'); // newborns: mostly sleepers
+  assert.ok(!typicalFor(0).day.flatMap((x) => x.cats).includes('shorts')); // newborn legs stay covered
   for (const s of [4, 5, 6]) assert.ok(typicalFor(s).sleep[0].cats.includes('footy'));
   assert.ok(!typicalFor(6).sleep[0].cats.includes('sack'));
   assert.deepEqual(typicalFor(7).sleep[0].cats, ['pjs']);
   for (const s of [2, 3]) assert.ok(typicalFor(s).day.every((x) => !x.cats.includes('top') && !x.cats.includes('lst'))); // bodysuits under 9M
-  for (const s of [7, 10]) { const k = typicalFor(s).day.flatMap((x) => x.cats); assert.ok(k.includes('shorts') && k.includes('pants')); }
+  for (const s of [7, 10]) assert.ok(typicalFor(s).day.flatMap((x) => x.cats).includes('shorts'));
 });
 
 test('simplifyRows puts bodysuits, tops, pants or shorts and the dressy outfit on one line each', () => {

@@ -501,12 +501,7 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
             <PremiumLock title="Swap items in cold weather" what="Tell us what changes in colder months, like long sleeves instead of short, and the counts follow the months each size is worn."
               className="flex items-center justify-between gap-2 rounded-xl border border-line bg-surface px-3.5 py-3 text-left text-sm text-ink">❄ In cold weather <Crown /></PremiumLock>
           )}
-          {hasPieces && !fixedSizes && premium && !monthClasses && (
-            <Link href="/settings?s=location" className="flex items-center justify-between gap-3 rounded-xl border border-line bg-surface px-3.5 py-3 text-sm">
-              <span>❄ In cold weather</span><span className="font-bold text-muted">Add your location ›</span>
-            </Link>
-          )}
-          {hasPieces && premium && monthClasses && (
+          {hasPieces && premium && (
             <div className="rounded-xl border border-line bg-surface">
               <Row label="❄ In cold weather" value={swapCount === 0 ? 'No swaps' : `${swapCount} swap${swapCount === 1 ? '' : 's'}`} muted={swapCount === 0} onClick={() => setPanel('cold')} />
             </div>
@@ -566,6 +561,7 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
             <Sheet label="In cold weather" onClose={closePanel} layer="z-[70]">
               <div className="flex items-center justify-between gap-3"><h2 className="font-display text-lg font-bold">❄ In cold weather</h2><button type="button" className="font-bold text-accent" onClick={closePanel}>Done</button></div>
               <p className="text-sm text-muted">What changes in cool and cold months. Leave a piece as is if it&apos;s worn all year.</p>
+              {!monthClasses && !fixedSizes && <p className="text-sm text-muted">Cold months follow the usual seasons. <Link className="text-accent underline" href="/settings?s=location">Add your location</Link> to use your local weather.</p>}
               <ul className="flex flex-col gap-2">
                 {pieceKeys.map((k) => {
                   const w = swaps.find((y) => y.from === k);
