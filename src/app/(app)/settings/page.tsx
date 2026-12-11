@@ -211,18 +211,24 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
               const size = c.current_size_id ? bySize.get(c.current_size_id) : undefined;
               const sizeTo = c.current_size_to_id ? bySize.get(c.current_size_to_id) : undefined;
               return (
-                <li key={c.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface p-4">
-                  <div>
-                    <p className="flex items-center gap-2 font-bold"><Initial letter={c.name.charAt(0).toUpperCase()} name={c.name} tone={ctx.toneOf.get(c.id)} size="md" />{c.name}</p>
-                    <p className="text-sm text-muted">
-                      {size ? (sizeTo && sizeTo.id !== size.id ? `Sizes ${sizeName(size)} to ${sizeName(sizeTo)}` : `Size ${sizeName(size)}`) : 'Size not set'}
-                      {c.birth_date ? ` · born ${niceDate(c.birth_date)}` : c.due_date ? ` · due ${niceDate(c.due_date)}` : ''}
-                      {latest.has(c.id) ? ` · ${Math.round(latest.get(c.id)!.inches * 4) / 4} in on ${niceDate(latest.get(c.id)!.on)}` : ''}
-                      {c.wears && c.wears !== 'any' ? ` · wears ${c.wears === 'girl' ? 'girl’s' : 'boy’s'} and neutral` : ''}
-                    </p>
-                  </div>
-                  <details className="w-full text-sm sm:w-auto">
-                    <summary className={`${btnGhostCls} cursor-pointer list-none`}>Edit</summary>
+                <li key={c.id} className="relative flex flex-col gap-3 rounded-xl border border-line bg-surface p-4">
+                  <p className="flex items-center gap-2 pr-16 font-bold"><Initial letter={c.name.charAt(0).toUpperCase()} name={c.name} tone={ctx.toneOf.get(c.id)} size="md" />{c.name}</p>
+                  {(() => {
+                    const m = latest.get(c.id);
+                    const rows: [string, string][] = [
+                      ['Size', size ? (sizeTo && sizeTo.id !== size.id ? `${sizeName(size)} to ${sizeName(sizeTo)}` : sizeName(size)) : 'Not set'],
+                      ...(c.birth_date ? [['Born', niceDate(c.birth_date)] as [string, string]] : c.due_date ? [['Due', niceDate(c.due_date)] as [string, string]] : []),
+                      ...(m ? [['Height', `${Math.round(m.inches * 4) / 4} in · ${niceDate(m.on)}`] as [string, string]] : []),
+                      ...(c.wears && c.wears !== 'any' ? [['Wears', `${c.wears === 'girl' ? 'Girl’s' : 'Boy’s'} and neutral`] as [string, string]] : []),
+                    ];
+                    return (
+                      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
+                        {rows.map(([k, v]) => <div key={k} className="contents"><dt className="text-muted">{k}</dt><dd>{v}</dd></div>)}
+                      </dl>
+                    );
+                  })()}
+                  <details className="group text-sm">
+                    <summary className={`${btnGhostCls} absolute right-3 top-3 cursor-pointer list-none`}>Edit</summary>
                     <form action={updateChild} className="mt-2 flex flex-col gap-2">
                       <input type="hidden" name="id" value={c.id} />
                       <label className={labelCls}>Name<input className={inputCls} name="name" defaultValue={c.name} maxLength={80} required /></label>
