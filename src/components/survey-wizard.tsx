@@ -14,6 +14,7 @@ import { buildSteps, nextSizeStart, previousSize, sizeStepId, startStepId } from
 import { saveSurveyDraft } from '@/app/(app)/survey/actions';
 import { ItemPicker } from '@/components/item-tiles';
 import { ComboEditor } from '@/components/combo-editor';
+import { Sheet } from '@/components/sheet';
 import { ItemIcon } from '@/components/item-icon';
 import { btnCls as btnBase, btnGhostCls, inputCls, labelCls } from '@/components/ui';
 
@@ -43,19 +44,42 @@ function Choice({ on, onClick, children }: { on: boolean; onClick: () => void; c
 }
 
 function Screen({ title, why, children }: { title: string; why?: string; children: React.ReactNode }) {
+  // "Why we ask" is a small (i) after the question that opens a short note under it.
+  const [tip, setTip] = useState(false);
+  useEffect(() => setTip(false), [title]);
   return (
     <section className="flex flex-col gap-4">
-      <h1 className="font-display text-2xl font-bold">{title}</h1>
-      {why && (
-        <details className="-mt-2 text-sm">
-          <summary className="w-fit cursor-pointer list-none text-muted underline">Why we ask</summary>
-          <p className="mt-1.5 rounded-xl bg-accent-soft p-3">{why}</p>
-        </details>
-      )}
+      <div className="relative">
+        <h1 className="font-display text-2xl font-bold">
+          {title}
+          {why && (
+            <button type="button" aria-label="Why we ask" aria-expanded={tip} onClick={() => setTip((t) => !t)}
+              className="ml-1.5 inline-flex size-6 items-center justify-center rounded-full border-[1.5px] border-muted align-middle font-sans text-xs font-extrabold text-muted">i</button>
+          )}
+        </h1>
+        {why && tip && (
+          <p role="note" onClick={() => setTip(false)} className="absolute inset-x-0 top-full z-10 mt-1.5 rounded-xl bg-ink px-3 py-2.5 text-sm text-bg shadow-lg">{why}</p>
+        )}
+      </div>
       {children}
     </section>
   );
 }
+
+/** A tappable row in a list card: a label on the left, the current answer and › on the right. */
+function Row({ label, value, onClick, muted = false }: { label: React.ReactNode; value: React.ReactNode; onClick?: () => void; muted?: boolean }) {
+  const inner = (
+    <>
+      <span className="min-w-0">{label}</span>
+      <span className={`shrink-0 text-right font-bold ${muted ? 'text-muted' : ''}`}>{value}{onClick ? ' ›' : ''}</span>
+    </>
+  );
+  return onClick
+    ? <button type="button" onClick={onClick} className="flex w-full items-center justify-between gap-3 px-3.5 py-3 text-left text-sm">{inner}</button>
+    : <div className="flex w-full items-center justify-between gap-3 px-3.5 py-3 text-sm">{inner}</div>;
+}
+const OCC_LIST: Record<Occasion, string> = { sleep: 'Sleep outfits', day: 'Daytime outfits', dressy: 'Dressy outfits' };
+const daysPill = (f: Freq): string => (f === '7' ? 'Daily' : f === 'lt1' ? '<1 day' : `${FREQ_SHORT[f]} days`);
 
 /**
  * The goal survey, a few questions at a time. All answers live in this component while the person moves between screens, and the
@@ -107,6 +131,9 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
   const first = useRef(startStepId(startStep, buildSteps(initial.sizes, { hasLocation: Boolean(monthClasses), groups: initial.groups, fixedSizes })));
   const [stepId, setStepId] = useState<string>(first.current);
   const [picking, setPicking] = useState<{ occ: Occasion; index: number } | null>(null);
+  /** The panel open over an outfit screen: sizes, pajama changes, cold-weather swaps, or one combination. */
+  const [panel, setPanel] = useState<null | 'sizes' | 'pj' | 'cold' | number>(null);
+  useEffect(() => setPanel(null), [stepId]);
   const top = useRef<HTMLDivElement>(null);
 
   const idx = Math.max(0, steps.findIndex((s) => s.id === stepId));
@@ -415,100 +442,129 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
       extra = null;
     } else {
       const title = occ === 'sleep' ? `What does ${who} wear to sleep?` : occ === 'day' ? `What does ${who} wear on a typical day?` : `What does ${who} wear for dressy outfits?`;
+      const sizesTogether = Boolean(round && a.sizes.length > 1);
+      const sizesValue = round && sizesTogether ? (round.length === a.sizes.length ? 'All sizes' : round.map(displaySize).join(', ')) : sizeLine(size, occ);
+      const comboName = (x: Combo) => (x.cats.length ? x.cats.map((k) => labels[k] ?? 'Item').join(' + ') : 'No pieces yet');
+      const swapCount = swaps.filter((w) => (w.from ? pieceKeys.includes(w.from) : Boolean(w.to))).length;
+      const hasPieces = list.some((x) => x.cats.length > 0);
+      const closePanel = () => {
+        // A combination closed with no pieces is dropped.
+        if (typeof panel === 'number' && list[panel] && list[panel].cats.length === 0) setCombos(size, occ, (l) => l.filter((_, j) => j !== panel));
+        setPanel(null);
+      };
+      const editCats = (i: number, prevCats: string[], cats: string[]) => patchStage(size, (st) => {
+        // A piece newly added that has a usual cold-weather version (shorts → pants, short sleeves → long, and so on)
+        // gets that swap, unless a swap for it is already set or the warm version is already in this combination.
+        const had = st.swaps?.[occ] ?? [];
+        const pairOf = (k: string): string | undefined => COLD_PAIR[k as keyof typeof COLD_PAIR];
+        const added: Swap[] = cats
+          .filter((k) => !prevCats.includes(k) && pairOf(k) && !cats.includes(pairOf(k)!) && !had.some((w) => w.from === k))
+          .map((k) => ({ from: k, to: pairOf(k)! }));
+        return {
+          ...st,
+          [occ]: st[occ].map((y, j) => (j === i ? { ...y, cats } : y)),
+          ...(added.length ? { swaps: { ...st.swaps, [occ]: [...had, ...added] } } : {}),
+        };
+      });
+      const open = typeof panel === 'number' ? list[panel] : undefined;
       body = (
         <Screen title={title} why={OCC_WHY[occ]}>
-          {monthClasses && <span className="-mt-2 w-fit rounded-full bg-warn-soft px-2.5 py-0.5 text-xs font-semibold text-warn">☀ Warm weather</span>}
-          {!(round && a.sizes.length > 1) && <p className="text-base font-bold text-ink">{sizeLine(size, occ)}</p>}
-          {round && a.sizes.length > 1 && (
-            <details className="rounded-xl bg-accent-soft px-3 py-2 text-sm">
-              <summary className="cursor-pointer list-none">
-                <b>Applies to:</b> {round.length === a.sizes.length ? 'All sizes' : round.map(displaySize).join(', ')} · <span className="text-accent underline">Change</span>
-              </summary>
-              <p className="mt-2">Untick a size that&apos;s different and you&apos;ll answer it again next.</p>
-              <p className="mt-2 flex flex-wrap items-center gap-1.5">
-                {[...round, ...later].sort((p, q) => p - q).map((x) => {
-                  const on = round.includes(x);
-                  return (
-                    <button key={x} type="button" aria-pressed={on} disabled={on && round.length === 1} onClick={() => moveSize(x, occ)}
-                      className={`rounded-full border px-2.5 py-0.5 text-xs font-semibold disabled:opacity-60 ${on ? 'border-accent bg-accent text-accent-ink' : 'border-accent text-accent'}`}>
-                      {on ? '✓ ' : ''}{displaySize(x)} <span className="font-normal opacity-80">· {winOf(x).short}</span>
-                    </button>
-                  );
-                })}
-              </p>
-            </details>
-          )}
-          {occ === 'sleep' && (
-            <div role="radiogroup" aria-label="How often are pajamas changed?" className="flex flex-col gap-2">
-              <p className="font-bold">How often are pajamas changed?</p>
-              <div className="flex flex-wrap gap-2">
-                {(Object.keys(PJ_CHANGE) as PjKey[]).map((k) => (
-                  <button key={k} type="button" role="radio" aria-checked={st.pj === k} onClick={() => patchStage(size, (x) => ({ ...x, pj: k }))}
-                    className={`rounded-full border px-3 py-1.5 text-sm font-semibold ${st.pj === k ? 'border-accent bg-accent text-accent-ink' : 'border-line bg-surface'}`}>
-                    {PJ_CHANGE[k].label}
-                  </button>
-                ))}
-              </div>
+          <div className="flex flex-col divide-y divide-line rounded-xl border border-line bg-surface">
+            <Row label="Sizes" value={sizesValue} onClick={sizesTogether ? () => setPanel('sizes') : undefined} />
+            {occ === 'sleep' && <Row label="Pajamas changed" value={PJ_CHANGE[st.pj].label} onClick={() => setPanel('pj')} />}
+          </div>
+
+          <div className="flex flex-col gap-1.5">
+            <p className="pl-0.5 text-sm font-extrabold text-muted">{OCC_LIST[occ]}</p>
+            <div className="flex flex-col divide-y divide-line rounded-xl border border-line bg-surface">
+              {list.length === 0 && <p className="px-3.5 py-3 text-sm text-muted">{occ === 'dressy' ? 'None. That is fine if baby does not wear dressy clothes.' : 'None yet, so typical clothes for this size will be used.'}</p>}
+              {list.map((x, i) => (
+                <button key={`${step.id}-${i}-${list.length}`} type="button" onClick={() => setPanel(i)} className="flex w-full items-center gap-2.5 px-3.5 py-3 text-left">
+                  <span className={`min-w-0 flex-1 font-bold ${x.cats.length ? '' : 'text-warn'}`}>{comboName(x)}</span>
+                  <span className="shrink-0 rounded-full bg-accent-soft px-2.5 py-0.5 text-xs font-extrabold text-accent">{daysPill(x.freq)}</span>
+                  <span aria-hidden className="text-muted">›</span>
+                </button>
+              ))}
+              {list.length < MAX_COMBOS && (
+                <button type="button" className="w-full px-3.5 py-3 text-left text-sm font-extrabold text-accent"
+                  onClick={() => { setCombos(size, occ, (l) => [...l, { cats: [], freq: l.length ? '3-4' : '7' }]); setPanel(list.length); }}>+ Add a combination</button>
+              )}
             </div>
-          )}
-          {list.length === 0 && <p className="rounded-xl border border-dashed border-line p-4 text-sm text-muted">{occ === 'dressy' ? 'Nothing chosen. That is fine if baby does not wear dressy clothes.' : 'Nothing chosen yet, so typical clothes for this size will be used.'}</p>}
-          <ul className="flex flex-col gap-3">
-            {list.map((x, i) => (
-              <li key={`${step.id}-${i}-${list.length}`} className="flex flex-col gap-2 rounded-xl border border-line bg-surface p-3">
-                <div role="radiogroup" aria-label="Days a week" className="flex w-full flex-wrap items-center gap-1.5 text-sm">
-                    <span className="mr-1 text-muted">Days a week</span>
-                    {FREQ_KEYS.map((f) => (
-                      <button key={f} type="button" role="radio" aria-checked={x.freq === f} aria-label={FREQ[f].label}
-                        onClick={() => setCombos(size, occ, (l) => l.map((y, j) => (j === i ? { ...y, freq: f as Freq } : y)))}
-                        className={`min-w-11 rounded-full border px-2.5 py-1 text-sm font-semibold ${x.freq === f ? 'border-accent bg-accent text-accent-ink' : 'border-line bg-bg'}`}>
-                        {FREQ_SHORT[f]}
-                      </button>
-                    ))}
-                  </div>
-                <ComboEditor cats={x.cats} options={options} max={MAX_PIECES} label={`Combination ${i + 1}`} startAdding={x.cats.length === 0}
-                  onChange={(cats) => patchStage(size, (st) => {
-                    // A piece newly added that has a usual cold-weather version (shorts → pants, short sleeves → long, and so on)
-                    // gets that swap, unless a swap for it is already set or the warm version is already in this combination.
-                    const had = st.swaps?.[occ] ?? [];
-                    const pairOf = (k: string): string | undefined => COLD_PAIR[k as keyof typeof COLD_PAIR];
-                    const added: Swap[] = cats
-                      .filter((k) => !x.cats.includes(k) && pairOf(k) && !cats.includes(pairOf(k)!) && !had.some((w) => w.from === k))
-                      .map((k) => ({ from: k, to: pairOf(k)! }));
-                    return {
-                      ...st,
-                      [occ]: st[occ].map((y, j) => (j === i ? { ...y, cats } : y)),
-                      ...(added.length ? { swaps: { ...st.swaps, [occ]: [...had, ...added] } } : {}),
-                    };
-                  })} />
-                {x.cats.length === 0 && <span className="text-sm text-warn">No pieces chosen. Add some or remove this combination.</span>}
-                <div className="flex flex-wrap items-center gap-3 text-sm">
-                  <button type="button" className="text-bad underline" onClick={() => setCombos(size, occ, (l) => l.filter((_, j) => j !== i))}>Remove combination</button>
-                </div>
-              </li>
-            ))}
-          </ul>
+          </div>
           {occ !== 'dressy' && list.length > 0 && !cover.fits && (
             <p role="status" className="rounded-xl bg-warn-soft px-3 py-2 text-sm text-warn">
               These add up to {cover.lo === cover.hi ? cover.lo : `${cover.lo} to ${cover.hi}`} days a week, {cover.hi < 7 ? 'not a full week. Add a combination or make one more often.' : 'more than a week. Make one less often; for now the counts are scaled down to 7 days.'}
             </p>
           )}
-          {list.length < MAX_COMBOS && (
-            <div>
-              <button type="button" className={btnGhostCls} onClick={() => setCombos(size, occ, (l) => [...l, { cats: [], freq: l.length ? '3-4' : '7' }])}>Add a combination</button>
+
+          {hasPieces && !fixedSizes && !premium && (
+            <PremiumLock title="Swap items in cold weather" what="Tell us what changes in colder months, like long sleeves instead of short, and the counts follow the months each size is worn."
+              className="flex items-center justify-between gap-2 rounded-xl border border-line bg-surface px-3.5 py-3 text-left text-sm text-ink">❄ In cold weather <Crown /></PremiumLock>
+          )}
+          {hasPieces && !fixedSizes && premium && !monthClasses && (
+            <Link href="/settings?s=location" className="flex items-center justify-between gap-3 rounded-xl border border-line bg-surface px-3.5 py-3 text-sm">
+              <span>❄ In cold weather</span><span className="font-bold text-muted">Add your location ›</span>
+            </Link>
+          )}
+          {hasPieces && premium && monthClasses && (
+            <div className="rounded-xl border border-line bg-surface">
+              <Row label="❄ In cold weather" value={swapCount === 0 ? 'No swaps' : `${swapCount} swap${swapCount === 1 ? '' : 's'}`} muted={swapCount === 0} onClick={() => setPanel('cold')} />
             </div>
           )}
-          {list.some((x) => x.cats.length > 0) && !premium && !fixedSizes && (
-            <PremiumLock title="Swap items in cold weather" what="Tell us what changes in colder months, like long sleeves instead of short, and the counts follow the months each size is worn."
-              className="flex items-center justify-between gap-2 rounded-xl border border-line bg-surface p-3 text-left font-semibold text-ink">❄ In cold weather <Crown /></PremiumLock>
+
+          {panel === 'sizes' && round && (
+            <Sheet label="Sizes" onClose={closePanel} layer="z-[70]">
+              <div className="flex items-center justify-between gap-3"><h2 className="font-display text-lg font-bold">Sizes</h2><button type="button" className="font-bold text-accent" onClick={closePanel}>Done</button></div>
+              <p className="text-sm text-muted">This answer is for the ticked sizes. Untick one that&apos;s different and you&apos;ll answer it again next.</p>
+              <div className="flex flex-wrap gap-2">
+                {[...round, ...later].sort((p, q) => p - q).map((x) => {
+                  const on = round.includes(x);
+                  return (
+                    <button key={x} type="button" aria-pressed={on} disabled={on && round.length === 1} onClick={() => moveSize(x, occ)}
+                      className={`rounded-full border px-3 py-1.5 text-sm font-semibold disabled:opacity-60 ${on ? 'border-accent bg-accent text-accent-ink' : 'border-accent text-accent'}`}>
+                      {on ? '✓ ' : ''}{displaySize(x)} <span className="font-normal opacity-80">· {winOf(x).short}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </Sheet>
           )}
-          {list.some((x) => x.cats.length > 0) && premium && !monthClasses && !fixedSizes && (
-            <p className="rounded-xl border border-line bg-surface p-3 text-sm text-muted">
-              <b className="text-ink">❄ In cold weather.</b> Swaps use your local weather. <Link className="text-accent underline" href="/settings?s=location">Add your location</Link> to plan them.
-            </p>
+          {panel === 'pj' && (
+            <Sheet label="Pajamas changed" onClose={closePanel} layer="z-[70]">
+              <h2 className="font-display text-lg font-bold">How often are pajamas changed?</h2>
+              <div role="radiogroup" aria-label="How often are pajamas changed?" className="flex flex-col gap-2">
+                {(Object.keys(PJ_CHANGE) as PjKey[]).map((k) => (
+                  <button key={k} type="button" role="radio" aria-checked={st.pj === k} onClick={() => { patchStage(size, (x) => ({ ...x, pj: k })); setPanel(null); }}
+                    className={`rounded-xl border px-4 py-3 text-left font-semibold ${st.pj === k ? 'border-accent bg-accent text-accent-ink' : 'border-line bg-surface'}`}>
+                    {PJ_CHANGE[k].label}
+                  </button>
+                ))}
+              </div>
+            </Sheet>
           )}
-          {list.some((x) => x.cats.length > 0) && premium && monthClasses && (
-            <div className="flex flex-col gap-2 rounded-xl border border-line bg-surface p-3">
-              <p className="font-semibold text-ink">❄ In cold weather</p>
+          {typeof panel === 'number' && open && (
+            <Sheet label={`Combination ${panel + 1}`} onClose={closePanel} layer="z-[70]">
+              <div className="flex items-center justify-between gap-3"><h2 className="font-display text-lg font-bold">Combination {panel + 1}</h2><button type="button" className="font-bold text-accent" onClick={closePanel}>Done</button></div>
+              <ComboEditor cats={open.cats} options={options} max={MAX_PIECES} label={`Combination ${panel + 1}`} startAdding={open.cats.length === 0}
+                onChange={(cats) => editCats(panel, open.cats, cats)} />
+              <div role="radiogroup" aria-label="Days a week" className="flex flex-col gap-1.5">
+                <span className="text-xs text-muted">Days a week</span>
+                <div className="grid grid-cols-5 gap-1">
+                  {FREQ_KEYS.map((f) => (
+                    <button key={f} type="button" role="radio" aria-checked={open.freq === f} aria-label={FREQ[f].label}
+                      onClick={() => setCombos(size, occ, (l) => l.map((y, j) => (j === panel ? { ...y, freq: f as Freq } : y)))}
+                      className={`rounded-full border py-1.5 text-sm font-semibold ${open.freq === f ? 'border-accent bg-accent text-accent-ink' : 'border-line bg-surface'}`}>
+                      {FREQ_SHORT[f]}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div><button type="button" className="text-sm text-bad underline" onClick={() => { setCombos(size, occ, (l) => l.filter((_, j) => j !== panel)); setPanel(null); }}>Remove combination</button></div>
+            </Sheet>
+          )}
+          {panel === 'cold' && (
+            <Sheet label="In cold weather" onClose={closePanel} layer="z-[70]">
+              <div className="flex items-center justify-between gap-3"><h2 className="font-display text-lg font-bold">❄ In cold weather</h2><button type="button" className="font-bold text-accent" onClick={closePanel}>Done</button></div>
               <p className="text-sm text-muted">What changes in cool and cold months. Leave a piece as is if it&apos;s worn all year.</p>
               <ul className="flex flex-col gap-2">
                 {pieceKeys.map((k) => {
@@ -518,7 +574,7 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
                     <li key={k} className="flex flex-wrap items-center gap-2 text-sm">
                       <span className="flex items-center gap-1"><ItemIcon itemKey={k} group={groups[k]} size={20} />{labels[k] ?? 'Item'}</span>
                       <span aria-hidden>→</span>
-                      <select aria-label={`${labels[k] ?? 'Item'} in cold weather`} className={`${inputCls} w-auto`} value={w ? (w.to ?? '-') : ''}
+                      <select aria-label={`${labels[k] ?? 'Item'} in cold weather`} className={`${inputCls} w-auto max-w-full`} value={w ? (w.to ?? '-') : ''}
                         onChange={(e) => setSwaps((l) => [...l.filter((y) => y.from !== k), ...(e.target.value === '' ? [] : [{ from: k, to: e.target.value === '-' ? null : e.target.value }])])}>
                         <option value="">Same in cold weather</option>
                         <option value="-">Leave off in cold weather</option>
@@ -536,12 +592,12 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
                 ))}
               </ul>
               <label className="flex flex-wrap items-center gap-2 text-sm">Add a piece in cold weather
-                <select className={`${inputCls} w-auto`} value="" onChange={(e) => e.target.value && setSwaps((l) => [...l, { from: null, to: e.target.value }])}>
+                <select className={`${inputCls} w-auto max-w-full`} value="" onChange={(e) => e.target.value && setSwaps((l) => [...l, { from: null, to: e.target.value }])}>
                   <option value="">Choose…</option>
                   {grouped((o) => !pieceKeys.includes(o.key) && !swaps.some((y) => !y.from && y.to === o.key))}
                 </select>
               </label>
-            </div>
+            </Sheet>
           )}
         </Screen>
       );
