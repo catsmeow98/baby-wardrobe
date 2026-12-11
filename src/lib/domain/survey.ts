@@ -628,7 +628,7 @@ export function suggest(a: Answers, size: number, season: Season, window?: SizeW
     if (use) (uses[cat] ??= []).push({ ...use, n });
   };
   /** The outfit as worn in the weather a piece is counted for. */
-  const useOf = (x: Combo, occ: Occasion, when: string): Omit<OutfitUse, 'n'> => {
+  const outfitFor = (x: Combo, occ: Occasion, when: string): Omit<OutfitUse, 'n'> => {
     let weather: OutfitUse['weather'] = when.includes('cold') ? 'cold' : when.includes('warm') ? 'warm' : 'all';
     // A piece in both versions, in a size worn in only one kind of weather: that weather, and that version.
     if (weather === 'all' && (st.swaps?.[occ] ?? []).length) {
@@ -683,7 +683,7 @@ export function suggest(a: Answers, size: number, season: Season, window?: SizeW
         if (f <= 0) continue;
         const k = Math.ceil(n * f);
         const m = k;
-        add(cat, m, `${m} for ${label} (${comboText(x, labels)}, ${FREQ[x.freq].label.toLowerCase()}${when}).`, occ, when.includes('cold'), useOf(x, occ, when));
+        add(cat, m, `${m} for ${label} (${comboText(x, labels)}, ${FREQ[x.freq].label.toLowerCase()}${when}).`, occ, when.includes('cold'), outfitFor(x, occ, when));
       }
     }
   };
@@ -702,7 +702,7 @@ export function suggest(a: Answers, size: number, season: Season, window?: SizeW
       if (f <= 0) continue;
       const k = Math.ceil(sets * f);
       const m = k;
-      add(cat, m, `${m} for sleep (${comboText(x, labels)}, ${FREQ[x.freq].label.toLowerCase()}${when}): ${Math.max(1, Math.ceil(nights / perSet))} to wear between loads${days >= 3.5 ? ', plus 1 in the wash' : ''}.`, 'sleep', when.includes('cold'), useOf(x, 'sleep', when));
+      add(cat, m, `${m} for sleep (${comboText(x, labels)}, ${FREQ[x.freq].label.toLowerCase()}${when}): ${Math.max(1, Math.ceil(nights / perSet))} to wear between loads${days >= 3.5 ? ', plus 1 in the wash' : ''}.`, 'sleep', when.includes('cold'), outfitFor(x, 'sleep', when));
     }
   }
 
@@ -710,7 +710,7 @@ export function suggest(a: Answers, size: number, season: Season, window?: SizeW
   const dressyFactor = 1 + (changes - 1) * 0.5;
   for (const { x, days } of scaled(st.dressy)) {
     const n = Math.max(1, Math.ceil(((days * L) / 7) * dressyFactor));
-    for (const { cat, f, when } of pieces(x, 'dressy')) if (f > 0) add(cat, Math.ceil(n * f), `${Math.ceil(n * f)} for dressy outfits (${comboText(x, labels)}, ${FREQ[x.freq].label.toLowerCase()}${when}).`, 'dressy', when.includes('cold'), useOf(x, 'dressy', when));
+    for (const { cat, f, when } of pieces(x, 'dressy')) if (f > 0) add(cat, Math.ceil(n * f), `${Math.ceil(n * f)} for dressy outfits (${comboText(x, labels)}, ${FREQ[x.freq].label.toLowerCase()}${when}).`, 'dressy', when.includes('cold'), outfitFor(x, 'dressy', when));
   }
 
   // Outerwear and seasonal clothing: sized from how many months of this size's window the piece is in season. A chosen piece is at least 1.
