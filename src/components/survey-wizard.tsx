@@ -542,8 +542,10 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
   const skipTo = size !== undefined && !picking ? nextSizeStart(steps, size) : null;
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-bg pt-[var(--safe-top)]">
-      <div ref={top} className="mx-auto flex max-w-xl flex-col gap-5 px-4 pb-[calc(8rem+var(--safe-bottom))] pt-3">
+    <div className="fixed inset-0 z-50 overflow-y-auto overflow-x-hidden bg-bg pt-[var(--safe-top)]">
+      {/* A solid strip under the phone's status bar, so the page doesn't scroll behind the clock. */}
+      <div aria-hidden className="fixed inset-x-0 top-0 z-[60] h-[var(--safe-top)] bg-bg" />
+      <div ref={top} className="mx-auto flex w-full min-w-0 max-w-xl flex-col gap-5 px-4 pb-[calc(8rem+var(--safe-bottom))] pt-3">
         <div className="flex flex-col gap-2">
           <div className="flex items-center justify-between text-sm text-muted">
             <span>{sectionLabel} · {idx + 1} of {steps.length}</span>

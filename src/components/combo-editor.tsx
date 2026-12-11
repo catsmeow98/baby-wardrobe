@@ -49,7 +49,8 @@ export function ComboEditor({ cats, options, onChange, max, label, startAdding =
     setSel(null);
   };
 
-  const tile = 'relative flex h-[4.5rem] w-[4.5rem] flex-col items-center justify-center gap-0.5 rounded-xl border px-1 text-center text-[11px] leading-tight';
+  // Tiles grow with their name (up to about two short words a line), so names aren't cut off, even with large phone text.
+  const tile = 'relative flex min-h-[4.5rem] min-w-[4.5rem] max-w-[8rem] flex-col items-center justify-center gap-0.5 rounded-xl border px-2 py-1.5 text-center text-xs leading-tight';
   const shown = groups.find(([g]) => g === grp)?.[1] ?? [];
   return (
     <div className="flex flex-col gap-3" role="group" aria-label={label}>
@@ -61,7 +62,7 @@ export function ComboEditor({ cats, options, onChange, max, label, startAdding =
               <button type="button" onClick={() => open(i)} aria-pressed={sel === i} aria-label={`Swap ${nameOf(k)}`}
                 className={`${tile} border-line bg-accent-soft text-accent ${sel === i ? 'outline-2 outline-accent' : ''}`}>
                 <ItemIcon itemKey={k} group={byKey.get(k)?.group} size={26} />
-                <span className="line-clamp-2 text-ink">{nameOf(k)}</span>
+                <span className="break-words text-ink">{nameOf(k)}</span>
               </button>
               <button type="button" onClick={() => remove(i)} aria-label={`Remove ${nameOf(k)}`}
                 className="absolute -right-2 -top-2 flex size-6 items-center justify-center rounded-full border border-line bg-surface text-xs text-muted">×</button>
@@ -101,9 +102,9 @@ export function ComboEditor({ cats, options, onChange, max, label, startAdding =
               return (
                 <button key={o.key} type="button" disabled={used} onClick={() => pick(o.key)} aria-pressed={current}
                   aria-label={used ? `${o.name}, already in this combination` : o.name}
-                  className={`flex h-[4.5rem] w-[4.5rem] shrink-0 snap-start flex-col items-center justify-center gap-0.5 rounded-xl border px-1 text-center text-[11px] leading-tight ${current ? 'border-2 border-accent' : 'border-line'} ${used ? 'bg-bg text-muted' : 'bg-surface text-accent'}`}>
+                  className={`flex min-h-[4.5rem] w-[5.5rem] shrink-0 snap-start flex-col items-center justify-center gap-0.5 rounded-xl border px-1.5 py-1.5 text-center text-xs leading-tight ${current ? 'border-2 border-accent' : 'border-line'} ${used ? 'bg-bg text-muted' : 'bg-surface text-accent'}`}>
                   {used ? <span aria-hidden className="text-base">✓</span> : <ItemIcon itemKey={o.key} group={o.group} size={24} />}
-                  <span className={`line-clamp-2 ${used ? '' : 'text-ink'}`}>{o.name}</span>
+                  <span className={`break-words ${used ? '' : 'text-ink'}`}>{o.name}</span>
                 </button>
               );
             })}
