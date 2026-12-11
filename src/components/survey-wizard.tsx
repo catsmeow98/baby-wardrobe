@@ -458,7 +458,15 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
                     ))}
                   </div>
                 <ComboEditor cats={x.cats} options={options} max={MAX_PIECES} label={`Combination ${i + 1}`} startAdding={x.cats.length === 0}
-                  onChange={(cats) => setCombos(size, occ, (l) => l.map((y, j) => (j === i ? { ...y, cats } : y)))} />
+                  onChange={(cats) => patchStage(size, (st) => {
+                    // Shorts newly added: pants in cold weather, unless a swap for shorts is already set.
+                    const addShorts = cats.includes('shorts') && !x.cats.includes('shorts') && !(st.swaps?.[occ] ?? []).some((w) => w.from === 'shorts');
+                    return {
+                      ...st,
+                      [occ]: st[occ].map((y, j) => (j === i ? { ...y, cats } : y)),
+                      ...(addShorts ? { swaps: { ...st.swaps, [occ]: [...(st.swaps?.[occ] ?? []), { from: 'shorts', to: 'pants' }] } } : {}),
+                    };
+                  })} />
                 {x.cats.length === 0 && <span className="text-sm text-warn">No pieces chosen. Add some or remove this combination.</span>}
                 <div className="flex flex-wrap items-center gap-3 text-sm">
                   <button type="button" className="text-bad underline" onClick={() => setCombos(size, occ, (l) => l.filter((_, j) => j !== i))}>Remove combination</button>
