@@ -176,7 +176,7 @@ export default async function ForecastPage({ searchParams }: { searchParams: Pro
       <section className={`${cardCls} px-4`}>
         {f && (
           <details>
-            <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between text-sm font-bold [&::-webkit-details-marker]:hidden">Month by month <span className="text-muted" aria-hidden="true">›</span></summary>
+            <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between text-sm font-bold [&::-webkit-details-marker]:hidden">Size by month <span className="text-muted" aria-hidden="true">›</span></summary>
             {/* One line a month, under a heading for each size it falls in. */}
             <div className="flex flex-col gap-1 pb-3 text-sm">
               <div className="grid grid-cols-[6rem_5rem_1fr] px-2 text-xs text-muted"><span>Month</span><span>Age</span><span className="text-right">Length</span></div>
