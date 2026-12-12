@@ -7,7 +7,7 @@ import { FormMessage } from '@/components/form-message';
 import { GoalReview } from '@/components/goal-review';
 import { SurveyWizard } from '@/components/survey-wizard';
 import { btnCls, btnGhostCls } from '@/components/ui';
-import { OUTFIT_OCCASIONS, SURVEY_SIZES, allTogether, typicalGroups, copyAnswers, answersToParams, defaultSizes, displaySize, normalizeGroups, parseAnswers, sizeWindow } from '@/lib/domain';
+import { CATEGORY_NAMES, OUTFIT_OCCASIONS, SURVEY_SIZES, allTogether, typicalGroups, copyAnswers, answersToParams, defaultSizes, displaySize, normalizeGroups, parseAnswers, sizeWindow } from '@/lib/domain';
 import { sizeStepId } from '@/lib/survey-flow';
 import { applySurvey } from './actions';
 import { safeBackAny } from '@/lib/back';
@@ -84,6 +84,23 @@ export default async function SurveyPage({ searchParams }: { searchParams: Promi
   // A first survey (nothing saved, nothing typed yet): seasonal clothes start from suggestions.
   const fresh = !saved && first(sp.touched) === undefined;
   const { results, usedForecast, windows, missing, options, gearOptions } = await surveyAll(ctx, answers);
+  // The child's goals as they are now, by size and item key, so the review can show what would change ("was 7").
+  const current: Record<number, Record<string, number>> = {};
+  if (child && first(sp.view) === 'results') {
+    const ids = answers.sizes.map((n) => ctx.sizeByOrder.get(n)?.id).filter((x): x is string => Boolean(x));
+    const { data } = await ctx.supabase.from('wardrobe_goals').select('category_id, size_id, target_quantity').eq('child_id', child.id).in('size_id', ids);
+    const keyOf = (catId: string) => {
+      const c = ctx.categories.find((x) => x.id === catId);
+      if (!c) return null;
+      const builtIn = c.is_default ? Object.entries(CATEGORY_NAMES).find(([, v]) => v === c.base_name)?.[0] : undefined;
+      return builtIn ?? c.id;
+    };
+    for (const g of (data ?? []) as { category_id: string; size_id: string; target_quantity: number }[]) {
+      const n = ctx.orderOf.get(g.size_id);
+      const k = keyOf(g.category_id);
+      if (n !== undefined && k) (current[n] ??= {})[k] = g.target_quantity;
+    }
+  }
 
   // Several children: say whose goals these are, with a way to switch.
   const whose = ctx.everyone && child ? (
@@ -96,13 +113,16 @@ export default async function SurveyPage({ searchParams }: { searchParams: Promi
         key={`${child?.id ?? ''}:${copyFrom?.id ?? ''}:${restart ? 'restart' : ''}`}
         restarted={restart}
         fresh={fresh || (first(sp.only) !== undefined && first(sp.touched) === undefined)}
-        reseason={first(sp.reseason) === '1' && first(sp.touched) === undefined}
+        // A new location, a size move, or answers copied from a sibling born in another season: seasonal clothes are suggested
+        // again for this child's months.
+        reseason={(first(sp.reseason) === '1' || Boolean(copyFrom)) && first(sp.touched) === undefined}
         premium={ctx.plan.premium}
         note={<>
           {whose}
-          {first(sp.reseason) === '1' && <p className="rounded-lg bg-accent-soft px-3 py-2 text-sm text-accent">New location{ctx.settings.placeName ? `: ${ctx.settings.placeName}` : ''}. {child?.name ? `${child.name}’s` : 'The'} seasonal clothes are suggested again for its weather. Change anything, then see the goals and save.</p>}
+          {first(sp.reseason) === '1' && first(sp.why) === 'moved' && <p className="rounded-lg bg-accent-soft px-3 py-2 text-sm text-accent">{child?.name ? `${child.name}’s` : 'The'} sizes have moved to different months, so seasonal clothes are suggested again for the new months. Check them, then see the goals and save.</p>}
+          {first(sp.reseason) === '1' && first(sp.why) !== 'moved' && <p className="rounded-lg bg-accent-soft px-3 py-2 text-sm text-accent">New location{ctx.settings.placeName ? `: ${ctx.settings.placeName}` : ''}. {child?.name ? `${child.name}’s` : 'The'} seasonal clothes are suggested again for its weather. Change anything, then see the goals and save.</p>}
           {draft && <p className="rounded-lg bg-accent-soft px-3 py-2 text-sm text-accent">Picking up where you left off. Your saved answers are filled in.</p>}
-          {copyFrom && <p className="rounded-lg bg-accent-soft px-3 py-2 text-sm text-accent">Started from {copyFrom.name}&apos;s answers. The birth month and sizes are {child?.name}&apos;s own. Sizes {copyFrom.name} didn&apos;t answer use the nearest size {copyFrom.name} did. Change anything that differs.</p>}
+          {copyFrom && <p className="rounded-lg bg-accent-soft px-3 py-2 text-sm text-accent">Started from {copyFrom.name}&apos;s answers. The birth month and sizes are {child?.name}&apos;s own, so the counts follow {child?.name}&apos;s months, and seasonal clothes are suggested again for them. Sizes {copyFrom.name} didn&apos;t answer use the nearest size {copyFrom.name} did. Change anything that differs.</p>}
           {copyable.length > 0 && (
             <p className="flex flex-wrap items-center gap-2 text-sm text-muted">
               Copy all answers from
@@ -148,7 +168,7 @@ export default async function SurveyPage({ searchParams }: { searchParams: Promi
         </div>
       )}
 
-      <GoalReview results={results} names={Object.fromEntries(options.map((o) => [o.key, o.name]))} groups={Object.fromEntries(options.map((o) => [o.key, o.group]))} />
+      <GoalReview results={results} names={Object.fromEntries(options.map((o) => [o.key, o.name]))} groups={Object.fromEntries(options.map((o) => [o.key, o.group]))} current={current} />
 
       <section className="flex flex-col gap-2">
         <h2 className="font-display text-lg font-bold">Change an answer</h2>

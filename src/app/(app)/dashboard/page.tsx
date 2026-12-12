@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import { getContext } from '@/lib/context';
 import { NoChild } from '@/components/no-child';
 import { SetupBanner } from '@/components/setup-banner';
-import { btnGhostCls } from '@/components/ui';
+import { btnCls, btnGhostCls } from '@/components/ui';
 import { FormMessage } from '@/components/form-message';
 import { sizeName } from '@/lib/db';
 import { loadSizeMonths, nowSizeOf } from '@/lib/size-months';
@@ -25,6 +25,8 @@ import { Crown } from '@/components/premium';
 import { AddToCart } from '@/components/add-to-cart';
 import { HandDownRows, type HandDownGroup } from '@/components/hand-down';
 import { initialOf, loadHousehold } from '@/lib/household-data';
+import { seasonShifts, shiftSignature } from '@/lib/season-shift';
+import { dismissSeasonShift } from '../survey/actions';
 import { Initial, initialsCls } from '@/components/initial';
 
 export const metadata: Metadata = { title: 'Home' };
@@ -216,6 +218,30 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
         </Link>
       )}
       <FormMessage error={sp.error} message={sp.ok} />
+
+      {/* A new measurement moved a size into different weather: its goals (seasonal clothes too) were planned for the old months. */}
+      {ctx.children.map((kid) => {
+        const spans = h.spans.get(kid.id);
+        const shifts = seasonShifts(kid.survey_answers, spans, ctx.settings.monthClasses);
+        if (!shifts.length || !spans) return null;
+        return (
+          <section key={`moved-${kid.id}`} className={`${cardCls} flex flex-col gap-2 px-4 py-3`}>
+            <h2 className="font-bold">{kid.name}&apos;s sizes have moved</h2>
+            <ul className="text-sm">
+              {shifts.map((x) => <li key={x.size}><b>{x.label}</b> is now {x.now} <span className="text-muted">(was {x.was})</span></li>)}
+            </ul>
+            <p className="text-sm text-muted">The goals for {shifts.length === 1 ? 'this size were' : 'these sizes were'} planned for the old months. Check the seasonal clothes and update the goals for the new ones.</p>
+            <div className="flex flex-wrap items-center gap-3">
+              <Link className={btnCls} href={`/survey/start?child=${kid.id}&reseason=1&why=moved&back=${encodeURIComponent('/dashboard')}`}>Update goals</Link>
+              <form action={dismissSeasonShift}>
+                <input type="hidden" name="child" value={kid.id} />
+                <input type="hidden" name="sig" value={shiftSignature(shifts, spans)} />
+                <button type="submit" className="text-sm text-muted underline">Not now</button>
+              </form>
+            </div>
+          </section>
+        );
+      })}
 
       {items.length === 0 && (
         <div className="rounded-xl border border-dashed border-line p-6 text-center">

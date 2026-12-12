@@ -12,8 +12,9 @@ const WEATHER = { all: 'for all weather', warm: 'for warm weather', cold: 'for c
  * The survey's suggested goals, laid out like the Goals page: a card for each size, a row for each item with its goal.
  * Tapping an item opens a panel showing the outfits it's included in, each with how many sets and for what weather.
  * names / groups: item names and categories by key, for the outfits' piece tiles and the person's own item types' icons.
+ * current: the child's goals now, by size and item key; where a suggestion differs, the row shows what it was.
  */
-export function GoalReview({ results, names, groups = {} }: { results: SizeSuggestion[]; names: Record<string, string>; groups?: Record<string, string> }) {
+export function GoalReview({ results, names, groups = {}, current = {} }: { results: SizeSuggestion[]; names: Record<string, string>; groups?: Record<string, string>; current?: Record<number, Record<string, number>> }) {
   const [open, setOpen] = useState<{ r: SizeSuggestion; x: Suggestion } | null>(null);
   const nameOf = (k: string) => names[k] ?? 'Item';
   return (
@@ -33,6 +34,10 @@ export function GoalReview({ results, names, groups = {} }: { results: SizeSugge
                   <button type="button" onClick={() => setOpen({ r, x })} className="flex min-h-14 w-full items-center gap-3 py-2 text-left">
                     <ItemIcon itemKey={x.key} group={groups[x.key]} size={26} className="shrink-0 text-accent" />
                     <b className="min-w-0 flex-1 text-sm">{pluralName(x.name, x.qty)}</b>
+                    {(() => {
+                      const was = current[r.size]?.[x.key];
+                      return was !== undefined && was !== x.qty ? <span className="shrink-0 text-xs text-muted">was {was}</span> : null;
+                    })()}
                     <span className="flex shrink-0 flex-col items-center">
                       <span className="text-[11px] font-semibold uppercase tracking-wide text-muted">Goal</span>
                       <span className="rounded-full border border-line px-3 py-0.5 text-sm font-bold tabular-nums">{x.qty}</span>

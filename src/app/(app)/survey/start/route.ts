@@ -15,6 +15,8 @@ export async function GET(req: NextRequest) {
   // After a new location: straight to seasonal clothes, suggested again, then on to the next child (see Settings).
   if (req.nextUrl.searchParams.get('reseason') === '1') {
     p.set('reseason', '1');
+    // Why: a new location (the default) or a new measurement that moved sizes into different months.
+    if (req.nextUrl.searchParams.get('why') === 'moved') p.set('why', 'moved');
     p.set('step', 'gear');
     const back = req.nextUrl.searchParams.get('back');
     if (back) p.set('back', back);

@@ -8,6 +8,7 @@ import { freeSizes, loadSizeSpans, nowSizeOf } from '@/lib/size-months';
 import { SURVEY_SIZES } from '@/lib/domain';
 import { safeBackAny, withParams } from '@/lib/back';
 import { defaultBirthMonth, surveyAll } from './compute';
+import { savedMonths, spanKey } from '@/lib/season-shift';
 
 /**
  * Saves the suggested goals for the sizes that were ticked. It recomputes from the answers on the server rather than
@@ -17,7 +18,7 @@ import { defaultBirthMonth, surveyAll } from './compute';
  */
 export async function applySurvey(formData: FormData) {
   const q = String(formData.get('q') ?? '');
-  const back = safeBackAny(formData.get('back'), ['/goals', '/welcome', '/survey/start', '/settings'], '/goals');
+  const back = safeBackAny(formData.get('back'), ['/goals', '/welcome', '/survey/start', '/settings', '/dashboard'], '/goals');
   const backQs = back !== '/goals' ? `&back=${encodeURIComponent(back)}` : '';
   const stop = (m: string): never => redirect(`/survey?${q}${q ? '&' : ''}view=results&error=${encodeURIComponent(m)}${backQs}`);
   const ctx = await getContext();
@@ -62,8 +63,15 @@ export async function applySurvey(formData: FormData) {
   const cleared = (existing ?? [])
     .filter((g: { category_id: string; size_id: string; target_quantity: number }) => g.target_quantity > 0 && !kept.has(`${g.category_id}|${g.size_id}`))
     .map((g: { category_id: string; size_id: string }) => ({ child_id: child.id, category_id: g.category_id, size_id: g.size_id, target_quantity: 0 }));
-  // Remember the answers for this child, so the next retake opens pre-filled. A failure here never blocks saving goals.
-  const remembered = answersToParams(answers).toString();
+  // Remember the answers for this child, so the next retake opens pre-filled, and the months each saved size was planned for,
+  // so Home can ask to update goals if a new measurement moves a size into different weather. A failure here never blocks
+  // saving goals.
+  const rememberedParams = answersToParams(answers);
+  const spans = (await loadSizeSpans(ctx)).get(child.id) ?? {};
+  const months = savedMonths(child.survey_answers);
+  for (const n of chosen) if (spans[n]) months.set(n, spanKey(spans[n]));
+  for (const [n, k] of months) rememberedParams.append('mo', `${n}:${k}`);
+  const remembered = rememberedParams.toString();
   if (remembered.length <= 8000) await ctx.supabase.from('children').update({ survey_answers: remembered }).eq('id', child.id);
   // One row per item type and size (an upsert refuses the same row twice); the biggest wins if two answers land on one type.
   const byKey = new Map<string, (typeof goals)[number]>();
@@ -104,4 +112,17 @@ export async function clearSurveyDraft(): Promise<void> {
   if (!child?.survey_answers || new URLSearchParams(child.survey_answers).get('draft') !== '1') return;
   await ctx.supabase.from('children').update({ survey_answers: null }).eq('id', child.id);
   revalidatePath('/survey');
+}
+
+/** Home's "Not now" on a size move: don't ask again about these same months (a later move asks again). */
+export async function dismissSeasonShift(formData: FormData): Promise<void> {
+  const ctx = await getContext();
+  const child = ctx.children.find((c) => c.id === formData.get('child'));
+  const sig = String(formData.get('sig') ?? '');
+  if (child?.survey_answers && /^[\d:~,-]{1,400}$/.test(sig)) {
+    const p = new URLSearchParams(child.survey_answers);
+    p.set('moack', sig);
+    await ctx.supabase.from('children').update({ survey_answers: p.toString() }).eq('id', child.id);
+  }
+  revalidatePath('/dashboard');
 }
