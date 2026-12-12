@@ -1,17 +1,25 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 
 /**
  * A panel that slides up from the bottom, over the page and its navigation. It has no close button: changes inside save as
  * they're made, and it closes by tapping outside it, the back button or Escape, or by pulling it down.
  * layer: the stacking level, for a sheet opened over something that already sits above the page (such as the survey).
+ * open: for a sheet kept in the page while closed (just hidden), such as one whose fields submit with a form outside it.
+ * bare: the children lay themselves out (their own scrolling areas, marked data-sheet-scroll) instead of one padded list.
+ * portal: drawn at the end of the page, so nothing around where it is used can box it in.
  */
-export function Sheet({ children, onClose, label, layer = 'z-50' }: { children: React.ReactNode; onClose: () => void; label: string; layer?: string }) {
+export function Sheet({ children, onClose, label, layer = 'z-50', open = true, bare = false, portal = false, panelCls = '' }: {
+  children: React.ReactNode; onClose: () => void; label: string; layer?: string; open?: boolean; bare?: boolean; portal?: boolean; panelCls?: string;
+}) {
   const close = useRef(onClose);
   close.current = onClose;
+  const isOpen = useRef(open);
+  isOpen.current = open;
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && close.current();
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && isOpen.current && close.current();
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, []);
@@ -20,6 +28,10 @@ export function Sheet({ children, onClose, label, layer = 'z-50' }: { children: 
   const body = useRef<HTMLDivElement>(null);
   const [dy, setDy] = useState(0);
   const [dragging, setDragging] = useState(false);
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+  // Opened again after being pulled closed: back in place.
+  useEffect(() => { if (open) setDy(0); }, [open]);
 
   /*
    * Pulling down closes it: from the drag bar, or from anywhere in the panel while its content is scrolled to the top (the
@@ -35,7 +47,9 @@ export function Sheet({ children, onClose, label, layer = 'z-50' }: { children: 
     let suppressClick = false;
     const down = (x: number, y: number, target: EventTarget | null) => {
       const onBar = target instanceof Element && Boolean(target.closest('[data-sheet-bar]'));
-      start = { x, y, t: Date.now(), top: onBar || (body.current?.scrollTop ?? 0) <= 0 };
+      // The scrolling area the touch is in (the sheet's own list, or one the children mark) must be at its top.
+      const area = target instanceof Element ? target.closest('[data-sheet-scroll]') : null;
+      start = { x, y, t: Date.now(), top: onBar || ((area ?? body.current)?.scrollTop ?? 0) <= 0 };
       pulling = false;
       moved = 0;
     };
@@ -90,19 +104,21 @@ export function Sheet({ children, onClose, label, layer = 'z-50' }: { children: 
       window.removeEventListener('mouseup', up);
       el.removeEventListener('click', click, true);
     };
-  }, []);
+  }, [mounted]);
 
-  return (
-    <div className={`fixed inset-0 ${layer} flex items-end justify-center bg-black/40`} onClick={onClose}>
+  const node = (
+    <div className={`fixed inset-0 ${layer} items-end justify-center bg-black/40 ${open ? 'flex' : 'hidden'}`} onClick={onClose}>
       <div ref={panel} role="dialog" aria-modal="true" aria-label={label} onClick={(e) => e.stopPropagation()}
         style={{ transform: dy ? `translateY(${dy}px)` : undefined, transition: dragging ? 'none' : 'transform 0.2s ease-out' }}
-        className="flex max-h-[90dvh] w-full flex-col overflow-hidden rounded-t-2xl bg-bg shadow-xl sm:max-w-md">
+        className={`flex max-h-[90dvh] w-full flex-col overflow-hidden rounded-t-2xl bg-bg shadow-xl sm:max-w-md ${panelCls}`}>
         {/* The drag bar: a tall strip, easy to grab. */}
         <div data-sheet-bar className="flex shrink-0 cursor-grab touch-none justify-center pb-2 pt-3" aria-hidden>
           <span className="h-1.5 w-12 rounded-full bg-line" />
         </div>
-        <div ref={body} className="flex flex-col gap-3 overflow-y-auto overscroll-contain px-4 pb-[calc(2rem+var(--safe-bottom))] pt-1">{children}</div>
+        {bare ? children : <div ref={body} className="flex flex-col gap-3 overflow-y-auto overscroll-contain px-4 pb-[calc(2rem+var(--safe-bottom))] pt-1">{children}</div>}
       </div>
     </div>
   );
+  if (portal) return mounted ? createPortal(node, document.body) : null;
+  return node;
 }
