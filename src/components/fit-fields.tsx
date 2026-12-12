@@ -20,7 +20,7 @@ export interface FitDefaults {
  * Choosing "Ran small" or "Ran large" fills the two fit dropdowns from the tag size: a piece that ran small fits like
  * the size below its tag, and one that ran large like the size above. The person can change either dropdown afterwards.
  */
-export function FitFields({ labels, sizes, defaults: d }: { labels: SizeLabelRow[]; sizes: SizeRow[]; defaults: FitDefaults }) {
+export function FitFields({ labels, sizes, defaults: d, noFeedback = false }: { labels: SizeLabelRow[]; sizes: SizeRow[]; defaults: FitDefaults; /** Leave out "How did it fit?" (the item page edits the fit sizes directly). */ noFeedback?: boolean }) {
   const [tag, setTag] = useState<TagValue>({ tagId: d.customTag ? '' : d.tagId, custom: Boolean(d.customTag), text: d.customTag.replace(/M$/i, '') });
   const [feedback, setFeedback] = useState(d.fitFeedback);
   const [fromId, setFromId] = useState(d.fitFromId);
@@ -88,14 +88,14 @@ export function FitFields({ labels, sizes, defaults: d }: { labels: SizeLabelRow
         <TagSizeField labels={labels} value={tag} onChange={onTag} tagName="tagId" customName="customTag" />
         {covers && <span className="text-xs text-muted">A {parsed && !('error' in parsed) ? parsed.label : ''} tag covers {covers}.</span>}
       </div>
-      <label className={`${labelCls} sm:col-span-2`}>
+      {!noFeedback && <label className={`${labelCls} sm:col-span-2`}>
         How did it fit?
         <select className={inputCls} name="fitFeedback" value={feedback} onChange={(e) => onFeedback(e.target.value)}>
           <option value="">Not rated</option>
           {FIT_FEEDBACK.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
         </select>
         {note && <span role="status" className="text-xs text-muted">{note}</span>}
-      </label>
+      </label>}
       <label className={labelCls}>
         Fits from
         <select className={inputCls} name="fitFromId" value={fromId} onChange={(e) => { manual.current = true; setFromId(e.target.value); setNote(null); }}>

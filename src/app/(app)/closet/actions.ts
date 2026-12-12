@@ -82,19 +82,8 @@ async function tagOrder(ctx: Ctx, tagId: string | undefined): Promise<number | n
   return data ? (ctx.orderOf.get(data.size_id as string) ?? null) : null;
 }
 
-export async function saveItem(formData: FormData) {
-  const backTo = backOf(formData);
-  const fail = (p: string, m: string): never => failWith(p, m, backTo);
-  const id = z.string().uuid().safeParse(formData.get('id') || undefined);
-  const path = id.success ? `/closet/${id.data}` : '/closet/new';
-  const ctx = await getContext();
-  // A "+ New item type" choice becomes a real item type first, so the rest of the form is checked as usual.
-  formData.set('categoryId', await typeFor(ctx, formData, 'categoryId', path));
-  const parsed = itemSchema.safeParse(Object.fromEntries(formData));
-  if (!parsed.success) return fail(path, parsed.error.issues[0].message);
-  const v = parsed.data;
-
-  if (!ctx.active) return fail('/closet', 'Add a child first.');
+/** The columns saved for an item from the form's values: tag and fit sizes resolved, the brand found or made. */
+async function itemRow(ctx: Ctx, v: z.infer<typeof itemSchema>, bad: (m: string) => never) {
   const order = (sizeId?: string) => (sizeId ? (ctx.orderOf.get(sizeId) ?? null) : null);
   // A tag from the list wins. Otherwise a custom range such as "6-12" stands in for the tag.
   let tagFrom = await tagOrder(ctx, v.tagId);
@@ -102,16 +91,16 @@ export async function saveItem(formData: FormData) {
   let customTag: string | null = null;
   if (!v.tagId && v.customTag) {
     const custom = parseTagRange(v.customTag);
-    if ('error' in custom) return fail(path, custom.error);
+    if ('error' in custom) return bad(custom.error);
     tagFrom = custom.fitFrom;
     tagTo = custom.fitTo;
     customTag = custom.label;
   }
   const range = resolveFitRange(tagFrom, order(v.fitFromId), order(v.fitToId), tagTo);
-  if ('error' in range) return fail(path, range.error);
+  if ('error' in range) return bad(range.error);
 
   const bId = await brandId(ctx, v.brand);
-  const row = {
+  return {
     name: autoName(v.name, v.brand, ctx.catById.get(v.categoryId)?.name ?? 'Item'),
     category_id: v.categoryId,
     brand_id: bId,
@@ -129,6 +118,57 @@ export async function saveItem(formData: FormData) {
     fit_feedback: v.fitFeedback ?? null,
     notes: v.notes || null,
   };
+}
+
+/**
+ * Changes some of an item's details from the item page's pencils: the fields named in "fields" come from the form, the rest
+ * stay as saved, and the same checks as the full form apply. Returns an error message, or nothing when saved.
+ */
+export async function editItem(formData: FormData): Promise<string | undefined> {
+  const id = z.string().uuid().safeParse(formData.get('id'));
+  if (!id.success) return 'That item could not be found.';
+  const ctx = await getContext();
+  const { data } = await ctx.supabase.from('inventory_items').select('*').eq('id', id.data).maybeSingle();
+  if (!data) return 'That item could not be found.';
+  const it = data as Record<string, unknown>;
+  const { data: brand } = it.brand_id ? await ctx.supabase.from('brands').select('name').eq('id', it.brand_id as string).maybeSingle() : { data: null };
+  const str = (x: unknown) => (x === null || x === undefined ? '' : String(x));
+  const saved: Record<string, string> = {
+    name: str(it.name), categoryId: str(it.category_id), brand: str((brand as { name?: string } | null)?.name), quantity: str(it.quantity),
+    tagId: str(it.label_id), customTag: str(it.custom_tag), fitFromId: str(it.fit_from_size_id), fitToId: str(it.fit_to_size_id),
+    gender: str(it.gender), color: str(it.color), status: str(it.status), fitFeedback: str(it.fit_feedback), notes: str(it.notes),
+  };
+  const fields = String(formData.get('fields') ?? '').split(',').filter(Boolean);
+  const merged = new FormData();
+  for (const [k, v] of Object.entries(saved)) if (!fields.includes(k)) merged.set(k, v);
+  for (const [k, v] of formData.entries()) if (fields.some((f) => k === f || k.startsWith(`${f}_`))) merged.append(k, v);
+  const path = `/closet/${id.data}`;
+  merged.set('categoryId', await typeFor(ctx, merged, 'categoryId', path));
+  const parsed = itemSchema.safeParse(Object.fromEntries(merged));
+  if (!parsed.success) return parsed.error.issues[0].message;
+  let problem: string | undefined;
+  const row = await itemRow(ctx, parsed.data, (m) => { problem = m; throw new Error(m); }).catch(() => null);
+  if (!row) return problem ?? 'We could not save that. Try again.';
+  const { error } = await ctx.supabase.from('inventory_items').update(row).eq('id', id.data);
+  if (error) return 'We could not save that. Check the sizes and try again.';
+  if (fields.includes('tags') && !(await saveTags(ctx, [{ item: id.data, tags: parseTags(formData.get('tags')) }]))) return 'The tags could not be saved. Try again.';
+  ['/closet', path, '/dashboard', '/shopping', '/goals'].forEach((p) => revalidatePath(p));
+}
+
+export async function saveItem(formData: FormData) {
+  const backTo = backOf(formData);
+  const fail = (p: string, m: string): never => failWith(p, m, backTo);
+  const id = z.string().uuid().safeParse(formData.get('id') || undefined);
+  const path = id.success ? `/closet/${id.data}` : '/closet/new';
+  const ctx = await getContext();
+  // A "+ New item type" choice becomes a real item type first, so the rest of the form is checked as usual.
+  formData.set('categoryId', await typeFor(ctx, formData, 'categoryId', path));
+  const parsed = itemSchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return fail(path, parsed.error.issues[0].message);
+  const v = parsed.data;
+
+  if (!ctx.active) return fail('/closet', 'Add a child first.');
+  const row = await itemRow(ctx, v, (m) => fail(path, m));
 
   const tags = parseTags(formData.get('tags'));
   if (id.success) {
