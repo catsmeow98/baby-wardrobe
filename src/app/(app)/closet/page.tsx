@@ -10,7 +10,7 @@ import type { ItemRow, SizeLabelRow } from '@/lib/db';
 import { listOf } from '@/lib/multi';
 import { TypeIcon } from '@/components/item-icon';
 import { signedUrls } from '@/lib/photos';
-import { CategoryChips, FilterSheet, SelectToggle, SortSelect } from '@/components/closet-filters';
+import { CategoryChips, FilterSheet, SelectToggle, SortSelect, TickRow } from '@/components/closet-filters';
 import { currentUrl } from '@/lib/back';
 import { canWear, cardTitle, filterItems, fitStateFor, householdFit, parseTagRange, type FitState, type HouseholdFit } from '@/lib/domain';
 import { Initial, initialsCls } from '@/components/initial';
@@ -186,18 +186,12 @@ export default async function ClosetPage({ searchParams }: { searchParams: Promi
   };
   const onChips = (['kids', 'fit', 'group', 'cat', 'size', 'status', 'gender', 'color', 'tag', 'pic'] as const).flatMap((k) => base[k].map((x) => ({ k, x })));
   const chipCls = (on: boolean) => `flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 text-sm ${on ? 'border-accent bg-accent text-accent-ink' : 'border-line bg-surface'}`;
-  // Chips inside the filter sheet: ticks styled as chips.
-  const chipBox = 'flex h-9 cursor-pointer items-center rounded-full border border-line bg-surface px-3 text-sm has-[:checked]:border-accent has-[:checked]:bg-accent has-[:checked]:text-accent-ink has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-accent';
-  const Checks = ({ title, name, options, picked }: { title: string; name: string; options: [string, string][]; picked: string[] }) => (
-    <fieldset className="flex flex-col gap-2">
-      <legend className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted">{title}</legend>
-      <div className="flex flex-wrap gap-2">
-        {options.map(([v, l]) => (
-          <label key={v} className="flex h-9 cursor-pointer items-center rounded-full border border-line bg-surface px-3 text-sm has-[:checked]:border-accent has-[:checked]:bg-accent has-[:checked]:text-accent-ink has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-accent">
-            <input type="checkbox" name={name} value={v} defaultChecked={picked.includes(v)} className="sr-only" />{l}
-          </label>
-        ))}
-      </div>
+  // One filter pane: a tick row each, with an optional line on top.
+  const Checks = ({ title, name, options, picked, note }: { title: string; name: string; options: [string, string][]; picked: string[]; note?: string }) => (
+    <fieldset>
+      <legend className="sr-only">{title}</legend>
+      {note && <p className="pt-3 text-xs text-muted">{note}</p>}
+      {options.map(([v, l]) => <TickRow key={v} name={name} value={v} checked={picked.includes(v)}>{l}</TickRow>)}
     </fieldset>
   );
 
@@ -243,18 +237,18 @@ export default async function ClosetPage({ searchParams }: { searchParams: Promi
         {sp.who && many && <input type="hidden" name="who" value={whoParam} />}
         <div className="flex gap-2">
           <input className={`${inputCls} h-11 min-w-0 flex-1 !rounded-full px-4`} type="search" name="q" defaultValue={sp.q ?? ''} placeholder="Search name, brand, notes" aria-label="Search" />
-          <FilterSheet count={activeFilters - (sort !== 'new' ? 1 : 0)} clearHref={sp.q ? `/closet?q=${encodeURIComponent(sp.q)}` : '/closet'} facets={facets} defaultFit={whoKid || view === 'fits' ? 'fits' : null}>
-            <Checks title={many && view !== 'kid' ? 'Fit (anyone in the family)' : `Fit${whoKid ? ` for ${whoKid.name}` : ''}`} name="fit" options={Object.entries(fitLabels)} picked={fits} />
-            {/* Item type: tick a whole category, or open it for its types. */}
-            <CategoryChips chipCls={chipBox} groups={ctx.groups.map((g) => ({ id: g.id, name: g.name, types: ctx.categories.filter((c) => c.group_id === g.id) }))} pickedGroups={groupIds} pickedTypes={cats} />
-            <Checks title="Tag size" name="size" options={ctx.sizes.map((z) => [String(z.sort_order), z.label])} picked={tagSizes} />
-            <Checks title="Status" name="status" options={STATUSES.map(([v, l]) => [v, l])} picked={statuses} />
-            <h3 className="border-t border-line pt-3 font-display text-lg font-bold">More filters</h3>
-            <Checks title="Color" name="color" options={[...COLORS.map(([v, l]) => [v, l] as [string, string]), ['none', 'Not set']]} picked={colors} />
-            <Checks title="Gender" name="gender" options={[...GENDERS.map(([v, l]) => [v, l] as [string, string]), ['none', 'Not set']]} picked={genders} />
-            {tagOptions.length > 0 && <Checks title="Tags" name="tag" options={tagOptions.map((t) => [t.id, t.name])} picked={tagPicks} />}
-            <Checks title="Photo" name="pic" options={[['no', 'No photo'], ['yes', 'Has a photo']]} picked={pics} />
-          </FilterSheet>
+          <FilterSheet count={activeFilters - (sort !== 'new' ? 1 : 0)} clearHref={sp.q ? `/closet?q=${encodeURIComponent(sp.q)}` : '/closet'} facets={facets} defaultFit={whoKid || view === 'fits' ? 'fits' : null}
+            panes={[
+              { key: 'fit', label: 'Fit', content: <Checks title="Fit" name="fit" options={Object.entries(fitLabels)} picked={fits} note={many && view !== 'kid' ? 'Fits anyone in the family.' : whoKid ? `For ${whoKid.name}.` : undefined} /> },
+              // Item type: tick a whole category, or open it for its types.
+              { key: 'type', label: 'Item type', content: <CategoryChips groups={ctx.groups.map((g) => ({ id: g.id, name: g.name, types: ctx.categories.filter((c) => c.group_id === g.id) }))} pickedGroups={groupIds} pickedTypes={cats} /> },
+              { key: 'size', label: 'Tag size', content: <Checks title="Tag size" name="size" options={ctx.sizes.map((z) => [String(z.sort_order), z.label])} picked={tagSizes} /> },
+              { key: 'status', label: 'Status', content: <Checks title="Status" name="status" options={STATUSES.map(([v, l]) => [v, l])} picked={statuses} /> },
+              { key: 'color', label: 'Color', content: <Checks title="Color" name="color" options={[...COLORS.map(([v, l]) => [v, l] as [string, string]), ['none', 'Not set']]} picked={colors} /> },
+              { key: 'gender', label: 'Gender', content: <Checks title="Gender" name="gender" options={[...GENDERS.map(([v, l]) => [v, l] as [string, string]), ['none', 'Not set']]} picked={genders} /> },
+              ...(tagOptions.length > 0 ? [{ key: 'tag', label: 'Tags', content: <Checks title="Tags" name="tag" options={tagOptions.map((t) => [t.id, t.name] as [string, string])} picked={tagPicks} /> }] : []),
+              { key: 'pic', label: 'Photo', content: <Checks title="Photo" name="pic" options={[['no', 'No photo'], ['yes', 'Has a photo']]} picked={pics} /> },
+            ]} />
         </div>
         <div className="flex items-center justify-between gap-2">
           <div className="flex min-w-0 flex-wrap gap-1.5">
