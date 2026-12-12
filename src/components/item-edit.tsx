@@ -3,7 +3,6 @@
 import { useRef, useState, useTransition, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { Sheet } from './sheet';
-import { btnCls } from './ui';
 import { editItem } from '@/app/(app)/closet/actions';
 
 export const pencil = (
@@ -11,8 +10,9 @@ export const pencil = (
 );
 
 /**
- * One editable detail on the item page: tapping it (or its pencil) opens a panel with just that field. Choices save as they
- * are tapped (auto); typed fields save with Save. The page refreshes behind it.
+ * One editable detail on the item page: tapping it (or its pencil) opens a panel with just that field. There is no Save
+ * button anywhere: choices save as they are tapped (auto), and typed fields save when the panel closes (or on Enter). The
+ * page refreshes behind it.
  */
 export function EditField({ itemId, fields, title, auto = false, label, value, as = 'row', children }: {
   itemId: string;
@@ -30,26 +30,33 @@ export function EditField({ itemId, fields, title, auto = false, label, value, a
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const form = useRef<HTMLFormElement>(null);
+  const dirty = useRef(false);
   const router = useRouter();
   const save = (fd: FormData) => start(async () => {
     const e = await editItem(fd);
     setError(e ?? null);
     if (!e) {
+      dirty.current = false;
       router.refresh();
       if (!auto) setOpen(false);
     }
   });
+  // Closing saves anything typed; a problem keeps the panel open to show it.
+  const close = () => {
+    if (!auto && dirty.current && form.current) form.current.requestSubmit();
+    else setOpen(false);
+  };
   return (
     <>
       {as === 'title' ? (
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">{value}</div>
-          <button type="button" onClick={() => { setError(null); setOpen(true); }} className="flex size-10 shrink-0 items-center justify-center rounded-full text-accent" aria-label={`Edit ${title.toLowerCase()}`}>{pencil}</button>
+          <button type="button" onClick={() => { setError(null); dirty.current = false; setOpen(true); }} className="flex size-10 shrink-0 items-center justify-center rounded-full text-accent" aria-label={`Edit ${title.toLowerCase()}`}>{pencil}</button>
         </div>
-      ) : <DetailRow label={label ?? title} value={value} onOpen={() => { setError(null); setOpen(true); }} />}
+      ) : <DetailRow label={label ?? title} value={value} onOpen={() => { setError(null); dirty.current = false; setOpen(true); }} />}
       {open && (
-        <Sheet label={title} onClose={() => setOpen(false)}>
-          <form ref={form} action={save} className="flex flex-col gap-3"
+        <Sheet label={title} onClose={close}>
+          <form ref={form} action={save} className="flex flex-col gap-3" onChange={() => { dirty.current = true; }} onInput={() => { dirty.current = true; }}
             // Choices (pills, swatches) save as soon as one is tapped.
             onClick={(e) => { if (auto && e.target instanceof Element && e.target.closest('[role="radio"]')) setTimeout(() => form.current?.requestSubmit(), 0); }}>
             <h2 className="text-lg font-extrabold">{title}</h2>
@@ -57,9 +64,7 @@ export function EditField({ itemId, fields, title, auto = false, label, value, a
             <input type="hidden" name="fields" value={fields} />
             {children}
             {error && <p role="alert" className="text-sm text-bad">{error}</p>}
-            {auto
-              ? <p className="text-xs text-muted" aria-live="polite">{pending ? 'Saving…' : 'Saves as you tap. Pull down to close.'}</p>
-              : <button className={`${btnCls} justify-center`} type="submit" disabled={pending}>{pending ? 'Saving…' : 'Save'}</button>}
+            <p className="text-xs text-muted" aria-live="polite">{pending ? 'Saving…' : 'Changes save automatically. Pull down to close.'}</p>
           </form>
         </Sheet>
       )}
