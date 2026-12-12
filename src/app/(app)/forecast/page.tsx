@@ -179,7 +179,7 @@ export default async function ForecastPage({ searchParams }: { searchParams: Pro
             <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between text-sm font-bold [&::-webkit-details-marker]:hidden">Size by month <span className="text-muted" aria-hidden="true">›</span></summary>
             {/* One line a month, under a heading for each size it falls in. */}
             <div className="flex flex-col gap-1 pb-3 text-sm">
-              <div className="grid grid-cols-[6rem_5rem_1fr] px-2 text-xs text-muted"><span>Month</span><span>Age</span><span className="text-right">Length</span></div>
+              <div className="grid grid-cols-3 px-2 text-xs text-muted"><span>Month</span><span className="text-center">Age</span><span className="text-right">Length</span></div>
               {f.rows.map((r, i) => {
                 const size = sizeFor(r.mid, offset);
                 const starts = i === 0 || size !== sizeFor(f.rows[i - 1].mid, offset);
@@ -187,9 +187,9 @@ export default async function ForecastPage({ searchParams }: { searchParams: Pro
                 return (
                   <div key={r.month} className="flex flex-col gap-1">
                     {starts && <p className="mt-1 rounded-md bg-accent-soft px-2 py-0.5 text-xs font-extrabold text-accent">{nameOf(size)}</p>}
-                    <div className="grid grid-cols-[6rem_5rem_1fr] px-2 tabular-nums">
+                    <div className="grid grid-cols-3 px-2 tabular-nums">
                       <span>{short} ’{r.date.slice(2, 4)}</span>
-                      <span className="text-muted">{r.month === 0 ? 'now' : `${Math.round(r.age)} mo`}</span>
+                      <span className="text-center text-muted">{r.month === 0 ? 'now' : `${Math.round(r.age)} mo`}</span>
                       <span className="text-right">{r.low.toFixed(1)}–{r.high.toFixed(1)}″</span>
                     </div>
                   </div>
