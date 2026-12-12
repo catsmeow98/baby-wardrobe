@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { ItemIcon } from '@/components/item-icon';
 import { Sheet } from '@/components/sheet';
@@ -299,7 +299,9 @@ export function NeedsCart({ childId, legacyIds = [], list, types, sizeLabels, mo
   const renderSection = (sec: (typeof sections)[number]) => {
         // Folded away under the section: goals at zero (Goals), or goals already covered (Shop).
         const folded = sec.rows.filter(isFolded);
-        const rowsShown = unfolded.has(sec.key) ? sec.rows : sec.rows.filter((g) => !isFolded(g));
+        // Unfolded, they stay at the bottom under their own header.
+        const rowsShown = unfolded.has(sec.key) ? [...sec.rows.filter((g) => !isFolded(g)), ...folded] : sec.rows.filter((g) => !isFolded(g));
+        const firstFolded = unfolded.has(sec.key) ? folded[0] : undefined;
         return (
         <section key={sec.key} className="rounded-xl border border-line bg-surface px-4 pb-1 pt-3">
           <div className="flex items-center justify-between gap-2">
@@ -331,8 +333,13 @@ export function NeedsCart({ childId, legacyIds = [], list, types, sizeLabels, mo
             {rowsShown.map((g) => {
               const got = inCart(g.categoryId, g.sizeId);
               const rest = leftToFind(g.need, got);
+              const k = cartKey(g.categoryId, g.sizeId) + (g.who?.id ?? '') + (g.twins?.map((t) => t.id).join() ?? '');
               return (
-                <li key={cartKey(g.categoryId, g.sizeId) + (g.who?.id ?? '') + (g.twins?.map((t) => t.id).join() ?? '')} className="flex min-h-16 items-center gap-3 border-t border-line py-2 first:border-t-0">
+                <Fragment key={k}>
+                {g === firstFolded && (
+                  <li className="border-t border-line pb-1 pt-3 text-xs font-semibold uppercase tracking-wide text-muted first:border-t-0">{goals ? 'No goal' : 'Covered'}</li>
+                )}
+                <li className="flex min-h-16 items-center gap-3 border-t border-line py-2 first:border-t-0">
                   <button type="button" className="flex min-w-0 flex-1 items-center gap-3 text-left"
                     onClick={() => setOpen({ categoryId: g.categoryId, sizeId: g.sizeId, need: g.need, info: { goal: g.goal, owned: g.owned, incoming: g.incoming }, goalRow: goals ? g : undefined, shopRow: goals ? undefined : g })}>
                     {group === 'size' && <ItemIcon itemKey={icon(g.categoryId)} size={26} className="shrink-0 text-accent" />}
@@ -363,6 +370,7 @@ export function NeedsCart({ childId, legacyIds = [], list, types, sizeLabels, mo
                     ? <GoalStepper key={`${g.categoryId}:${g.sizeId}:${g.who?.id ?? ''}:${g.twins?.map((t) => t.id).join() ?? ''}`} childId={g.who?.id} childIds={g.twins?.map((t) => t.id)} categoryId={g.categoryId} sizeId={g.sizeId} target={g.tracked === false ? null : g.goal} label={`${g.who ? `${g.who.name}’s ` : ''}${name(g.categoryId)} ${g.sizeLabel}`} />
                     : <CartStepper label={`${name(g.categoryId)} ${g.sizeLabel}`} n={got} onChange={(n) => set(g.categoryId, g.sizeId, n)} />}
                 </li>
+                </Fragment>
               );
             })}
             {folded.length > 0 && (
