@@ -497,8 +497,7 @@ test('copying a sibling keeps their routine on this child sizes, filling unanswe
   assert.deepEqual(out.stages[6].day, typicalFor(6).day); // toddler band: none answered
   assert.deepEqual(out.stages[1].day, typicalFor(1).day);
   const near = copyAnswers({ ...sib, sizes: [3] }, defaultAnswers(0, [2]));
-  assert.deepEqual(near.stages[2].day, [combo('7', 'romper')]); // nearest in the same band
-  assert.deepEqual(near.stages[2].gear, []); // seasonal clothes follow the months
+  assert.deepEqual(near.stages[2].day, typicalFor(2).day); // never answered: typical, not borrowed
 });
 
 test('copied answers keep each size its own outfits through the rounds', () => {

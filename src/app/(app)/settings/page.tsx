@@ -19,6 +19,8 @@ import { signOut } from '../../(auth)/actions';
 import { CHILD_COLORS, Initial, Swatch } from '@/components/initial';
 import { clearLocation, cleanupPhotos, deleteAccount, deleteTag, keepChild, markOutgrown, renameTag, saveLocation, savePhotoSettings } from './actions';
 import { loadTags } from '@/lib/tags';
+import { gapFor } from '@/lib/goal-gap-data';
+import { GoalGapCard } from '@/components/goal-gap-card';
 
 export const metadata: Metadata = { title: 'Account' };
 
@@ -36,8 +38,8 @@ const INDEX: readonly (readonly [string, string, string])[] = [
   ['/settings?s=delete', 'Delete account', 'Remove everything for good'],
 ];
 
-export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ s?: string; error?: string; ok?: string; next?: string; outgrown?: string; place?: string; added?: string; add?: string; moved?: string }> }) {
-  const { s: rawSection, error, ok, next, outgrown, place, added, add, moved } = await searchParams;
+export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ s?: string; error?: string; ok?: string; next?: string; outgrown?: string; place?: string; added?: string; add?: string; moved?: string; gap?: string }> }) {
+  const { s: rawSection, error, ok, next, outgrown, place, added, add, moved, gap } = await searchParams;
   const SECTIONS = ['plan', 'children', 'photos', 'location', 'tags', 'data', 'delete'] as const;
   const section = (SECTIONS as readonly string[]).includes(rawSection ?? '') ? rawSection! : null;
   const show = (k: string) => section === k;
@@ -72,6 +74,10 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   const grownSize = grown?.current_size_id ? bySize.get(grown.current_size_id) : undefined;
   let tooSmall = 0;
   if (grown && grownSize) tooSmall = doneWith(ctx, grown.id, await activeItems(ctx)).length;
+
+  // After copying a sibling's goals: sizes the new child will wear that those goals left empty.
+  const gapKid = gap ? ctx.children.find((c) => c.id === gap) : undefined;
+  const gapInfo = gapKid ? await gapFor(ctx, gapKid.id) : null;
 
   return (
     <>
@@ -118,7 +124,11 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
             <p className="text-sm text-muted">Goals say how many of each item {kid.name} should have in each size. They drive the shopping list.</p>
             <div className="flex flex-wrap gap-2">
               <Link className={btnCls} href={`/survey/start?child=${kid.id}`}>Take the goal survey</Link>
-              {sibs.map((c) => (
+              {/* A sibling who took the survey: their answers, on this child's own months and sizes (sizes they never had start
+                  typical). Otherwise their goals as they are, then any sizes left empty are offered below. */}
+              {sibs.map((c) => c.survey_answers ? (
+                <Link key={c.id} className={btnGhostCls} href={`/survey/start?child=${kid.id}&copy=${c.id}&back=${encodeURIComponent('/settings?s=children')}`}>Copy {c.name}&apos;s goals</Link>
+              ) : (
                 <form key={c.id} action={copySiblingGoals}>
                   <input type="hidden" name="from" value={c.id} />
                   <input type="hidden" name="to" value={kid.id} />
@@ -130,6 +140,8 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           </section>
         );
       })()}
+
+      {gapKid && gapInfo && <GoalGapCard child={gapKid} gap={gapInfo.gap} smallest={gapInfo.smallest} back={`/settings?s=children&gap=${gapKid.id}`} />}
 
       {(!section || show('children')) && grown && grownSize && tooSmall > 0 && (
         <section role="status" className="flex flex-col gap-3 rounded-xl border border-accent bg-accent-soft p-4">

@@ -24,6 +24,8 @@ import { iconForType } from '@/lib/item-icons';
 import { OrderMenu } from '@/components/order-menu';
 import { btnGhostCls, inputCls } from '@/components/ui';
 import { copyGoals } from '../goals/actions';
+import { gapFor } from '@/lib/goal-gap-data';
+import { GoalGapCard } from '@/components/goal-gap-card';
 
 export const metadata: Metadata = { title: 'Shopping' };
 
@@ -212,6 +214,10 @@ export default async function ShoppingPage({ searchParams }: { searchParams: Pro
   const copyFrom = ctx.sizes.filter((z) => goals.some((g) => g.size === z.sort_order && g.target > 0));
   const menuItem = 'rounded-lg px-3 py-2.5 hover:bg-accent-soft';
 
+  // Goals: sizes a child will wear with no goals below sizes that have some (a younger sibling's copied goals, say).
+  const gaps_ = mode !== 'goals' ? [] : (await Promise.all(goalKids.map(async (kid) => ({ kid, info: await gapFor(ctx, kid.id) }))))
+    .filter((x): x is { kid: (typeof goalKids)[number]; info: NonNullable<typeof x.info> } => x.info !== null);
+
   return (
     <>
       <div className="flex items-center justify-between gap-3">
@@ -265,6 +271,8 @@ export default async function ShoppingPage({ searchParams }: { searchParams: Pro
             className={`flex h-10 items-center justify-center whitespace-nowrap rounded-lg px-1 text-sm font-bold ${t.on ? 'bg-surface text-ink shadow-sm' : 'text-muted'}`}>{t.label}</Link>
         ))}
       </nav>
+
+      {gaps_.map(({ kid, info }) => <GoalGapCard key={kid.id} child={kid} gap={info.gap} smallest={info.smallest} back={kidF ? `/goals?kid=${kidF.id}` : '/goals'} />)}
 
       {tab === 'need' && (
         <NeedsCart

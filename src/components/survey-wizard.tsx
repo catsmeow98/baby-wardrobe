@@ -87,7 +87,7 @@ const daysPill = (f: Freq): string => (f === '7' ? 'Daily' : f === 'lt1' ? '<1 d
  * browser's Back button steps back one screen. At the end the answers go into the address of the results page, which works out
  * the suggestions on the server with the same engine as before.
  */
-export function SurveyWizard({ initial, startStep, options, gearOptions, windows, currentSize, allowedSizes, monthClasses, placeName, hasBirthDate, childName, back, note, fresh = false, reseason = false, restarted = false, premium = true, publicList }: {
+export function SurveyWizard({ initial, startStep, options, gearOptions, windows, currentSize, allowedSizes, monthClasses, placeName, hasBirthDate, childName, back, note, fresh = false, reseason = false, restarted = false, premium = true, publicList, newSizes = [], newFrom }: {
   /**
    * The public shopping list (no account): the sizes are fixed, nothing is saved, there are no cold-weather swaps, and the
    * end goes back to the list at this address with the answers added (it holds the birth date and so on).
@@ -105,6 +105,9 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
   allowedSizes?: number[];
   /** Shown under the progress bar: whose goals these are, or that a saved survey was picked up. */
   note?: React.ReactNode;
+  /** Sizes a copied-from sibling (newFrom) never answered: they start typical, and their screens say so. */
+  newSizes?: number[];
+  newFrom?: string;
   initial: Answers;
   startStep?: string;
   options: PickOption[];
@@ -199,6 +202,8 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
     const p = answersToParams(ans);
     p.set('view', 'results');
     if (back !== '/goals') p.set('back', back);
+    const fresh = newSizes.filter((n) => ans.sizes.includes(n));
+    if (fresh.length) p.set('new', fresh.join(','));
     router.push(`/survey?${p.toString()}`);
   };
   const last = idx === steps.length - 1;
@@ -675,6 +680,10 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
           </div>
           {saveError && <p role="alert" className="text-sm text-bad">{saveError}</p>}
           {note}
+          {newFrom && size !== undefined && occNow && (() => {
+            const here = (roundNow ?? [size]).filter((n) => newSizes.includes(n));
+            return here.length > 0 && <p className="rounded-lg border border-hi bg-hi/25 px-3 py-2 text-sm">New for these sizes: {newFrom} has no answers for {here.map(displaySize).join(', ')}, so {here.length === 1 ? 'it starts' : 'they start'} from typical answers. Check them.</p>;
+          })()}
           <SectionProgress current={section} fraction={sectionFraction} />
         </div>
         {body}

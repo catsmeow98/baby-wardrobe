@@ -69,10 +69,15 @@ export default async function SurveyPage({ searchParams }: { searchParams: Promi
   const parsed = parseAnswers(get, getAll, defaultBirthMonth(child?.birth_date ?? child?.due_date ?? undefined), defaultSizes(ctx.currentSize));
   const answers = sibling ? copyAnswers(sibling, parsed) : parsed;
   // From Home's "Set goals for 9-12M": plan just that size.
-  const only = Number(first(sp.only));
-  if (first(sp.only) !== undefined && SURVEY_SIZES.includes(only) && first(sp.touched) === undefined) {
-    answers.sizes = [only];
-    answers.groups = allTogether([only]);
+  // Sizes a copied-from sibling never answered: they start from typical answers, and the survey says so.
+  const newFor = sibling ? answers.sizes.filter((n) => !sibling.sizes.includes(n)) : [];
+  // From Home's "Set goals for 9-12M", or a gap in goals: plan just those sizes.
+  const only = (first(sp.only) ?? '').split(',').map(Number).filter((n) => SURVEY_SIZES.includes(n));
+  if (only.length && first(sp.touched) === undefined) {
+    answers.sizes = [...new Set(only)].sort((p, q) => p - q);
+    answers.groups = only.length === 1 ? allTogether(answers.sizes) : answers.groups && !restart
+      ? Object.fromEntries(Object.entries(answers.groups).map(([k, g]) => [k, normalizeGroups(g, answers.sizes)])) as typeof answers.groups
+      : typicalGroups(answers.sizes);
   }
   // Free plan: goals for the size the child wears now and the next one only.
   const allowedSizes = !ctx.plan.premium && child ? freeSizes(nowSizeOf(ctx, await loadSizeSpans(ctx), child.id), SURVEY_SIZES) : undefined;
@@ -117,12 +122,14 @@ export default async function SurveyPage({ searchParams }: { searchParams: Promi
         // again for this child's months.
         reseason={(first(sp.reseason) === '1' || Boolean(copyFrom)) && first(sp.touched) === undefined}
         premium={ctx.plan.premium}
+        newSizes={newFor}
+        newFrom={copyFrom?.name}
         note={<>
           {whose}
           {first(sp.reseason) === '1' && first(sp.why) === 'moved' && <p className="rounded-lg bg-accent-soft px-3 py-2 text-sm text-accent">{child?.name ? `${child.name}’s` : 'The'} sizes have moved to different months, so seasonal clothes are suggested again for the new months. Check them, then see the goals and save.</p>}
           {first(sp.reseason) === '1' && first(sp.why) !== 'moved' && <p className="rounded-lg bg-accent-soft px-3 py-2 text-sm text-accent">New location{ctx.settings.placeName ? `: ${ctx.settings.placeName}` : ''}. {child?.name ? `${child.name}’s` : 'The'} seasonal clothes are suggested again for its weather. Change anything, then see the goals and save.</p>}
           {draft && <p className="rounded-lg bg-accent-soft px-3 py-2 text-sm text-accent">Picking up where you left off. Your saved answers are filled in.</p>}
-          {copyFrom && <p className="rounded-lg bg-accent-soft px-3 py-2 text-sm text-accent">Started from {copyFrom.name}&apos;s answers. The birth month and sizes are {child?.name}&apos;s own, so the counts follow {child?.name}&apos;s months, and seasonal clothes are suggested again for them. Sizes {copyFrom.name} didn&apos;t answer use the nearest size {copyFrom.name} did. Change anything that differs.</p>}
+          {copyFrom && <p className="rounded-lg bg-accent-soft px-3 py-2 text-sm text-accent">Started from {copyFrom.name}&apos;s answers. The birth month and sizes are {child?.name}&apos;s own, so the counts follow {child?.name}&apos;s months, and seasonal clothes are suggested again for them. {newFor.length > 0 && <>{copyFrom.name} has no answers for {newFor.map(displaySize).join(', ')}, so {newFor.length === 1 ? 'it starts' : 'they start'} from typical answers. </>}Change anything that differs.</p>}
           {copyable.length > 0 && (
             <p className="flex flex-wrap items-center gap-2 text-sm text-muted">
               Copy all answers from
@@ -168,7 +175,7 @@ export default async function SurveyPage({ searchParams }: { searchParams: Promi
         </div>
       )}
 
-      <GoalReview results={results} names={Object.fromEntries(options.map((o) => [o.key, o.name]))} groups={Object.fromEntries(options.map((o) => [o.key, o.group]))} current={current} />
+      <GoalReview newSizes={(first(sp.new) ?? '').split(',').map(Number).filter((n) => SURVEY_SIZES.includes(n))} results={results} names={Object.fromEntries(options.map((o) => [o.key, o.name]))} groups={Object.fromEntries(options.map((o) => [o.key, o.group]))} current={current} />
 
       <section className="flex flex-col gap-2">
         <h2 className="font-display text-lg font-bold">Change an answer</h2>

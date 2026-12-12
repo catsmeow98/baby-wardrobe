@@ -136,5 +136,5 @@ export async function copySiblingGoals(formData: FormData) {
     if (error) return back('We could not copy those goals. Try again.');
   }
   refresh();
-  return redirect(`/settings?s=children&ok=${encodeURIComponent(rows.length ? `Copied ${rows.length} goal${rows.length === 1 ? '' : 's'}.` : 'Nothing to copy: those goals were already there.')}`);
+  return redirect(`/settings?s=children&gap=${to.data}&ok=${encodeURIComponent(rows.length ? `Copied ${rows.length} goal${rows.length === 1 ? '' : 's'}.` : 'Nothing to copy: those goals were already there.')}`);
 }

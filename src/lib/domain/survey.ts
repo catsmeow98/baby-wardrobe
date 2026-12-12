@@ -330,9 +330,8 @@ export const typicalFor = (size: number): StageAnswers => cloneStage(TYPICAL[typ
 export function copyAnswers(from: Answers, mine: Answers): Answers {
   const stages: Record<number, StageAnswers> = {};
   for (const s of SURVEY_SIZES) {
-    if (from.sizes.includes(s)) { stages[s] = cloneStage(effectiveStages(from)[s]); continue; }
-    const near = [...from.sizes].filter((x) => typicalBand(x) === typicalBand(s)).sort((p, q) => Math.abs(p - s) - Math.abs(q - s) || p - q)[0];
-    stages[s] = near === undefined ? typicalFor(s) : { ...cloneStage(effectiveStages(from)[near]), gear: [] };
+    // A size the sibling never answered starts from typical answers (the survey points them out), not a borrowed size.
+    stages[s] = from.sizes.includes(s) ? cloneStage(effectiveStages(from)[s]) : typicalFor(s);
   }
   // Rounds: for each question, this child's sizes whose copied answers match (and share a kind of routine) go together.
   const sizes = [...mine.sizes].sort((p, q) => p - q);

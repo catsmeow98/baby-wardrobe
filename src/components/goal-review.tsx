@@ -14,7 +14,7 @@ const WEATHER = { all: 'for all weather', warm: 'for warm weather', cold: 'for c
  * names / groups: item names and categories by key, for the outfits' piece tiles and the person's own item types' icons.
  * current: the child's goals now, by size and item key; where a suggestion differs, the row shows what it was.
  */
-export function GoalReview({ results, names, groups = {}, current = {} }: { results: SizeSuggestion[]; names: Record<string, string>; groups?: Record<string, string>; current?: Record<number, Record<string, number>> }) {
+export function GoalReview({ results, names, groups = {}, current = {}, newSizes = [] }: { results: SizeSuggestion[]; names: Record<string, string>; groups?: Record<string, string>; current?: Record<number, Record<string, number>>; newSizes?: number[] }) {
   const [open, setOpen] = useState<{ r: SizeSuggestion; x: Suggestion } | null>(null);
   const nameOf = (k: string) => names[k] ?? 'Item';
   return (
@@ -25,6 +25,7 @@ export function GoalReview({ results, names, groups = {}, current = {} }: { resu
           <section key={r.size} className="rounded-xl border border-line bg-surface px-4 pb-1 pt-3">
             <h2 className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-semibold uppercase tracking-wide text-muted">
               {displaySize(r.size)} <span className="font-normal normal-case tracking-normal">{windowLabel(r.window)}</span>
+              {newSizes.includes(r.size) && <span className="rounded-full bg-hi/40 px-2 py-0.5 text-[10px] text-ink">New · typical answers</span>}
             </h2>
             {r.notes.map((n) => <p key={n} className="mt-1.5 text-sm text-warn">{n}</p>)}
             <ul className="mt-1">
