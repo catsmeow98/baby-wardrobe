@@ -10,6 +10,7 @@ import type { ItemRow, SizeLabelRow } from '@/lib/db';
 import { listOf } from '@/lib/multi';
 import { TypeIcon } from '@/components/item-icon';
 import { signedUrls } from '@/lib/photos';
+import { ColorDot } from '@/components/color-dot';
 import { CategoryChips, FilterSheet, SelectToggle, SortSelect, TickRow } from '@/components/closet-filters';
 import { currentUrl } from '@/lib/back';
 import { canWear, cardTitle, filterItems, fitStateFor, householdFit, parseTagRange, type FitState, type HouseholdFit } from '@/lib/domain';
@@ -244,7 +245,13 @@ export default async function ClosetPage({ searchParams }: { searchParams: Promi
               { key: 'type', label: 'Item type', content: <CategoryChips groups={ctx.groups.map((g) => ({ id: g.id, name: g.name, types: ctx.categories.filter((c) => c.group_id === g.id) }))} pickedGroups={groupIds} pickedTypes={cats} /> },
               { key: 'size', label: 'Tag size', content: <Checks title="Tag size" name="size" options={ctx.sizes.map((z) => [String(z.sort_order), z.label])} picked={tagSizes} /> },
               { key: 'status', label: 'Status', content: <Checks title="Status" name="status" options={STATUSES.map(([v, l]) => [v, l])} picked={statuses} /> },
-              { key: 'color', label: 'Color', content: <Checks title="Color" name="color" options={[...COLORS.map(([v, l]) => [v, l] as [string, string]), ['none', 'Not set']]} picked={colors} /> },
+              { key: 'color', label: 'Color', content: (
+                <fieldset>
+                  <legend className="sr-only">Color</legend>
+                  {COLORS.map(([v, l]) => <TickRow key={v} name="color" value={v} checked={colors.includes(v)}><ColorDot color={v} className="size-4" />{l}</TickRow>)}
+                  <TickRow name="color" value="none" checked={colors.includes('none')}>Not set</TickRow>
+                </fieldset>
+              ) },
               { key: 'gender', label: 'Gender', content: <Checks title="Gender" name="gender" options={[...GENDERS.map(([v, l]) => [v, l] as [string, string]), ['none', 'Not set']]} picked={genders} /> },
               ...(tagOptions.length > 0 ? [{ key: 'tag', label: 'Tags', content: <Checks title="Tags" name="tag" options={tagOptions.map((t) => [t.id, t.name] as [string, string])} picked={tagPicks} /> }] : []),
               { key: 'pic', label: 'Photo', content: <Checks title="Photo" name="pic" options={[['no', 'No photo'], ['yes', 'Has a photo']]} picked={pics} /> },
