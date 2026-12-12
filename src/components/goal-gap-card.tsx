@@ -15,7 +15,7 @@ const list = (xs: string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1)
  * line): a one-line notice that opens a panel with four ways to fill them: the survey for just those sizes, typical goals,
  * a copy of their smallest size with goals, or leave them empty. The survey is one child at a time.
  */
-export function GoalGapCard({ kids, gap, smallest, back }: { kids: { id: string; name: string }[]; gap: number[]; smallest: number; back: string }) {
+export function GoalGapCard({ kids, gap, smallest, back, trigger = 'notice' }: { kids: { id: string; name: string }[]; gap: number[]; smallest: number; back: string; trigger?: 'notice' | 'link' }) {
   const [open, setOpen] = useState(false);
   const sizes = gap.join(',');
   const names = list(kids.map((k) => k.name));
@@ -30,10 +30,12 @@ export function GoalGapCard({ kids, gap, smallest, back }: { kids: { id: string;
   );
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} className="flex min-h-12 w-full items-center justify-between gap-3 rounded-xl border border-hi bg-hi/25 px-4 py-2 text-left text-sm">
+      {trigger === 'link'
+        ? <button type="button" onClick={() => setOpen(true)} className="text-sm font-semibold text-accent">Fill</button>
+        : <button type="button" onClick={() => setOpen(true)} className="flex min-h-12 w-full items-center justify-between gap-3 rounded-xl border border-hi bg-hi/25 px-4 py-2 text-left text-sm">
         <span><span aria-hidden="true">⚠ </span><b>{sizeNames}:</b> no goals for {names}</span>
         <span className="font-extrabold text-accent" aria-hidden="true">›</span>
-      </button>
+      </button>}
       {open && (
         <Sheet label={`${sizeNames} has no goals`} onClose={() => setOpen(false)}>
           <h2 className="text-lg font-extrabold">{sizeNames} {gap.length === 1 ? 'has' : 'have'} no goals</h2>

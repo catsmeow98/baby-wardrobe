@@ -1,4 +1,6 @@
 import type { Metadata } from 'next';
+import { gapFor } from '@/lib/goal-gap-data';
+import { GoalGapCard } from '@/components/goal-gap-card';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { getContext } from '@/lib/context';
@@ -177,13 +179,22 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
     const d = g.updated_at.slice(0, 10);
     if (!changedAt.has(k) || changedAt.get(k)! < d) changedAt.set(k, d);
   }
+  // Sizes a child will wear with no goals below sizes that have some (a younger sibling's copied goals, say); twins share one.
+  const gapKids = (await Promise.all((ctx.everyone ? ctx.children : [child]).map(async (kid) => ({ kid, info: await gapFor(ctx, kid.id) }))))
+    .flatMap(({ kid, info }) => (info ? [{ kid, info }] : []));
+  const gapGroups: { kids: { id: string; name: string }[]; gap: number[]; smallest: number }[] = [];
+  for (const { kid, info } of gapKids) {
+    const same = gapGroups.find((g) => g.gap.join() === info.gap.join() && g.smallest === info.smallest);
+    if (same) same.kids.push({ id: kid.id, name: kid.name }); else gapGroups.push({ kids: [{ id: kid.id, name: kid.name }], gap: info.gap, smallest: info.smallest });
+  }
+  const inGap = (id: string, size: number) => gapKids.some((x) => x.kid.id === id && x.info.gap.includes(size));
   const noGoalIds = new Set((ctx.everyone ? ctx.children : [child]).filter((c) => !h.goals.some((g) => g.childId === c.id && g.target > 0)).map((c) => c.id));
   const soon = shownKids.flatMap((kid) => {
     if (noGoalIds.has(kid.id)) return []; // the general "Set goals" To do covers it
     const now = nowSizeOf(ctx, h.spans, kid.id, today);
     if (now === null) return [];
     const size = now + 1;
-    if (!SURVEY_SIZES.includes(size)) return [];
+    if (!SURVEY_SIZES.includes(size) || inGap(kid.id, size)) return []; // the empty-sizes To do covers it
     const date = h.spans.get(kid.id)?.[size]?.start ?? null;
     const hasGoals = h.goals.some((g) => g.childId === kid.id && g.size === size && g.target > 0);
     const row = ((remRows ?? []) as ReminderRow[]).find((r) => r.child_id === kid.id && r.size_order === size);
@@ -204,7 +215,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   const Initials = ({ kids: ks }: { kids: readonly { id: string; name: string }[] }) => (
     <span className={initialsCls}>{ks.map((k) => <Initial key={k.id} letter={initialOf(k.name)} name={k.name} tone={ctx.toneOf.get(k.id) ?? 0} size={ks.length > 1 ? undefined : 'md'} />)}</span>
   );
-  const todo = orders.length + trips.filter((x) => x.id !== justReceived?.id).length + (noPhoto.length ? 1 : 0) + (noFit ? 1 : 0) + (noGoals.length ? 1 : 0) + soon.length + handDownGroups.length + unpackSoon.length;
+  const todo = orders.length + trips.filter((x) => x.id !== justReceived?.id).length + (noPhoto.length ? 1 : 0) + (noFit ? 1 : 0) + (noGoals.length ? 1 : 0) + gapGroups.length + soon.length + handDownGroups.length + unpackSoon.length;
 
   return (
     <>
@@ -290,6 +301,15 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
                   </span>
                 } />
             ))}
+            {gapGroups.map((g) => {
+              const sizes = g.gap.map((n) => ctx.sizeByOrder.get(n)?.label ?? '').join(', ');
+              return (
+                <TodoRow key={`gap-${g.kids.map((k) => k.id).join()}`} icon={<Initials kids={g.kids} />} tone="warn"
+                  title={`${sizes}: no goals for ${names(g.kids)}`}
+                  note="Fill with the survey, typical goals or a copy"
+                  action={<GoalGapCard kids={g.kids} gap={g.gap} smallest={g.smallest} back="/dashboard" trigger="link" />} />
+              );
+            })}
             {noGoals.length > 0 && (
               <TodoRow icon={<Initials kids={noGoals} />} tone="accent" title={`Set ${names(noGoals)}’s goals`}
                 note="A few questions about laundry and seasons suggest how many of each to have"

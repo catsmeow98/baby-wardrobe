@@ -41,8 +41,8 @@ export default async function SurveyPage({ searchParams }: { searchParams: Promi
       </section>
     );
   }
-  const back = safeBackAny(first(sp.back), ['/goals', '/welcome', '/survey/start', '/settings'], '/goals');
-  const backLabel = back.startsWith('/welcome') ? 'Back to setup' : 'Back to goals';
+  const back = safeBackAny(first(sp.back), ['/goals', '/welcome', '/survey/start', '/settings', '/dashboard'], '/goals');
+  const backLabel = back.startsWith('/welcome') ? 'Back to setup' : back.startsWith('/dashboard') ? 'Back to Home' : 'Back to goals';
 
   // Where the answers come from: this address when the survey has been touched, else what this child's survey last saved, else typical answers.
   // Copy answers from a sibling (?copy=id): everything (laundry, outfit changes, spares, weather, outfits and swaps for each

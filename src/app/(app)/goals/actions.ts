@@ -64,7 +64,7 @@ export async function setGoal(categoryId: string, sizeId: string, target: number
 /** Fills one or more children's gap in goals (see goalGap) with a copy of their own goals for one size, only where a size has none yet. */
 export async function copyIntoGap(formData: FormData) {
   const ctx = await getContext();
-  const back = (error?: string): never => redirect(withParams(safeBackAny(formData.get('back'), ['/goals', '/settings'], '/goals'), error ? { error } : { ok: 'Goals copied.' }));
+  const back = (error?: string): never => redirect(withParams(safeBackAny(formData.get('back'), ['/goals', '/settings', '/dashboard'], '/goals'), error ? { error } : { ok: 'Goals copied.' }));
   const ids = formData.getAll('childId').map(String);
   const kids = ctx.children.filter((c) => ids.includes(c.id));
   if (!kids.length) return back('That child could not be found.');
@@ -98,5 +98,5 @@ export async function dismissGap(formData: FormData) {
   for (const id of formData.getAll('childId').map(String)) {
     if (/^[0-9a-f-]{36}$/i.test(id) && /^[\d.]{1,60}$/.test(sig)) jar.set(gapCookie(id), sig, { path: '/', maxAge: 60 * 60 * 24 * 365, sameSite: 'lax', httpOnly: true });
   }
-  redirect(safeBackAny(formData.get('back'), ['/goals', '/settings'], '/goals'));
+  redirect(safeBackAny(formData.get('back'), ['/goals', '/settings', '/dashboard'], '/goals'));
 }
