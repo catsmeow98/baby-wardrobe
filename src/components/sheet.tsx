@@ -13,7 +13,7 @@ export function Sheet({ children, onClose, label, layer = 'z-50' }: { children: 
   return (
     <div className={`fixed inset-0 ${layer} flex items-end justify-center bg-black/40`} onClick={onClose}>
       <div role="dialog" aria-modal="true" aria-label={label} onClick={(e) => e.stopPropagation()}
-        className="flex max-h-[90dvh] w-full max-w-md flex-col gap-3 overflow-y-auto rounded-t-2xl bg-bg p-4 pb-[calc(1rem+var(--safe-bottom))] shadow-xl">
+        className="flex max-h-[90dvh] w-full flex-col gap-3 overflow-y-auto rounded-t-2xl bg-bg p-4 pb-[calc(2rem+var(--safe-bottom))] shadow-xl sm:max-w-md">
         {children}
       </div>
     </div>

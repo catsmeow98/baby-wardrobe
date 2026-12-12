@@ -68,8 +68,8 @@ export function GoalReview({ results, names, groups = {} }: { results: SizeSugge
                     {o.pieces.map((k, j) => (
                       <span key={k} className="flex items-center gap-1.5">
                         {j > 0 && <span aria-hidden className="font-extrabold text-muted">+</span>}
-                        <span className={`flex min-w-[4.5rem] max-w-[8rem] flex-col items-center gap-0.5 rounded-xl border-2 px-2 py-1.5 text-center text-xs leading-tight ${k === open.x.key ? 'border-accent bg-accent-soft' : 'border-transparent bg-bg'}`}>
-                          <ItemIcon itemKey={k} group={groups[k]} size={24} className="text-accent" />
+                        <span className={`flex min-w-[4.5rem] max-w-[8rem] flex-col items-center gap-0.5 rounded-xl border-2 px-2 py-1.5 text-center text-xs leading-tight ${k === open.x.key ? 'border-accent bg-surface' : 'border-line bg-surface'}`}>
+                          <ItemIcon itemKey={k} group={groups[k]} size={24} className="text-muted" />
                           <span className="break-words text-ink">{nameOf(k)}</span>
                         </span>
                       </span>

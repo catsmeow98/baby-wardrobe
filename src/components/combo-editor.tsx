@@ -60,7 +60,7 @@ export function ComboEditor({ cats, options, onChange, max, label, startAdding =
             {i > 0 && <span aria-hidden className="font-bold text-muted">+</span>}
             <span className="relative">
               <button type="button" onClick={() => open(i)} aria-pressed={sel === i} aria-label={`Swap ${nameOf(k)}`}
-                className={`${tile} border-line bg-accent-soft text-accent ${sel === i ? 'outline-2 outline-accent' : ''}`}>
+                className={`${tile} border-line bg-surface text-muted ${sel === i ? 'outline-2 outline-accent' : ''}`}>
                 <ItemIcon itemKey={k} group={byKey.get(k)?.group} size={26} />
                 <span className="break-words text-ink">{nameOf(k)}</span>
               </button>

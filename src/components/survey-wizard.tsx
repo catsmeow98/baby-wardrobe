@@ -14,6 +14,7 @@ import { buildSteps, previousSize, sizeStepId, startStepId } from '@/lib/survey-
 import { saveSurveyDraft, clearSurveyDraft } from '@/app/(app)/survey/actions';
 import { ItemPicker } from '@/components/item-tiles';
 import { ComboEditor } from '@/components/combo-editor';
+import { SectionProgress, SECTIONS, type SectionKey } from '@/components/section-progress';
 import { Sheet } from '@/components/sheet';
 import { ItemIcon } from '@/components/item-icon';
 import { btnCls as btnBase, btnGhostCls, inputCls, labelCls } from '@/components/ui';
@@ -311,7 +312,13 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
   };
   const occNow = step.kind === 'sleep' || step.kind === 'day' || step.kind === 'dressy' ? step.kind : null;
   const roundNow = size !== undefined && occNow ? roundOf(size, occNow) : undefined;
-  const sectionLabel = size !== undefined ? (roundNow && roundNow.length > 1 ? (roundNow.length === a.sizes.length ? 'All sizes' : `${roundNow.length} sizes`) : displaySize(size)) : step.kind === 'sizes' ? 'Sizes' : step.kind === 'gear' ? 'Seasonal clothes' : 'Your routine';
+  // The section this screen is in, and how far through it: the progress bar's sections, and the top line.
+  const sectionOf = (k: string): SectionKey => (k === 'sleep' || k === 'day' || k === 'dressy' ? k : k === 'gear' ? 'gear' : 'intro');
+  const section = sectionOf(step.kind);
+  const inSection = steps.filter((x) => sectionOf(x.kind) === section);
+  const sectionFraction = (inSection.findIndex((x) => x.id === step.id) + 1) / Math.max(1, inSection.length);
+  const sectionSizes = size !== undefined ? (roundNow && roundNow.length > 1 ? (roundNow.length === a.sizes.length ? 'All sizes' : roundNow.map(displaySize).join(', ')) : displaySize(size)) : '';
+  const sectionLabel = `${SECTIONS.find((x) => x.key === section)!.label}${sectionSizes ? ` · ${sectionSizes}` : ''}`;
 
   /* ---- screens ---- */
   let body: React.ReactNode = null;
@@ -542,13 +549,15 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
             <Sheet label="Sizes" onClose={closePanel} layer="z-[70]">
               <div className="flex items-center justify-between gap-3"><h2 className="font-display text-lg font-bold">Sizes</h2><button type="button" className="font-bold text-accent" onClick={closePanel}>Done</button></div>
               <p className="text-sm text-muted">This answer is for the ticked sizes. Untick one that&apos;s different and you&apos;ll answer it again next.</p>
-              <div className="flex flex-wrap gap-2">
+              {/* Two even columns, and a space kept for the tick, so pills don't move when ticked. */}
+              <div className="grid grid-cols-2 gap-2">
                 {[...round, ...later].sort((p, q) => p - q).map((x) => {
                   const on = round.includes(x);
                   return (
                     <button key={x} type="button" aria-pressed={on} disabled={on && round.length === 1} onClick={() => moveSize(x, occ)}
-                      className={`rounded-full border px-3 py-1.5 text-sm font-semibold disabled:opacity-60 ${on ? 'border-accent bg-accent text-accent-ink' : 'border-accent text-accent'}`}>
-                      {on ? '✓ ' : ''}{displaySize(x)} <span className="font-normal opacity-80">· {winOf(x).short}</span>
+                      className={`flex min-w-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-left text-sm font-semibold disabled:opacity-60 ${on ? 'border-accent bg-accent text-accent-ink' : 'border-accent text-accent'}`}>
+                      <span aria-hidden className="w-3.5 shrink-0 text-center">{on ? '✓' : ''}</span>
+                      <span className="min-w-0">{displaySize(x)} <span className="font-normal opacity-80">· {winOf(x).short}</span></span>
                     </button>
                   );
                 })}
@@ -658,7 +667,7 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
       <div ref={top} className="mx-auto flex w-full min-w-0 max-w-xl flex-col gap-5 px-4 pb-[calc(8rem+var(--safe-bottom))] pt-3">
         <div className="flex flex-col gap-2">
           <div className="flex items-center justify-between text-sm text-muted">
-            <span>{sectionLabel} · {idx + 1} of {steps.length}</span>
+            <span className="min-w-0">{sectionLabel}</span>
             <span className="flex items-center gap-3">
               {!fixedSizes && <button type="button" className="font-semibold text-accent underline" disabled={saving} onClick={saveForLater}>{saving ? 'Saving…' : 'Save for later'}</button>}
               <button type="button" className="underline" onClick={leave}>Exit</button>
@@ -666,9 +675,7 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
           </div>
           {saveError && <p role="alert" className="text-sm text-bad">{saveError}</p>}
           {note}
-          <div role="progressbar" aria-valuemin={0} aria-valuemax={steps.length} aria-valuenow={idx + 1} aria-label="Survey progress" className="h-2 overflow-hidden rounded-full bg-line">
-            <span className="block h-full rounded-full bg-accent transition-all" style={{ width: `${((idx + 1) / steps.length) * 100}%` }} />
-          </div>
+          <SectionProgress current={section} fraction={sectionFraction} />
         </div>
         {body}
         {extra && (
