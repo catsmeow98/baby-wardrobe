@@ -27,7 +27,7 @@ export function TripCard({ trip, typeName, sizeName, back, prompt = false, later
       </p>
       <p className="text-sm text-muted">{tripSummary(trip, typeName, sizeName)}</p>
       <div className="flex flex-wrap items-center gap-3">
-        <Link className={btnCls} href={href}>Add photos</Link>
+        <Link className={btnCls} href={href}>Add photos and details</Link>
         {prompt && laterHref && <Link className={btnGhostCls} href={laterHref}>Later</Link>}
         {prompt && <span className="text-xs text-muted">Later keeps this trip on the Home screen.</span>}
       </div>

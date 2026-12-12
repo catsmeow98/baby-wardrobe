@@ -11,7 +11,7 @@ import { FREE_LIMITS, PLAN_TAGLINE, PRICE, canEditChild } from '@/lib/plan';
 import { todayIso } from '@/lib/forecast-data';
 import { safeNext } from '@/lib/auth/redirect';
 import { btnCls, btnGhostCls, inputCls, labelCls } from '@/components/ui';
-import { WEARS, sizeName } from '@/lib/db';
+import { sizeName } from '@/lib/db';
 import { copySiblingGoals, createChild, deleteChild, updateChild } from '../children/actions';
 import { searchPlaces, type Place } from '@/lib/weather';
 import { activeItems, doneWith } from '@/lib/outgrown';
@@ -19,6 +19,7 @@ import { signOut } from '../../(auth)/actions';
 import { CHILD_COLORS, Initial, Swatch } from '@/components/initial';
 import { clearLocation, cleanupPhotos, deleteAccount, deleteTag, keepChild, markOutgrown, renameTag, saveLocation, savePhotoSettings } from './actions';
 import { loadTags } from '@/lib/tags';
+import { WearsPills } from '@/components/wears-pills';
 import { gapFor } from '@/lib/goal-gap-data';
 import { GoalGapCard } from '@/components/goal-gap-card';
 
@@ -272,13 +273,10 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
                           ))}
                         </div>
                       </fieldset>
-                      <label className={labelCls}>Wears
-                        <select className={inputCls} name="wears" defaultValue={c.wears ?? 'any'}>{WEARS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
-                        <span className="text-xs">Clothes count toward goals for any child who can wear them.</span>
-                      </label>
-                      <label className={labelCls}>Growth reference (for forecasts)
-                        <select className={inputCls} name="growthReference" defaultValue={c.growth_reference ?? ''}>
-                          <option value="">Not set</option><option value="girls">Girls</option><option value="boys">Boys</option>
+                      <WearsPills name="wears" defaultValue={c.wears ?? 'any'} />
+                      <label className={labelCls}>Growth chart (for forecasts)
+                        <select className={inputCls} name="growthReference" defaultValue={c.growth_reference ?? ''} required>
+                          <option value="" disabled>Choose one</option><option value="girls">Girls</option><option value="boys">Boys</option>
                         </select>
                       </label>
                       <div><button className={btnCls} type="submit">Save changes</button></div>
@@ -330,11 +328,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
                 </label>
               </div>
               <span className="-mt-2 text-xs text-muted">Birth date plans when sizes come. Due date is for a baby on the way.</span>
-              <label className={labelCls}>
-                Wears
-                <select className={inputCls} name="wears" defaultValue="any">{WEARS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
-                <span className="text-xs">Which clothes count for them in the shared closet.</span>
-              </label>
+              <WearsPills name="wears" />
               <div className="flex flex-col gap-4">
                   <fieldset className="flex flex-col gap-1.5"><legend className="text-sm font-medium">Color</legend>
                     <div className="flex flex-wrap gap-1.5">
@@ -359,8 +353,8 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
                   </fieldset>
                   <label className={labelCls}>
                     Growth chart
-                    <select className={inputCls} name="growthReference" defaultValue="">
-                      <option value="">Match Wears (girls or boys)</option><option value="girls">Girls</option><option value="boys">Boys</option>
+                    <select className={inputCls} name="growthReference" defaultValue="" required>
+                      <option value="" disabled>Choose one</option><option value="girls">Girls</option><option value="boys">Boys</option>
                     </select>
                     <span className="text-xs">Which published growth curve the forecast compares against.</span>
                   </label>

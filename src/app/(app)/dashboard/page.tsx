@@ -278,8 +278,8 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
             ))}
             {trips.filter((x) => x.id !== justReceived?.id).slice(0, 4).map((x) => (
               <TodoRow key={x.id} icon={camera} tone="accent" title={x.name ?? 'Shopping trip'}
-                note={`${x.pieces} piece${x.pieces === 1 ? '' : 's'} need${x.pieces === 1 ? 's' : ''} photos`}
-                action={<Link className="text-sm font-semibold text-accent" href={`/closet/bulk?trip=${x.id}&back=%2Fdashboard`}>Add photos</Link>} />
+                note={`${x.pieces} piece${x.pieces === 1 ? '' : 's'} need${x.pieces === 1 ? 's' : ''} photos and details`}
+                action={<Link className="text-sm font-semibold text-accent" href={`/closet/bulk?trip=${x.id}&back=%2Fdashboard`}>Add details</Link>} />
             ))}
             {noPhoto.length > 0 && (
               <TodoRow icon={camera} tone="muted" title={`${noPhoto.length} item${noPhoto.length === 1 ? '' : 's'} without a photo`}
