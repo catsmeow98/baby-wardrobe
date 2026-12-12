@@ -87,7 +87,7 @@ const daysPill = (f: Freq): string => (f === '7' ? 'Daily' : f === 'lt1' ? '<1 d
  * browser's Back button steps back one screen. At the end the answers go into the address of the results page, which works out
  * the suggestions on the server with the same engine as before.
  */
-export function SurveyWizard({ initial, startStep, options, gearOptions, windows, currentSize, allowedSizes, monthClasses, placeName, hasBirthDate, childName, back, note, fresh = false, reseason = false, restarted = false, premium = true, publicList, newSizes = [], newFrom }: {
+export function SurveyWizard({ initial, startStep, options, gearOptions, windows, currentSize, allowedSizes, monthClasses, placeName, hasBirthDate, childName, back, note, fresh = false, reseason = false, restarted = false, premium = true, publicList, newSizes = [], newFrom, copiedFrom }: {
   /**
    * The public shopping list (no account): the sizes are fixed, nothing is saved, there are no cold-weather swaps, and the
    * end goes back to the list at this address with the answers added (it holds the birth date and so on).
@@ -108,6 +108,8 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
   /** Sizes a copied-from sibling (newFrom) never answered: they start typical, and their screens say so. */
   newSizes?: number[];
   newFrom?: string;
+  /** Started from this sibling's answers: said once on the first screen, and the seasonal screen says whose months it follows. */
+  copiedFrom?: string;
   initial: Answers;
   startStep?: string;
   options: PickOption[];
@@ -680,9 +682,11 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
           </div>
           {saveError && <p role="alert" className="text-sm text-bad">{saveError}</p>}
           {note}
+          {copiedFrom && idx === 0 && <p className="rounded-lg bg-accent-soft px-3 py-2 text-sm text-accent">Started from {copiedFrom}&apos;s answers. Change anything that differs.</p>}
+          {copiedFrom && step.kind === 'gear' && <p className="rounded-lg bg-accent-soft px-3 py-2 text-sm text-accent">Suggested again for {childName ? `${childName}’s` : 'this child’s'} months, not {copiedFrom}&apos;s.</p>}
           {newFrom && size !== undefined && occNow && (() => {
             const here = (roundNow ?? [size]).filter((n) => newSizes.includes(n));
-            return here.length > 0 && <p className="rounded-lg border border-hi bg-hi/25 px-3 py-2 text-sm">New for these sizes: {newFrom} has no answers for {here.map(displaySize).join(', ')}, so {here.length === 1 ? 'it starts' : 'they start'} from typical answers. Check them.</p>;
+            return here.length > 0 && <p className="rounded-lg border border-hi bg-hi/25 px-3 py-2 text-sm">{newFrom} had no answers for {here.map(displaySize).join(', ')}. Typical outfits are filled in; check them.</p>;
           })()}
           <SectionProgress current={section} fraction={sectionFraction} />
         </div>

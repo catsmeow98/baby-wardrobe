@@ -124,12 +124,12 @@ export default async function SurveyPage({ searchParams }: { searchParams: Promi
         premium={ctx.plan.premium}
         newSizes={newFor}
         newFrom={copyFrom?.name}
+        copiedFrom={copyFrom?.name}
         note={<>
           {whose}
           {first(sp.reseason) === '1' && first(sp.why) === 'moved' && <p className="rounded-lg bg-accent-soft px-3 py-2 text-sm text-accent">{child?.name ? `${child.name}’s` : 'The'} sizes have moved to different months, so seasonal clothes are suggested again for the new months. Check them, then see the goals and save.</p>}
           {first(sp.reseason) === '1' && first(sp.why) !== 'moved' && <p className="rounded-lg bg-accent-soft px-3 py-2 text-sm text-accent">New location{ctx.settings.placeName ? `: ${ctx.settings.placeName}` : ''}. {child?.name ? `${child.name}’s` : 'The'} seasonal clothes are suggested again for its weather. Change anything, then see the goals and save.</p>}
           {draft && <p className="rounded-lg bg-accent-soft px-3 py-2 text-sm text-accent">Picking up where you left off. Your saved answers are filled in.</p>}
-          {copyFrom && <p className="rounded-lg bg-accent-soft px-3 py-2 text-sm text-accent">Started from {copyFrom.name}&apos;s answers. The birth month and sizes are {child?.name}&apos;s own, so the counts follow {child?.name}&apos;s months, and seasonal clothes are suggested again for them. {newFor.length > 0 && <>{copyFrom.name} has no answers for {newFor.map(displaySize).join(', ')}, so {newFor.length === 1 ? 'it starts' : 'they start'} from typical answers. </>}Change anything that differs.</p>}
           {copyable.length > 0 && (
             <p className="flex flex-wrap items-center gap-2 text-sm text-muted">
               Copy all answers from
