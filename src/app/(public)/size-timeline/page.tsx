@@ -97,7 +97,7 @@ export default async function SizeTimelinePage({ searchParams }: { searchParams:
           {next
             ? <p className="text-lg">Next size: <b className="text-accent">{sizeName(next.size)}</b>, likely around <b>{monthYear(next.date)}</b>.</p>
             : <p className="text-lg">Likely to stay in <b className="text-accent">{sizeName(transition(chartF).now)}</b> for a while.</p>}
-          <ForecastChart f={chartF} sex={personal.sex} offset={0} sizeLabel={sizeName} />
+          <ForecastChart f={chartF} sex={personal.sex} offset={0} sizeNames={Object.fromEntries(Array.from({ length: 16 }, (_, i) => [i, sizeName(i)]))} />
           <p className="text-xs text-muted">An estimate from one measurement, using the WHO growth standard and a standard US size chart. Adding another height later makes it sharper.</p>
         </section>
       )}

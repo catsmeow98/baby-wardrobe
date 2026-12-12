@@ -3,7 +3,6 @@ import Link from 'next/link';
 import { getContext } from '@/lib/context';
 import { FormMessage } from '@/components/form-message';
 import { NoChild } from '@/components/no-child';
-import { Pill } from '@/components/pill';
 import { btnCls, btnGhostCls, inputCls, labelCls } from '@/components/ui';
 import { sizeName } from '@/lib/db';
 import { sizeFor, sizeWindow, transition, MAX_AGE_MONTHS } from '@/lib/domain';
@@ -13,6 +12,7 @@ import type { Sex } from '@/lib/domain';
 import { addMeasurement, deleteMeasurement } from './actions';
 import { Initial } from '@/components/initial';
 import { initialOf } from '@/lib/household-data';
+import { ageText } from '@/lib/age-text';
 
 export const metadata: Metadata = { title: 'Forecast' };
 
@@ -93,7 +93,8 @@ export default async function ForecastPage({ searchParams }: { searchParams: Pro
       )}
 
       {f && t && (
-        <section className="flex justify-between gap-3 rounded-xl bg-accent p-4 text-accent-ink">
+        <section className="flex flex-wrap justify-between gap-x-3 gap-y-2 rounded-xl bg-accent p-4 text-accent-ink">
+          <p className="w-full text-sm"><b>{child.name}</b> is {ageText(f.rows[0].age)} old</p>
           <span className="flex flex-col">
             <span className="text-xs uppercase tracking-wide opacity-80">Now</span>
             <b className="font-display text-3xl">{nameOf(t.now)}</b>
@@ -123,7 +124,7 @@ export default async function ForecastPage({ searchParams }: { searchParams: Pro
               ))}
             </div>
           </div>
-          <ForecastChart f={f} sex={child.growth_reference as Sex} offset={offset} sizeLabel={nameOf} />
+          <ForecastChart f={f} sex={child.growth_reference as Sex} offset={offset} sizeNames={Object.fromEntries(Array.from({ length: 16 }, (_, i) => [i, nameOf(i)]))} />
           <details className="text-sm">
             <summary className="cursor-pointer font-bold text-accent">How to read this</summary>
             <div className="mt-2 flex flex-col gap-2 text-muted">
@@ -175,24 +176,24 @@ export default async function ForecastPage({ searchParams }: { searchParams: Pro
         {f && (
           <details>
             <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between text-sm font-bold [&::-webkit-details-marker]:hidden">Month by month <span className="text-muted" aria-hidden="true">›</span></summary>
-            <div className="overflow-x-auto pb-3">
-              <table className="w-full text-left text-sm">
-                <thead className="text-muted"><tr><th className="py-1.5 pr-3 font-medium">Month</th><th className="pr-3 font-medium">Age</th><th className="pr-3 font-medium">Likely length</th><th className="font-medium">Size</th></tr></thead>
-                <tbody>
-                  {f.rows.map((r, i) => {
-                    const size = sizeFor(r.mid, offset);
-                    const changed = i > 0 && size !== sizeFor(f.rows[i - 1].mid, offset);
-                    return (
-                      <tr key={r.month} className="border-t border-line">
-                        <td className="py-1.5 pr-3">{month(r.date)}{r.month === 0 ? ' (now)' : ''}</td>
-                        <td className="pr-3 tabular-nums">{r.age.toFixed(1)} mo</td>
-                        <td className="pr-3 tabular-nums">{r.low.toFixed(1)} to {r.high.toFixed(1)} in</td>
-                        <td>{nameOf(size)} {changed && <Pill tone="notyet">New size</Pill>}</td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+            {/* One line a month, under a heading for each size it falls in. */}
+            <div className="flex flex-col gap-1 pb-3 text-sm">
+              <div className="grid grid-cols-[1fr_4.5rem_6.5rem] px-2 text-xs text-muted"><span>Month</span><span>Age</span><span className="text-right">Length</span></div>
+              {f.rows.map((r, i) => {
+                const size = sizeFor(r.mid, offset);
+                const starts = i === 0 || size !== sizeFor(f.rows[i - 1].mid, offset);
+                const short = new Date(`${r.date}T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', timeZone: 'UTC' });
+                return (
+                  <div key={r.month} className="flex flex-col gap-1">
+                    {starts && <p className="mt-1 rounded-md bg-accent-soft px-2 py-0.5 text-xs font-extrabold text-accent">{nameOf(size)}</p>}
+                    <div className="grid grid-cols-[1fr_4.5rem_6.5rem] px-2 tabular-nums">
+                      <span>{short} ’{r.date.slice(2, 4)}</span>
+                      <span className="text-muted">{r.month === 0 ? 'now' : `${Math.round(r.age)} mo`}</span>
+                      <span className="text-right">{r.low.toFixed(1)}–{r.high.toFixed(1)}″</span>
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           </details>
         )}

@@ -1,4 +1,8 @@
-import { lengthAt, UPPER, type Forecast, type Sex } from '@/lib/domain';
+'use client';
+
+import { useRef, useState } from 'react';
+import { lengthAt, sizeFor, UPPER, type Forecast, type Sex } from '@/lib/domain';
+import { ageText } from '@/lib/age-text';
 
 const W = 640;
 const H = 300;
@@ -7,16 +11,20 @@ const Z97 = 1.881;
 
 /**
  * The growth chart: the 3rd, 50th and 97th percentile lines, the measurements, today, the projection (dashed) with its likely
- * range (shaded), and dashed lines where the chosen size chart moves up a size. Drawn on the server as plain SVG.
+ * range (shaded), and dashed lines where the chosen size chart moves up a size. Tap anywhere on it to see that month (or the
+ * nearest measurement): age, likely length and size.
  */
-export function ForecastChart({ f, sex, offset, sizeLabel }: {
+export function ForecastChart({ f, sex, offset, sizeNames }: {
   f: Forecast;
   sex: Sex;
   /** The chosen brand's offset in inches (0 for the standard chart). */
   offset: number;
-  /** Size name by size order, for labelling the size lines. */
-  sizeLabel: (order: number) => string;
+  /** Size name by size order, for labelling the size lines and the picked point. */
+  sizeNames: Record<number, string>;
 }) {
+  const sizeLabel = (order: number) => sizeNames[order] ?? '';
+  const svg = useRef<SVGSVGElement>(null);
+  const [pick, setPick] = useState<{ kind: 'row' | 'point'; i: number } | null>(null);
   const nowAge = f.rows[0].age;
   const endAge = f.rows[f.rows.length - 1].age;
   const startAge = Math.max(0, Math.floor(Math.min(nowAge, ...f.points.map((p) => p.age)) - 1));
@@ -44,8 +52,26 @@ export function ForecastChart({ f, sex, offset, sizeLabel }: {
     return <text x={x(a) + 2} y={y(v) - 3} className="fill-muted" fontSize="10">{text}</text>;
   };
 
+  // A tap: the nearest measurement if one is within a few points, else the nearest month of the projection.
+  const onPick = (e: React.MouseEvent<SVGSVGElement>) => {
+    const box = svg.current?.getBoundingClientRect();
+    if (!box) return;
+    const px = ((e.clientX - box.left) / box.width) * W;
+    const py = ((e.clientY - box.top) / box.height) * H;
+    const near = f.points.map((p, i) => ({ i, d: Math.hypot(x(p.age) - px, y(p.lengthIn) - py) })).sort((p, q) => p.d - q.d)[0];
+    if (near && near.d < 18) return setPick({ kind: 'point', i: near.i });
+    const row = f.rows.map((r, i) => ({ i, d: Math.abs(x(r.age) - px) })).sort((p, q) => p.d - q.d)[0];
+    setPick(row ? { kind: 'row', i: row.i } : null);
+  };
+  const picked = pick?.kind === 'row' ? f.rows[pick.i] : null;
+  const pickedPoint = pick?.kind === 'point' ? f.points[pick.i] : null;
+  const markAge = picked?.age ?? pickedPoint?.age;
+  const markLen = picked?.mid ?? pickedPoint?.lengthIn;
+  const monthName = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full" role="img"
+    <div className="flex flex-col gap-2">
+    <svg ref={svg} onClick={onPick} viewBox={`0 0 ${W} ${H}`} className="h-auto w-full cursor-crosshair touch-manipulation" role="img"
       aria-label={`Growth chart from ${Math.round(startAge)} to ${Math.round(endAge)} months: measurements, the projected length and the 3rd, 50th and 97th percentiles.`}>
       {yTicks.map((t) => (
         <g key={t}>
@@ -81,6 +107,28 @@ export function ForecastChart({ f, sex, offset, sizeLabel }: {
           <title>{`${p.lengthIn} in at ${p.age.toFixed(1)} months`}</title>
         </circle>
       ))}
+
+      {markAge !== undefined && markLen !== undefined && (
+        <g pointerEvents="none">
+          <line x1={x(markAge)} x2={x(markAge)} y1={PAD.t} y2={H - PAD.b} stroke="var(--color-ink)" strokeWidth="1" opacity="0.5" />
+          <circle cx={x(markAge)} cy={y(markLen)} r="6" fill="none" stroke="var(--color-ink)" strokeWidth="2" />
+        </g>
+      )}
     </svg>
+    {/* What's at the tapped point. */}
+    <div aria-live="polite" className="min-h-14 rounded-lg bg-bg px-3 py-2 text-sm">
+      {picked ? (
+        <>
+          <p className="font-bold">{monthName(picked.date)}{pick?.i === 0 ? ' (now)' : ''} · {ageText(picked.age)} old</p>
+          <p className="text-muted">Likely {picked.low.toFixed(1)}–{picked.high.toFixed(1)} in · size <b className="text-ink">{sizeLabel(sizeFor(picked.mid, offset))}</b></p>
+        </>
+      ) : pickedPoint ? (
+        <>
+          <p className="font-bold">Measured at {ageText(pickedPoint.age)} old</p>
+          <p className="text-muted">{pickedPoint.lengthIn} in · size <b className="text-ink">{sizeLabel(sizeFor(pickedPoint.lengthIn, offset))}</b></p>
+        </>
+      ) : <p className="text-muted">Tap the chart to see an age, its likely length and size.</p>}
+    </div>
+    </div>
   );
 }
