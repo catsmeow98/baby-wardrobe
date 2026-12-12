@@ -96,8 +96,14 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const isItemKey = (k: string): boolean => (CAT_KEYS as string[]).includes(k) || UUID.test(k);
 
 export interface Combo {
+  /** The pieces worn together, as in warm weather. */
   cats: ItemKey[];
   freq: Freq;
+  /**
+   * The same outfit in cool and cold months. Undefined: the usual cold-weather version of cats (long sleeves, pants, socks),
+   * which follows cats as they change. Set once someone edits it; equal to cats when the outfit is the same all year.
+   */
+  cold?: ItemKey[];
 }
 
 /** A choice in a picker: what is stored, what it is called, and the item category it sits under. */
@@ -165,7 +171,7 @@ export const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'Jun
 
 /**
  * A change for colder weather, on one outfit question: from is swapped for to. No from adds to; no to leaves from off.
- * Combinations are answered for warm weather, and the swaps give the cool and cold months' version.
+ * Surveys saved before each outfit had its own cold version used these, one list for each outfit question.
  */
 export interface Swap {
   from: ItemKey | null;
@@ -180,8 +186,6 @@ export interface StageAnswers {
   pj: PjKey;
   /** Outerwear and seasonal pieces baby will wear in this size. */
   gear: ItemKey[];
-  /** Cold-weather swaps for each outfit question. */
-  swaps?: Partial<Record<Occasion, Swap[]>>;
 }
 export interface Answers {
   laundry: number; // days between loads, 1 to 14
@@ -204,30 +208,45 @@ export interface Answers {
 
 const c = (freq: Freq, ...cats: CatKey[]): Combo => ({ cats, freq });
 
+const cloneCombo = (y: Combo): Combo => ({ cats: [...y.cats], freq: y.freq, ...(y.cold ? { cold: [...y.cold] } : {}) });
 export const cloneStage = (x: StageAnswers): StageAnswers => ({
-  sleep: x.sleep.map((y) => ({ cats: [...y.cats], freq: y.freq })),
-  day: x.day.map((y) => ({ cats: [...y.cats], freq: y.freq })),
-  dressy: x.dressy.map((y) => ({ cats: [...y.cats], freq: y.freq })),
+  sleep: x.sleep.map(cloneCombo),
+  day: x.day.map(cloneCombo),
+  dressy: x.dressy.map(cloneCombo),
   pj: x.pj,
   gear: [...x.gear],
-  swaps: Object.fromEntries(Object.entries(x.swaps ?? {}).map(([k, v]) => [k, (v ?? []).map((w) => ({ ...w }))])),
 });
 
-/** One outfit question's part of a size's answers: its combinations, its cold swaps, and for sleep the pajama changes. */
+/** One outfit question's part of a size's answers: its outfits (with their cold versions), and for sleep the pajama changes. */
 export const partText = (st: StageAnswers, occ: Occasion): string =>
-  JSON.stringify([st[occ], st.swaps?.[occ] ?? [], occ === 'sleep' ? st.pj : null]);
+  JSON.stringify([st[occ], occ === 'sleep' ? st.pj : null]);
 
 /** to, with from's answers for one outfit question. */
 export function copyPart(to: StageAnswers, from: StageAnswers, occ: Occasion): StageAnswers {
   const c = cloneStage(to);
   const f = cloneStage(from);
   c[occ] = f[occ];
-  c.swaps = { ...c.swaps, [occ]: f.swaps?.[occ] ?? [] };
   if (occ === 'sleep') c.pj = f.pj;
   return c;
 }
 
-/** A combination's pieces in cold weather, after the swaps. */
+/**
+ * The usual cold-weather version of an outfit: each piece's usual cold version (short sleeves to long, shorts to pants, sun hat
+ * to warm hat), and socks with daytime outfits unless the feet are already covered.
+ */
+export function usualCold(cats: readonly ItemKey[], occ: Occasion): ItemKey[] {
+  const out = cats.map((k) => COLD_PAIR[k as CatKey] ?? k);
+  if (occ === 'day' && !out.some((k) => k === 'footy' || k === 'socks' || k === 'booties')) out.push('socks');
+  return [...new Set(out)];
+}
+
+/** An outfit as worn in cool and cold months. */
+export const coldOf = (x: Combo, occ: Occasion): ItemKey[] => x.cold ?? usualCold(x.cats, occ);
+
+/** Whether two outfits have the same pieces, in any order. */
+export const samePieces = (p: readonly ItemKey[], q: readonly ItemKey[]): boolean => p.length === q.length && p.every((k) => q.includes(k));
+
+/** A combination's pieces in cold weather, after per-question swaps (how surveys were saved before outfits had their own). */
 export function coldPieces(cats: readonly ItemKey[], swaps: readonly Swap[] = []): ItemKey[] {
   let out = [...cats];
   for (const w of swaps) {
@@ -255,7 +274,7 @@ const sw = (from: CatKey | null, to: CatKey | null): Swap => ({ from, to });
 
 /**
  * Typical routines, used as the starting point for each size and as a fallback when a section is left empty. Combinations
- * are the warm-weather version (short sleeves, shorts, no socks); the swaps are the usual changes for cool and cold months.
+ * are the warm-weather version (short sleeves, shorts, no socks); each outfit's cold version is the usual one (usualCold).
  * Each question's days add up to a week.
  */
 const TYPICAL: readonly StageAnswers[] = [
@@ -264,42 +283,36 @@ const TYPICAL: readonly StageAnswers[] = [
     day: [c('5-6', 'footy'), c('1-2', 'sbs', 'pants')],
     dressy: [c('1-2', 'romper')],
     pj: '2-3', gear: [],
-    swaps: { day: [sw('sbs', 'lsb'), sw(null, 'socks')] },
   },
   { // 3-6M and 6-9M: bodysuits
     sleep: [c('7', 'footy', 'sack')],
     day: [c('7', 'sbs', 'shorts')],
     dressy: [c('1-2', 'romper')],
     pj: '2-3', gear: [],
-    swaps: { day: [sw('sbs', 'lsb'), sw('shorts', 'pants'), sw(null, 'socks')] },
   },
   { // 9-12M: mostly bodysuits, a few tops
     sleep: [c('7', 'footy', 'sack')],
     day: [c('5-6', 'sbs', 'shorts'), c('1-2', 'top', 'shorts')],
     dressy: [c('1-2', 'romper')],
     pj: '2-3', gear: [],
-    swaps: { day: [sw('sbs', 'lsb'), sw('top', 'lst'), sw('shorts', 'pants'), sw(null, 'socks')] },
   },
   { // 12-18M: half bodysuits, half tops
     sleep: [c('7', 'footy', 'sack')],
     day: [c('3-4', 'sbs', 'shorts'), c('3-4', 'top', 'shorts')],
     dressy: [c('1-2', 'romper')],
     pj: '2-3', gear: [],
-    swaps: { day: [sw('sbs', 'lsb'), sw('top', 'lst'), sw('shorts', 'pants'), sw(null, 'socks')] },
   },
   { // 18-24M: toddler clothes, still footy sleepers at night (no sleep sack)
     sleep: [c('7', 'footy')],
     day: [c('7', 'top', 'shorts')],
     dressy: [c('1-2', 'set')],
     pj: '2-3', gear: [],
-    swaps: { day: [sw('top', 'lst'), sw('shorts', 'pants'), sw(null, 'socks')] },
   },
   { // 2T to 5T: pajama sets at night
     sleep: [c('7', 'pjs')],
     day: [c('7', 'top', 'shorts')],
     dressy: [c('1-2', 'set')],
     pj: '2-3', gear: [],
-    swaps: { day: [sw('top', 'lst'), sw('shorts', 'pants'), sw(null, 'socks')] },
   },
 ];
 /** Which typical routine a size starts from: Newborn and 0-3M, 3-9M, 9-12M, 12-18M, 18-24M, then 2T to 5T. */
@@ -371,7 +384,7 @@ export function typicalGroups(sizes: readonly number[]): Record<Occasion, number
     const rounds = new Map<string, number[]>();
     for (const x of sorted) {
       const t = typicalFor(x);
-      const sig = JSON.stringify([t[o], t.swaps?.[o] ?? [], o === 'sleep' ? t.pj : null]);
+      const sig = JSON.stringify([t[o], o === 'sleep' ? t.pj : null]);
       rounds.set(sig, [...(rounds.get(sig) ?? []), x]);
     }
     return [o, [...rounds.values()].sort((p, q) => p[0] - q[0])];
@@ -527,7 +540,7 @@ export interface Suggestion {
 
 export interface OutfitUse {
   occ: Occasion;
-  /** The outfit's pieces as worn in that weather (the cold version after swaps). */
+  /** The outfit's pieces as worn in that weather (its cold version in cold weather). */
   pieces: ItemKey[];
   /** How many of this piece the outfit accounts for. */
   n: number;
@@ -648,11 +661,11 @@ export function suggest(a: Answers, size: number, season: Season, window?: SizeW
   const outfitFor = (x: Combo, occ: Occasion, when: string): Omit<OutfitUse, 'n'> => {
     let weather: OutfitUse['weather'] = when.includes('cold') ? 'cold' : when.includes('warm') ? 'warm' : 'all';
     // A piece in both versions, in a size worn in only one kind of weather: that weather, and that version.
-    if (weather === 'all' && (st.swaps?.[occ] ?? []).length) {
+    if (weather === 'all' && !samePieces(coldOf(x, occ), x.cats)) {
       if (share(warmM) === 0) weather = 'cold';
       else if (share(coldM) === 0) weather = 'warm';
     }
-    return { occ, weather, pieces: weather === 'cold' ? coldPieces(x.cats, st.swaps?.[occ] ?? []) : [...x.cats] };
+    return { occ, weather, pieces: weather === 'cold' ? coldOf(x, occ) : [...x.cats] };
   };
 
   /** Days per week of each combination, scaled down together if they add up to more than a week. */
@@ -663,7 +676,7 @@ export function suggest(a: Answers, size: number, season: Season, window?: SizeW
 
   const st = a.stages[size] ?? defaults;
 
-  // Weather: combinations are for warm months, swaps give the cool and cold months' version. A mild month counts half to each.
+  // Weather: outfits are for warm months, and each has a version for cool and cold months. A mild month counts half to each.
   // A version worn for 2 months or more (or the whole size) needs a full rotation, because the laundry gap is the same in any
   // weather; a version worn for less gets part of one.
   const coldM = classes.filter((x) => x === 'cold' || x === 'cool').length + 0.5 * classes.filter((x) => x === 'mild').length;
@@ -677,10 +690,9 @@ export function suggest(a: Answers, size: number, season: Season, window?: SizeW
   };
   /** Each piece of a combination with the share of a full rotation it needs, and when it is worn. */
   const pieces = (x: Combo, occ: Occasion): { cat: string; f: number; when: string }[] => {
-    // Swaps follow the months each size is worn: local weather with a location, else the usual seasons (and the climate answers).
-    const swaps = st.swaps?.[occ] ?? [];
-    if (!swaps.length) return x.cats.map((cat) => ({ cat, f: 1, when: '' }));
-    const cold = coldPieces(x.cats, swaps);
+    // The cold version follows the months each size is worn: local weather with a location, else the usual seasons.
+    const cold = coldOf(x, occ);
+    if (samePieces(cold, x.cats)) return x.cats.map((cat) => ({ cat, f: 1, when: '' }));
     const all = [...new Set([...x.cats, ...cold])];
     return all.map((cat) => {
       const w = x.cats.includes(cat);
@@ -813,21 +825,23 @@ const MAX_COMBOS = 6;
 const MAX_PIECES = 8;
 const MAX_GEAR = 12;
 
-export const comboToString = (x: Combo): string => `${x.cats.join('.')}~${x.freq}`;
+/** pieces~freq, then ~cold pieces when the cold version was edited ("-" for none). */
+export const comboToString = (x: Combo): string => `${x.cats.join('.')}~${x.freq}${x.cold ? `~${x.cold.join('.') || '-'}` : ''}`;
 
 export function parseCombo(s: string): Combo | null {
-  const [pieces, raw = '7'] = s.split('~');
+  const [pieces, raw = '7', coldRaw] = s.split('~');
   const freq = (FREQ_KEYS as string[]).includes(raw) ? (raw as Freq) : LEGACY_FREQ[raw];
   if (!freq) return null;
   const cats = [...new Set(pieces.split('.'))].filter(isItemKey).slice(0, MAX_PIECES);
-  return cats.length ? { cats, freq } : null;
+  if (!cats.length) return null;
+  if (coldRaw === undefined) return { cats, freq };
+  return { cats, freq, cold: coldRaw === '-' ? [] : [...new Set(coldRaw.split('.'))].filter(isItemKey).slice(0, MAX_PIECES) };
 }
 
 export const stageKey = (size: number, occasion: Occasion): string => `z${size}_${occasion}`;
 export const pjKey = (size: number): string => `z${size}_pj`;
 export const gearKey = (size: number): string => `z${size}_gear`;
 export const swapKey = (size: number, occasion: Occasion): string => `z${size}_${occasion}_cold`;
-const swapToString = (w: Swap): string => `${w.from ?? '+'}~${w.to ?? '-'}`;
 function parseSwap(s: string): Swap | null {
   const [f, t] = s.split('~');
   const from = f === '+' ? null : f;
@@ -850,7 +864,6 @@ export function answersToParams(a: Answers): URLSearchParams {
   if (a.groups !== undefined) for (const occ of OUTFIT_OCCASIONS) for (const g of normalizeGroups(a.groups[occ] ?? [], a.sizes)) p.append(`grp_${occ}`, g.join('.'));
   for (const size of a.sizes) {
     for (const [occ] of OCCASIONS) for (const x of a.stages[size][occ]) if (x.cats.length) p.append(stageKey(size, occ), comboToString(x));
-    for (const [occ] of OCCASIONS) for (const w of a.stages[size].swaps?.[occ] ?? []) p.append(swapKey(size, occ), swapToString(w));
     p.append(pjKey(size), a.stages[size].pj);
     for (const k of a.stages[size].gear) p.append(gearKey(size), k);
   }
@@ -899,8 +912,12 @@ export function parseAnswers(get: (k: string) => string | null, getAll: (k: stri
           .map(parseCombo)
           .filter((x): x is Combo => x !== null);
       }
-      // Cold-weather swaps. A survey saved before swaps has none, so its outfits are counted all year as before.
-      stages[size].swaps = Object.fromEntries(OCCASIONS.map(([occ]) => [occ, getAll(swapKey(size, occ)).slice(0, MAX_PIECES * 2).map(parseSwap).filter((x): x is Swap => x !== null)]));
+      // Saved with swaps for the whole question (before each outfit had its own cold version): each outfit gets its cold
+      // version from them.
+      for (const [occ] of OCCASIONS) {
+        const old = getAll(swapKey(size, occ)).slice(0, MAX_PIECES * 2).map(parseSwap).filter((x): x is Swap => x !== null);
+        if (old.length) stages[size][occ] = stages[size][occ].map((x) => (x.cold ? x : { ...x, cold: coldPieces(x.cats, old) }));
+      }
       const pj = get(pjKey(size));
       stages[size].pj = (pjKeys as string[]).includes(pj ?? '') ? (pj as PjKey) : legacyPj;
       stages[size].gear = [...new Set(getAll(gearKey(size)))].filter(isItemKey).slice(0, MAX_GEAR);

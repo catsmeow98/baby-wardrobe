@@ -6,8 +6,8 @@ import { Crown, PremiumLock } from '@/components/premium';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
-  CHANGES, FREQ, FREQ_KEYS, MONTH_NAMES, PJ_CHANGE, SPARE, SURVEY_SIZES, answersToParams, COLD_PAIR, typicalGroups, copyPart, weekCover, defaultAnswers, defaultSizes, displaySize, laterSizes, monthClass, normalizeGroups, sizeWindow, suggestGear, typicalFor,
-  type Answers, type ChangesKey, type Combo, type Freq, type Occasion, type PickOption, type PjKey, type SizeWindow, type SpareKey, type StageAnswers, type Swap, type MonthClass,
+  CHANGES, FREQ, FREQ_KEYS, MONTH_NAMES, PJ_CHANGE, SPARE, SURVEY_SIZES, answersToParams, coldOf, samePieces, partText, typicalGroups, copyPart, weekCover, defaultAnswers, defaultSizes, displaySize, laterSizes, monthClass, normalizeGroups, sizeWindow, suggestGear, typicalFor,
+  type Answers, type ChangesKey, type Combo, type Freq, type Occasion, type PickOption, type PjKey, type SizeWindow, type SpareKey, type StageAnswers, type MonthClass,
   windowLabel,
 } from '@/lib/domain';
 import { buildSteps, previousSize, sizeStepId, startStepId } from '@/lib/survey-flow';
@@ -144,8 +144,8 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
   const first = useRef(startStepId(startStep, buildSteps(initial.sizes, { hasLocation: Boolean(monthClasses), groups: initial.groups, fixedSizes })));
   const [stepId, setStepId] = useState<string>(first.current);
   const [picking, setPicking] = useState<{ occ: Occasion; index: number } | null>(null);
-  /** The panel open over an outfit screen: sizes, pajama changes, cold-weather swaps, or one combination. */
-  const [panel, setPanel] = useState<null | 'sizes' | 'pj' | 'cold' | number>(null);
+  /** The panel open over an outfit screen: sizes, pajama changes, or one outfit. */
+  const [panel, setPanel] = useState<null | 'sizes' | 'pj' | number>(null);
   useEffect(() => setPanel(null), [stepId]);
   /** Quick setup: typical answers for everything after laundry, then only the sizes screen before the results. */
   const [quick, setQuick] = useState(false);
@@ -447,21 +447,13 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
     const list = st[occ];
     const w = winOf(size);
     const cover = weekCover(list);
-    const swaps = st.swaps?.[occ] ?? [];
-    const setSwaps = (fn: (l: Swap[]) => Swap[]) => patchStage(size, (x) => ({ ...x, swaps: { ...x.swaps, [occ]: fn(x.swaps?.[occ] ?? []) } }));
-    // Pieces in the picker's order (tops, bottoms, sleep, ...), and the choices grouped the same way as the picker.
-    const order = (k: string) => { const i = options.findIndex((o) => o.key === k); return i < 0 ? options.length : i; };
-    const pieceKeys: string[] = [...new Set<string>(list.flatMap((x) => x.cats))].sort((p, q) => order(p) - order(q));
-    const grouped = (keep: (o: PickOption) => boolean) => {
-      const out: { label: string; opts: PickOption[] }[] = [];
-      for (const o of options) {
-        if (!keep(o)) continue;
-        const g = out.find((x) => x.label === o.group);
-        if (g) g.opts.push(o);
-        else out.push({ label: o.group, opts: [o] });
-      }
-      return out.map((g) => <optgroup key={g.label} label={g.label}>{g.opts.map((o) => <option key={o.key} value={o.key}>{o.name}</option>)}</optgroup>);
-    };
+    // The kinds of month these sizes are worn in: warm (or mild) months use each outfit's warm pieces, cool and cold (or mild)
+    // months its cold version. A size with only one kind needs only that version.
+    const roundSizes = round ?? [size];
+    const kinds = roundSizes.flatMap((x) => winOf(x).monthIdx.map((m) => monthClass(m, a.hot, a.cold, monthClasses)));
+    const hasWarm = kinds.some((k) => k === 'warm' || k === 'mild');
+    const hasCold = kinds.some((k) => k === 'cool' || k === 'cold' || k === 'mild');
+    const wornWhen = roundSizes.length === 1 ? `${displaySize(size)} is worn ${w.months}` : `${roundSizes.map(displaySize).join(', ')} are worn`;
     if (picking && picking.occ === occ && list[picking.index]) {
       const combo = list[picking.index];
       const toggle = (k: string) =>
@@ -483,27 +475,18 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
       const sizesTogether = Boolean(round && a.sizes.length > 1);
       const sizesValue = round && sizesTogether ? (round.length === a.sizes.length ? 'All sizes' : round.map(displaySize).join(', ')) : sizeLine(size, occ);
       const comboName = (x: Combo) => (x.cats.length ? x.cats.map((k) => labels[k] ?? 'Item').join(' + ') : 'No pieces yet');
-      const swapCount = swaps.filter((w) => (w.from ? pieceKeys.includes(w.from) : Boolean(w.to))).length;
-      const hasPieces = list.some((x) => x.cats.length > 0);
+      const names = (ks: readonly string[]) => (ks.length ? ks.map((k) => labels[k] ?? 'Item').join(' + ') : 'Nothing');
+      // Only cold months: the outfit is shown as its cold version.
+      const shown = (x: Combo) => (hasWarm ? x.cats : coldOf(x, occ));
+      const editCold = premium && !fixedSizes;
       const closePanel = () => {
         // A combination closed with no pieces is dropped.
         if (typeof panel === 'number' && list[panel] && list[panel].cats.length === 0) setCombos(size, occ, (l) => l.filter((_, j) => j !== panel));
         setPanel(null);
       };
-      const editCats = (i: number, prevCats: string[], cats: string[]) => patchStage(size, (st) => {
-        // A piece newly added that has a usual cold-weather version (shorts → pants, short sleeves → long, and so on)
-        // gets that swap, unless a swap for it is already set or the warm version is already in this combination.
-        const had = st.swaps?.[occ] ?? [];
-        const pairOf = (k: string): string | undefined => COLD_PAIR[k as keyof typeof COLD_PAIR];
-        const added: Swap[] = cats
-          .filter((k) => !prevCats.includes(k) && pairOf(k) && !cats.includes(pairOf(k)!) && !had.some((w) => w.from === k))
-          .map((k) => ({ from: k, to: pairOf(k)! }));
-        return {
-          ...st,
-          [occ]: st[occ].map((y, j) => (j === i ? { ...y, cats } : y)),
-          ...(added.length ? { swaps: { ...st.swaps, [occ]: [...had, ...added] } } : {}),
-        };
-      });
+      const editOutfit = (i: number, change: Partial<Combo>) => setCombos(size, occ, (l) => l.map((y, j) => (j === i ? { ...y, ...change } : y)));
+      /** Changing the warm pieces: the cold version follows unless it was edited. With only cold months, the cold version is what's edited. */
+      const editShown = (i: number, cats: string[]) => (hasWarm ? editOutfit(i, { cats }) : editOutfit(i, { cold: cats, ...(list[i].cats.length ? {} : { cats }) }));
       const open = typeof panel === 'number' ? list[panel] : undefined;
       body = (
         <Screen title={title} why={OCC_WHY[occ]}>
@@ -514,15 +497,15 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
 
           <div className="flex flex-col gap-1.5">
             {(() => {
-              // Clear all: no outfits (and no swaps) for this question, to build from scratch. Reset: back to the typical ones.
+              // Clear all: no outfits for this question, to build from scratch. Reset: back to the typical ones.
               const typical = copyPart(st, typicalFor(size), occ);
-              const isTypical = JSON.stringify([st[occ], st.swaps?.[occ] ?? [], occ === 'sleep' ? st.pj : null]) === JSON.stringify([typical[occ], typical.swaps?.[occ] ?? [], occ === 'sleep' ? typical.pj : null]);
+              const isTypical = partText(st, occ) === partText(typical, occ);
               return (
                 <div className="flex items-center justify-between gap-3 pl-0.5">
                   <p className="text-sm font-extrabold text-muted">{OCC_LIST[occ]}</p>
                   <span className="flex items-center gap-3 text-sm">
                     <button type="button" className="text-accent underline disabled:no-underline disabled:opacity-40" disabled={list.length === 0}
-                      onClick={() => patchStage(size, (x) => ({ ...x, [occ]: [], swaps: { ...x.swaps, [occ]: [] } }))}>Clear all</button>
+                      onClick={() => patchStage(size, (x) => ({ ...x, [occ]: [] }))}>Clear all</button>
                     <button type="button" className="text-accent underline disabled:no-underline disabled:opacity-40" disabled={isTypical}
                       onClick={() => patchStage(size, (x) => copyPart(x, typicalFor(size), occ))}>Reset</button>
                   </span>
@@ -533,7 +516,12 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
               {list.length === 0 && <p className="px-3.5 py-3 text-sm text-muted">{occ === 'dressy' ? 'None. That is fine if baby does not wear dressy clothes.' : `None, so no goals for ${occ === 'sleep' ? 'sleep' : 'daytime'} clothes in ${round && round.length > 1 ? 'these sizes' : 'this size'}.`}</p>}
               {list.map((x, i) => (
                 <button key={`${step.id}-${i}-${list.length}`} type="button" onClick={() => setPanel(i)} className="flex w-full items-center gap-2.5 px-3.5 py-3 text-left">
-                  <span className={`min-w-0 flex-1 font-bold ${x.cats.length ? '' : 'text-warn'}`}>{comboName(x)}</span>
+                  <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                    <span className={`font-bold ${x.cats.length ? '' : 'text-warn'}`}>{x.cats.length ? names(shown(x)) : comboName(x)}</span>
+                    {hasWarm && hasCold && x.cats.length > 0 && (
+                      <span className="text-sm text-muted">❄ {samePieces(coldOf(x, occ), x.cats) ? 'Same in cold weather' : names(coldOf(x, occ))}</span>
+                    )}
+                  </span>
                   <span className="shrink-0 rounded-full bg-accent-soft px-2.5 py-0.5 text-xs font-extrabold text-accent">{daysPill(x.freq)}</span>
                   <span aria-hidden className="text-muted">›</span>
                 </button>
@@ -548,16 +536,6 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
             <p role="status" className="rounded-xl bg-warn-soft px-3 py-2 text-sm text-warn">
               These add up to {cover.lo === cover.hi ? cover.lo : `${cover.lo} to ${cover.hi}`} days a week, {cover.hi < 7 ? 'not a full week. Add an outfit or wear one more often.' : 'more than a week. Make one less often; for now the counts are scaled down to 7 days.'}
             </p>
-          )}
-
-          {hasPieces && !fixedSizes && !premium && (
-            <PremiumLock title="Swap items in cold weather" what="Tell us what changes in colder months, like long sleeves instead of short, and the counts follow the months each size is worn."
-              className="flex items-center justify-between gap-2 rounded-xl border border-line bg-surface px-3.5 py-3 text-left text-sm text-ink">❄ In cold weather <Crown /></PremiumLock>
-          )}
-          {hasPieces && premium && (
-            <div className="rounded-xl border border-line bg-surface">
-              <Row label="❄ In cold weather" value={swapCount === 0 ? 'No swaps' : `${swapCount} swap${swapCount === 1 ? '' : 's'}`} muted={swapCount === 0} onClick={() => setPanel('cold')} />
-            </div>
           )}
 
           {panel === 'sizes' && round && (
@@ -590,64 +568,69 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
               </div>
             </Sheet>
           )}
-          {typeof panel === 'number' && open && (
-            <Sheet label={`Outfit ${panel + 1}`} onClose={closePanel} layer="z-[70]">
-              <div className="flex items-center justify-between gap-3"><h2 className="font-display text-lg font-bold">Outfit {panel + 1}</h2><button type="button" className="font-bold text-accent" onClick={closePanel}>Done</button></div>
-              <ComboEditor cats={open.cats} options={options} max={MAX_PIECES} label={`Outfit ${panel + 1}`} startAdding={open.cats.length === 0}
-                onChange={(cats) => editCats(panel, open.cats, cats)} />
+          {typeof panel === 'number' && open && (() => {
+            const i = panel;
+            const cold = coldOf(open, occ);
+            const days = (
               <div role="radiogroup" aria-label="Days a week" className="flex flex-col gap-1.5">
                 <span className="text-xs text-muted">Days a week</span>
                 <div className="grid grid-cols-5 gap-1">
                   {FREQ_KEYS.map((f) => (
                     <button key={f} type="button" role="radio" aria-checked={open.freq === f} aria-label={FREQ[f].label}
-                      onClick={() => setCombos(size, occ, (l) => l.map((y, j) => (j === panel ? { ...y, freq: f as Freq } : y)))}
+                      onClick={() => editOutfit(i, { freq: f as Freq })}
                       className={`rounded-full border py-1.5 text-sm font-semibold ${open.freq === f ? 'border-accent bg-accent text-accent-ink' : 'border-line bg-surface'}`}>
                       {FREQ_SHORT[f]}
                     </button>
                   ))}
                 </div>
               </div>
-              <div><button type="button" className="text-sm text-bad underline" onClick={() => { setCombos(size, occ, (l) => l.filter((_, j) => j !== panel)); setPanel(null); }}>Remove outfit</button></div>
-            </Sheet>
-          )}
-          {panel === 'cold' && (
-            <Sheet label="In cold weather" onClose={closePanel} layer="z-[70]">
-              <div className="flex items-center justify-between gap-3"><h2 className="font-display text-lg font-bold">❄ In cold weather</h2><button type="button" className="font-bold text-accent" onClick={closePanel}>Done</button></div>
-              <p className="text-sm text-muted">What changes in cool and cold months. Leave a piece as is if it&apos;s worn all year.</p>
-              {!monthClasses && !fixedSizes && <p className="text-sm text-muted">Cold months follow the usual seasons. <Link className="text-accent underline" href="/settings?s=location">Add your location</Link> to use your local weather.</p>}
-              <ul className="flex flex-col gap-2">
-                {pieceKeys.map((k) => {
-                  const w = swaps.find((y) => y.from === k);
-                  const pair = COLD_PAIR[k as keyof typeof COLD_PAIR];
-                  return (
-                    <li key={k} className="flex flex-wrap items-center gap-2 text-sm">
-                      <span className="flex items-center gap-1"><ItemIcon itemKey={k} group={groups[k]} size={20} />{labels[k] ?? 'Item'}</span>
-                      <span aria-hidden>→</span>
-                      <select aria-label={`${labels[k] ?? 'Item'} in cold weather`} className={`${inputCls} w-auto max-w-full`} value={w ? (w.to ?? '-') : ''}
-                        onChange={(e) => setSwaps((l) => [...l.filter((y) => y.from !== k), ...(e.target.value === '' ? [] : [{ from: k, to: e.target.value === '-' ? null : e.target.value }])])}>
-                        <option value="">Same in cold weather</option>
-                        <option value="-">Leave off in cold weather</option>
-                        {pair && labels[pair] && <optgroup label="Usual swap"><option value={pair}>{labels[pair]}</option></optgroup>}
-                        {grouped((o) => o.key !== k && o.key !== pair)}
-                      </select>
-                    </li>
-                  );
-                })}
-                {swaps.filter((y) => !y.from && y.to).sort((p, q) => order(p.to!) - order(q.to!)).map((y) => (
-                  <li key={`add-${y.to}`} className="flex flex-wrap items-center gap-2 text-sm">
-                    <span className="flex items-center gap-1">+ <ItemIcon itemKey={y.to!} group={groups[y.to!]} size={20} />{labels[y.to!] ?? 'Item'} in cold weather</span>
-                    <button type="button" className="text-bad underline" onClick={() => setSwaps((l) => l.filter((z) => !(z.from === null && z.to === y.to)))}>Remove</button>
-                  </li>
-                ))}
-              </ul>
-              <label className="flex flex-wrap items-center gap-2 text-sm">Add a piece in cold weather
-                <select className={`${inputCls} w-auto max-w-full`} value="" onChange={(e) => e.target.value && setSwaps((l) => [...l, { from: null, to: e.target.value }])}>
-                  <option value="">Choose…</option>
-                  {grouped((o) => !pieceKeys.includes(o.key) && !swaps.some((y) => !y.from && y.to === o.key))}
-                </select>
-              </label>
-            </Sheet>
-          )}
+            );
+            const warmBox = (
+              <div className="flex flex-col gap-2 rounded-xl bg-warm-soft p-3">
+                <span className="text-xs font-bold uppercase tracking-wide text-warm">☀ Warm weather</span>
+                <ComboEditor cats={open.cats} options={options} max={MAX_PIECES} label={`Outfit ${i + 1}, warm weather`} startAdding={open.cats.length === 0}
+                  onChange={(cats) => editOutfit(i, { cats })} />
+              </div>
+            );
+            const coldBox = (
+              <div className="flex flex-col gap-2 rounded-xl bg-cold-soft p-3">
+                <div className="flex items-baseline justify-between gap-2">
+                  <span className="text-xs font-bold uppercase tracking-wide text-cold">❄ Cold weather</span>
+                  {editCold && hasWarm && !samePieces(cold, open.cats) && (
+                    <button type="button" className="text-sm text-accent underline" onClick={() => editOutfit(i, { cold: [...open.cats] })}>Same as warm</button>
+                  )}
+                </div>
+                {editCold || !hasWarm ? (
+                  <ComboEditor cats={cold} options={options} max={MAX_PIECES} label={`Outfit ${i + 1}, cold weather`} startAdding={!hasWarm && open.cats.length === 0}
+                    onChange={(cats) => (hasWarm ? editOutfit(i, { cold: cats }) : editShown(i, cats))} />
+                ) : (
+                  <p className="text-sm">{names(cold)}</p>
+                )}
+                {hasWarm && !open.cold && editCold && <span className="text-xs text-muted">Filled in from the usual swaps. Tap a piece to change it.</span>}
+                {hasWarm && !editCold && !fixedSizes && (
+                  <PremiumLock title="Change the cold-weather version" what="Say what each outfit becomes in colder months, and the counts follow the months each size is worn."
+                    className="flex w-fit items-center gap-1.5 text-sm text-accent underline">Change <Crown /></PremiumLock>
+                )}
+              </div>
+            );
+            const unused = (kind: 'warm' | 'cold') => (
+              <div className={`flex flex-col gap-1 rounded-xl border border-dashed p-3 ${kind === 'warm' ? 'border-warm/40 bg-warm-soft/50' : 'border-cold/40 bg-cold-soft/50'}`}>
+                <span className={`text-xs font-bold uppercase tracking-wide opacity-75 ${kind === 'warm' ? 'text-warm' : 'text-cold'}`}>{kind === 'warm' ? '☀ Warm weather' : '❄ Cold weather'}</span>
+                <span className="text-sm text-muted">Not needed. {wornWhen}, with only {kind === 'warm' ? 'cold' : 'warm'} months.</span>
+              </div>
+            );
+            return (
+              <Sheet label={`Outfit ${i + 1}`} onClose={closePanel} layer="z-[70]">
+                <div className="flex items-center justify-between gap-3"><h2 className="font-display text-lg font-bold">Outfit {i + 1}</h2><button type="button" className="font-bold text-accent" onClick={closePanel}>Done</button></div>
+                {days}
+                {hasWarm && warmBox}
+                {hasCold && coldBox}
+                {!hasCold && unused('cold')}
+                {!hasWarm && unused('warm')}
+                <div><button type="button" className="text-sm text-bad underline" onClick={() => { setCombos(size, occ, (l) => l.filter((_, j) => j !== i)); setPanel(null); }}>Remove outfit</button></div>
+              </Sheet>
+            );
+          })()}
         </Screen>
       );
       // Copy from the round before (rounds), or the size before (older surveys).

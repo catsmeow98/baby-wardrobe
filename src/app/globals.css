@@ -15,6 +15,10 @@
   --color-good-soft: var(--good-soft);
   --color-warn: var(--warn);
   --color-warn-soft: var(--warn-soft);
+  --color-warm: var(--warm);
+  --color-warm-soft: var(--warm-soft);
+  --color-cold: var(--cold);
+  --color-cold-soft: var(--cold-soft);
   --color-hi: var(--hi);
   --color-hi-ink: var(--hi-ink);
   --font-sans: var(--font-body), system-ui, sans-serif;
@@ -38,6 +42,11 @@
   --good-soft: #e0eedc;
   --warn: #8f5a1c;
   --warn-soft: #f8e6d3;
+  /* Warm and cold weather versions of an outfit */
+  --warm: #8f5a1c;
+  --warm-soft: #fbeadb;
+  --cold: #3f5f7a;
+  --cold-soft: #eaf1f7;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -59,6 +68,10 @@
     --good-soft: #1f3324;
     --warn: #e9b77a;
     --warn-soft: #3a2c1c;
+    --warm: #e9b77a;
+    --warm-soft: #33261a;
+    --cold: #a9c6df;
+    --cold-soft: #1d2833;
   }
 }
 

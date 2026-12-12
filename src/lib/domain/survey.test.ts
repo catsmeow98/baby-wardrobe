@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   CATEGORY_NAMES, CAT_KEYS, FREQ_KEYS, SURVEY_SIZES, answersToParams, comboToString, defaultAnswers, defaultSizes, defaultStages, gearQty, monthClass, parseAnswers,
-  parseCombo, laterSizes, weekCover, copyAnswers, effectiveStages, normalizeGroups, typicalFor, coldPieces, simplifyRows, shortNotes, moveAnswers, pluralName, seasonForSize, seasonOfMonth, sizeWindow, suggest, suggestAll, suggestGear, type Answers, type Combo, type Freq,
+  parseCombo, laterSizes, weekCover, copyAnswers, effectiveStages, normalizeGroups, typicalFor, coldPieces, coldOf, simplifyRows, shortNotes, moveAnswers, pluralName, seasonForSize, seasonOfMonth, sizeWindow, suggest, suggestAll, suggestGear, type Answers, type Combo, type Freq,
 } from './survey';
 
 const base = (): Answers => defaultAnswers(0);
@@ -13,8 +13,8 @@ const qOf = (a: Answers, size: number, key: string, season: 'spring' | 'summer' 
   suggest(a, size, season).rows.find((r) => r.key === key)?.qty ?? 0;
 const combo = (freq: Freq, ...cats: string[]): Combo => ({ cats, freq });
 const only = (a: Answers, size: number, occ: 'sleep' | 'day' | 'dressy', combos: Combo[]) => {
-  a.stages[size][occ] = combos;
-  a.stages[size].swaps = { ...a.stages[size].swaps, [occ]: [] }; // no cold swaps unless a test adds them
+  // Worn the same all year unless a test gives a cold version.
+  a.stages[size][occ] = combos.map((x) => ({ ...x, cold: x.cold ?? [...x.cats] }));
   return a;
 };
 const CUSTOM = '123e4567-e89b-42d3-a456-426614174000';
@@ -277,7 +277,7 @@ test('answers survive a trip through the query string', () => {
   assert.equal(back.laundry, 5);
   assert.equal(back.hot, true);
   assert.deepEqual(back.sizes, [2, 3]);
-  assert.deepEqual(back.stages[2].sleep, [combo('5-6', 'pjs')]);
+  assert.deepEqual(back.stages[2].sleep, [{ ...combo('5-6', 'pjs'), cold: ['pjs'] }]);
   assert.equal(back.stages[3].pj, '2-3');
   assert.deepEqual(back.stages[3].gear, ['coat', CUSTOM]);
 });
@@ -435,31 +435,36 @@ test('toddler sizes have windows in years, up to 5T', () => {
 
 test('cold swaps: each weather version gets a full rotation when worn 2 months or more (less, part of one), shared pieces count once', () => {
   // Born in May: 3-6M is Aug to Oct (warm, mild, cool on the built-in calendar). 9-12M (size 4) is Feb to Apr: cold, cool, cool.
-  const a = only(located(base()), 2, 'day', [combo('7', 'sbs', 'pants')]);
+  const a = only(located(base()), 2, 'day', [{ ...combo('7', 'sbs', 'pants'), cold: ['lsb', 'pants'] }]);
   a.birthMonth = 4;
-  a.stages[2].swaps = { day: [{ from: 'sbs', to: 'lsb' }] };
   const plain = only(located(base()), 2, 'day', [combo('7', 'sbs', 'pants')]);
   plain.birthMonth = 4;
   const n = qOf(plain, 2, 'sbs');
   assert.equal(qOf(a, 2, 'pants'), n); // worn in both, so one rotation
   assert.equal(qOf(a, 2, 'sbs'), Math.ceil(n * 0.75)); // 1½ warm months: three quarters of a rotation
   assert.equal(qOf(a, 2, 'lsb'), Math.ceil(n * 0.75)); // 1½ cool months
-  const b = only(located(base()), 4, 'day', [combo('7', 'sbs', 'pants')]);
+  const b = only(located(base()), 4, 'day', [{ ...combo('7', 'sbs', 'pants'), cold: ['lsb', 'pants', 'socks'] }]);
   b.birthMonth = 4;
-  b.stages[4].swaps = { day: [{ from: 'sbs', to: 'lsb' }, { from: null, to: 'socks' }] };
   assert.equal(qOf(b, 4, 'sbs'), 0); // no warm months
   assert.equal(qOf(b, 4, 'lsb'), qOf(b, 4, 'pants'));
   assert.equal(qOf(b, 4, 'socks'), qOf(b, 4, 'pants')); // added in cold weather
 });
 
-test('cold swaps survive the address, and older surveys have none', () => {
+test('each outfit keeps its own cold version through the address; older per-question swaps become cold versions', () => {
   const a = defaultAnswers(0, [2]);
-  a.stages[2].swaps = { day: [{ from: 'sbs', to: 'lsb' }, { from: 'socks', to: null }, { from: null, to: 'hat' }] };
+  a.stages[2].day = [{ cats: ['sbs', 'shorts'], freq: '7', cold: ['lsb', 'pants', 'hat'] }, { cats: ['romper'], freq: '1-2', cold: [] }, { cats: ['top'], freq: '1-2' }];
   const p = answersToParams(a);
   const back = parseAnswers((k) => p.get(k), (k) => p.getAll(k));
-  assert.deepEqual(back.stages[2].swaps?.day, a.stages[2].swaps.day);
-  p.delete('z2_day_cold');
-  assert.deepEqual(parseAnswers((k) => p.get(k), (k) => p.getAll(k)).stages[2].swaps?.day, []);
+  assert.deepEqual(back.stages[2].day, a.stages[2].day);
+  // Usual version when not edited: long sleeves and socks.
+  assert.deepEqual(coldOf(back.stages[2].day[2], 'day'), ['lst', 'socks']);
+  // A survey saved with swaps for the whole question.
+  const old = new URLSearchParams(p);
+  old.delete('z2_day');
+  old.append('z2_day', 'sbs.pants~7');
+  old.append('z2_day_cold', 'sbs~lsb');
+  old.append('z2_day_cold', '+~socks');
+  assert.deepEqual(parseAnswers((k) => old.get(k), (k) => old.getAll(k)).stages[2].day, [{ cats: ['sbs', 'pants'], freq: '7', cold: ['lsb', 'pants', 'socks'] }]);
 });
 
 test('weekCover flags days that do not make a week', () => {
@@ -515,7 +520,7 @@ test('typical routines: warm-weather outfits, with cold swaps to long sleeves, p
     assert.equal(weekCover(t.day).fits, true, `week for ${s}`);
     const k = t.day.flatMap((x) => x.cats);
     assert.ok(!k.includes('socks') && !k.includes('lsb') && !k.includes('lst'), `warm pieces for ${s}`);
-    const cold = t.day.flatMap((x) => coldPieces(x.cats, t.swaps?.day ?? []));
+    const cold = t.day.flatMap((x) => coldOf(x, 'day'));
     assert.ok(cold.includes('socks') && !cold.includes('shorts') && !cold.includes('sbs') && !cold.includes('top'), `cold swaps for ${s}`);
   }
   assert.ok(typicalFor(0).day.find((x) => x.cats.includes('footy'))!.freq === '5-6'); // newborns: mostly sleepers
