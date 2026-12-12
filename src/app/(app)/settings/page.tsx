@@ -20,6 +20,7 @@ import { CHILD_COLORS, Initial, Swatch } from '@/components/initial';
 import { clearLocation, cleanupPhotos, deleteAccount, deleteTag, keepChild, markOutgrown, renameTag, saveLocation, savePhotoSettings } from './actions';
 import { loadTags } from '@/lib/tags';
 import { WearsPills } from '@/components/wears-pills';
+import { AddChildFields } from '@/components/add-child-fields';
 import { gapFor } from '@/lib/goal-gap-data';
 import { GoalGapCard } from '@/components/goal-gap-card';
 
@@ -306,60 +307,9 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
               <input type="hidden" name="next" value={dest} />
               {dest && <p className="text-sm text-muted">After you add them, you will go straight back to your suggestions.</p>}
               {error && add === '1' && <p role="alert" className="text-sm text-bad">{error}</p>}
-              <label className={labelCls}>
-                Name
-                <input className={inputCls} name="name" maxLength={80} required />
-              </label>
-              <label className={labelCls}>
-                Current size
-                <select className={inputCls} name="currentSizeId" defaultValue="">
-                  <option value="">Not set</option>
-                  {ctx.sizes.map((s) => <option key={s.id} value={s.id}>{sizeName(s)}</option>)}
-                </select>
-              </label>
-              <div className="grid grid-cols-2 gap-3">
-                <label className={labelCls}>
-                  Birth date
-                  <input className={inputCls} type="date" name="birthDate" />
-                </label>
-                <label className={labelCls}>
-                  or due date
-                  <input className={inputCls} type="date" name="dueDate" />
-                </label>
-              </div>
-              <span className="-mt-2 text-xs text-muted">Birth date plans when sizes come. Due date is for a baby on the way.</span>
-              <WearsPills name="wears" />
-              <div className="flex flex-col gap-4">
-                  <fieldset className="flex flex-col gap-1.5"><legend className="text-sm font-medium">Color</legend>
-                    <div className="flex flex-wrap gap-1.5">
-                      {CHILD_COLORS.map(([v, l]) => (
-                        <label key={v} title={l} className="flex size-9 cursor-pointer items-center justify-center rounded-full border-2 border-transparent has-[:checked]:border-accent has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-accent">
-                          <input type="radio" name="color" value={v} aria-label={l} defaultChecked={v === CHILD_COLORS[ctx.children.length % CHILD_COLORS.length][0]} className="sr-only" /><Swatch tone={v} />
-                        </label>
-                      ))}
-                    </div>
-                  </fieldset>
-                  <fieldset className="flex flex-col gap-2">
-                    <legend className="text-sm font-medium">Latest length</legend>
-                    <div className="grid grid-cols-2 gap-3">
-                      <label className={labelCls}>Inches
-                        <input className={inputCls} type="number" name="length" min={10} max={60} step={0.25} inputMode="decimal" placeholder="e.g. 24.5" />
-                      </label>
-                      <label className={labelCls}>Measured on
-                        <input className={inputCls} type="date" name="measuredOn" defaultValue={todayIso()} max={todayIso()} />
-                      </label>
-                    </div>
-                    <span className="text-xs text-muted">Starts their size forecast.</span>
-                  </fieldset>
-                  <label className={labelCls}>
-                    Growth chart
-                    <select className={inputCls} name="growthReference" defaultValue="" required>
-                      <option value="" disabled>Choose one</option><option value="girls">Girls</option><option value="boys">Boys</option>
-                    </select>
-                    <span className="text-xs">Which published growth curve the forecast compares against.</span>
-                  </label>
-              </div>
-              <div><button className={btnCls} type="submit">Add child</button></div>
+              <AddChildFields sizes={ctx.sizes.map((z) => ({ id: z.id, name: sizeName(z) }))} defaultColor={CHILD_COLORS[ctx.children.length % CHILD_COLORS.length][0]} today={todayIso()} />
+              {/* Always in reach, above the phone's own buttons. */}
+              <div className="sticky bottom-[calc(-2rem-var(--safe-bottom))] -mx-4 -mb-[calc(2rem+var(--safe-bottom))] border-t border-line bg-bg px-4 pb-[calc(2.75rem+var(--safe-bottom))] pt-3"><button className={`${btnCls} w-full justify-center`} type="submit">Add child</button></div>
             </form>
           </PopupSheet>
           )}
