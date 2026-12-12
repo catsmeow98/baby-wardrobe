@@ -1,9 +1,9 @@
-/** An age in months, as people say it: "2 weeks", "3 months", "1 year 2 months". */
+/** An age in months, as people say it: "12 days", "3 months", "1 year 2 months". */
 export function ageText(months: number): string {
   if (months < 0) return 'Not born yet';
   if (months < 1) {
-    const w = Math.round(months * 4.35);
-    return w <= 0 ? 'Newborn' : `${w} week${w === 1 ? '' : 's'}`;
+    const d = Math.round(months * 30.44);
+    return d <= 0 ? 'less than a day' : `${d} day${d === 1 ? '' : 's'}`;
   }
   const m = Math.floor(months + 0.05);
   if (m < 24) return `${m} month${m === 1 ? '' : 's'}`;
