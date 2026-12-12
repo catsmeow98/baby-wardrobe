@@ -683,7 +683,7 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
           {saveError && <p role="alert" className="text-sm text-bad">{saveError}</p>}
           {note}
           {copiedFrom && idx === 0 && <p className="rounded-lg bg-accent-soft px-3 py-2 text-sm text-accent">Started from {copiedFrom}&apos;s answers. Change anything that differs.</p>}
-          {copiedFrom && step.kind === 'gear' && <p className="rounded-lg bg-accent-soft px-3 py-2 text-sm text-accent">Suggested again for {childName ? `${childName}’s` : 'this child’s'} months, not {copiedFrom}&apos;s.</p>}
+          {copiedFrom && step.kind === 'gear' && <p className="rounded-lg bg-accent-soft px-3 py-2 text-sm text-accent">Suggestions align to {childName ? `${childName}’s` : 'this child’s'} seasons, not {copiedFrom}&apos;s.</p>}
           {newFrom && size !== undefined && occNow && (() => {
             const here = (roundNow ?? [size]).filter((n) => newSizes.includes(n));
             return here.length > 0 && <p className="rounded-lg border border-hi bg-hi/25 px-3 py-2 text-sm">{newFrom} had no answers for {here.map(displaySize).join(', ')}. Typical outfits are filled in; check them.</p>;
