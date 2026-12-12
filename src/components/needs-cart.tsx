@@ -292,8 +292,8 @@ export function NeedsCart({ childId, legacyIds = [], list, types, sizeLabels, mo
   else sections.sort((a, b) => Number(a.key) - Number(b.key));
   const stepBtn = 'flex size-11 items-center justify-center rounded-full border border-line bg-surface text-xl font-bold disabled:opacity-40';
 
-  // Shop: sections that still need something first; sections where everything is covered fold into one line at the end.
-  const allCovered = (sec: (typeof sections)[number]) => !goals && sec.rows.length > 0 && sec.rows.every(isFolded);
+  // Sections that still need something (Shop) or have a goal (Goals) first; the rest fold into one line at the end.
+  const allCovered = (sec: (typeof sections)[number]) => sec.rows.length > 0 && sec.rows.every(isFolded);
   const shopFirst = sections.filter((sec) => !allCovered(sec));
   const coveredSecs = sections.filter(allCovered);
   const renderSection = (sec: (typeof sections)[number]) => {
@@ -406,7 +406,7 @@ export function NeedsCart({ childId, legacyIds = [], list, types, sizeLabels, mo
           {coveredSecs.length > 0 && (
             <section className="rounded-xl border border-dashed border-line px-4 py-3">
               <button type="button" aria-expanded={showCovered} className="flex w-full items-center justify-between gap-2 text-left text-sm" onClick={() => setShowCovered((v) => !v)}>
-                <span><b>Covered</b> <span className="text-muted">· {coveredSecs.length} {group === 'size' ? `size${coveredSecs.length === 1 ? '' : 's'}` : `item type${coveredSecs.length === 1 ? '' : 's'}`} with everything they need</span></span>
+                <span><b>{goals ? 'No goals' : 'Covered'}</b> <span className="text-muted">· {coveredSecs.length} {group === 'size' ? `size${coveredSecs.length === 1 ? '' : 's'}` : `item type${coveredSecs.length === 1 ? '' : 's'}`} {goals ? 'with no goals set' : 'with everything they need'}</span></span>
                 <span className="text-accent">{showCovered ? 'Hide' : 'Show'}</span>
               </button>
             </section>
