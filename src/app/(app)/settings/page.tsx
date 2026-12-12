@@ -141,7 +141,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         );
       })()}
 
-      {gapKid && gapInfo && <GoalGapCard child={gapKid} gap={gapInfo.gap} smallest={gapInfo.smallest} back={`/settings?s=children&gap=${gapKid.id}`} />}
+      {gapKid && gapInfo && <GoalGapCard kids={[{ id: gapKid.id, name: gapKid.name }]} gap={gapInfo.gap} smallest={gapInfo.smallest} back={`/settings?s=children&gap=${gapKid.id}`} />}
 
       {(!section || show('children')) && grown && grownSize && tooSmall > 0 && (
         <section role="status" className="flex flex-col gap-3 rounded-xl border border-accent bg-accent-soft p-4">

@@ -217,6 +217,12 @@ export default async function ShoppingPage({ searchParams }: { searchParams: Pro
   // Goals: sizes a child will wear with no goals below sizes that have some (a younger sibling's copied goals, say).
   const gaps_ = mode !== 'goals' ? [] : (await Promise.all(goalKids.map(async (kid) => ({ kid, info: await gapFor(ctx, kid.id) }))))
     .filter((x): x is { kid: (typeof goalKids)[number]; info: NonNullable<typeof x.info> } => x.info !== null);
+  // Children with the same empty sizes (twins, say) share one notice.
+  const gapGroups: { kids: { id: string; name: string }[]; gap: number[]; smallest: number }[] = [];
+  for (const { kid, info } of gaps_) {
+    const same = gapGroups.find((g) => g.gap.join() === info.gap.join() && g.smallest === info.smallest);
+    if (same) same.kids.push({ id: kid.id, name: kid.name }); else gapGroups.push({ kids: [{ id: kid.id, name: kid.name }], gap: info.gap, smallest: info.smallest });
+  }
 
   return (
     <>
@@ -272,7 +278,7 @@ export default async function ShoppingPage({ searchParams }: { searchParams: Pro
         ))}
       </nav>
 
-      {gaps_.map(({ kid, info }) => <GoalGapCard key={kid.id} child={kid} gap={info.gap} smallest={info.smallest} back={kidF ? `/goals?kid=${kidF.id}` : '/goals'} />)}
+      {gapGroups.map((g) => <GoalGapCard key={g.kids.map((k) => k.id).join()} kids={g.kids} gap={g.gap} smallest={g.smallest} back={kidF ? `/goals?kid=${kidF.id}` : '/goals'} />)}
 
       {tab === 'need' && (
         <NeedsCart
