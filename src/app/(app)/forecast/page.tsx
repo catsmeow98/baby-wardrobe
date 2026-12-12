@@ -8,6 +8,7 @@ import { sizeName } from '@/lib/db';
 import { sizeFor, sizeWindow, transition, MAX_AGE_MONTHS } from '@/lib/domain';
 import { forecastFor, loadMeasurements, todayIso } from '@/lib/forecast-data';
 import { ForecastChart } from '@/components/forecast-chart';
+import { AllMeasurements } from '@/components/all-measurements';
 import type { Sex } from '@/lib/domain';
 import { addMeasurement, deleteMeasurement } from './actions';
 import { Initial } from '@/components/initial';
@@ -149,7 +150,7 @@ export default async function ForecastPage({ searchParams }: { searchParams: Pro
       <section className={`${cardCls} flex flex-col gap-2 px-4 pb-3 pt-3`}>
         <div className="flex items-center justify-between">
           <h2 className="text-xs font-semibold uppercase tracking-wide text-muted">Measurements</h2>
-          {measurements.length > 1 && <a className="text-sm font-bold text-accent underline" href="#all-measurements">See all {measurements.length}</a>}
+          {measurements.length > 1 && <AllMeasurements items={measurements.map((m) => ({ id: m.id, date: m.date, lengthIn: m.lengthIn }))} childId={child.id} onDelete={deleteMeasurement} />}
         </div>
         {latest ? (
           <div className="flex min-h-12 items-center justify-between gap-3 border-t border-line">
@@ -178,7 +179,7 @@ export default async function ForecastPage({ searchParams }: { searchParams: Pro
             <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between text-sm font-bold [&::-webkit-details-marker]:hidden">Month by month <span className="text-muted" aria-hidden="true">›</span></summary>
             {/* One line a month, under a heading for each size it falls in. */}
             <div className="flex flex-col gap-1 pb-3 text-sm">
-              <div className="grid grid-cols-[1fr_4.5rem_6.5rem] px-2 text-xs text-muted"><span>Month</span><span>Age</span><span className="text-right">Length</span></div>
+              <div className="grid grid-cols-[4.5rem_1fr_6.5rem] px-2 text-xs text-muted"><span>Age</span><span>Month</span><span className="text-right">Length</span></div>
               {f.rows.map((r, i) => {
                 const size = sizeFor(r.mid, offset);
                 const starts = i === 0 || size !== sizeFor(f.rows[i - 1].mid, offset);
@@ -186,32 +187,15 @@ export default async function ForecastPage({ searchParams }: { searchParams: Pro
                 return (
                   <div key={r.month} className="flex flex-col gap-1">
                     {starts && <p className="mt-1 rounded-md bg-accent-soft px-2 py-0.5 text-xs font-extrabold text-accent">{nameOf(size)}</p>}
-                    <div className="grid grid-cols-[1fr_4.5rem_6.5rem] px-2 tabular-nums">
-                      <span>{short} ’{r.date.slice(2, 4)}</span>
+                    <div className="grid grid-cols-[4.5rem_1fr_6.5rem] px-2 tabular-nums">
                       <span className="text-muted">{r.month === 0 ? 'now' : `${Math.round(r.age)} mo`}</span>
+                      <span>{short} ’{r.date.slice(2, 4)}</span>
                       <span className="text-right">{r.low.toFixed(1)}–{r.high.toFixed(1)}″</span>
                     </div>
                   </div>
                 );
               })}
             </div>
-          </details>
-        )}
-        {measurements.length > 1 && (
-          <details id="all-measurements" className="scroll-mt-4 border-t border-line first:border-t-0">
-            <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between text-sm font-bold [&::-webkit-details-marker]:hidden">All measurements <span className="text-muted" aria-hidden="true">›</span></summary>
-            <ul className="pb-2">
-              {[...measurements].reverse().map((m) => (
-                <li key={m.id} className="flex items-center justify-between gap-3 border-t border-line py-2 first:border-t-0">
-                  <span>{day(m.date)} <b className="tabular-nums">{m.lengthIn} in</b></span>
-                  <form action={deleteMeasurement}>
-                    <input type="hidden" name="id" value={m.id} />
-                    <input type="hidden" name="childId" value={child.id} />
-                    <button className="text-sm text-bad underline" type="submit">Delete</button>
-                  </form>
-                </li>
-              ))}
-            </ul>
           </details>
         )}
       </section>
