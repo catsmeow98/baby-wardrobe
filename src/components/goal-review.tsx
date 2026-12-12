@@ -58,7 +58,6 @@ export function GoalReview({ results, names, groups = {}, current = {} }: { resu
               <h2 className="font-display text-xl font-bold leading-tight">{pluralName(open.x.name, open.x.qty)}</h2>
               <p className="text-sm text-muted">{displaySize(open.r.size)} · {windowLabel(open.r.window)} · <b className="text-ink">Goal {open.x.qty}</b></p>
             </div>
-            <button type="button" className="font-bold text-accent" onClick={() => setOpen(null)}>Done</button>
           </div>
           {open.x.outfits?.length ? (
             <div className="flex flex-col gap-2">

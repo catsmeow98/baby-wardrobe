@@ -547,7 +547,7 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
 
           {panel === 'sizes' && round && (
             <Sheet label="Sizes" onClose={closePanel} layer="z-[70]">
-              <div className="flex items-center justify-between gap-3"><h2 className="font-display text-lg font-bold">Sizes</h2><button type="button" className="font-bold text-accent" onClick={closePanel}>Done</button></div>
+              <h2 className="font-display text-lg font-bold">Sizes</h2>
               <p className="text-sm text-muted">This answer is for the ticked sizes. Untick one that&apos;s different and you&apos;ll answer it again next.</p>
               {/* Two even columns, and a space kept for the tick, so pills don't move when ticked. */}
               <div className="grid grid-cols-2 gap-2">
@@ -630,7 +630,7 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
             );
             return (
               <Sheet label={`Outfit ${i + 1}`} onClose={closePanel} layer="z-[70]">
-                <div className="flex items-center justify-between gap-3"><h2 className="font-display text-lg font-bold">Outfit {i + 1}</h2><button type="button" className="font-bold text-accent" onClick={closePanel}>Done</button></div>
+                <h2 className="font-display text-lg font-bold">Outfit {i + 1}</h2>
                 {days}
                 {hasWarm && warmBox}
                 {hasCold && coldBox}

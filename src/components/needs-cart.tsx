@@ -121,6 +121,9 @@ export function NeedsCart({ childId, legacyIds = [], list, types, sizeLabels, mo
   const [unfolded, setUnfolded] = useState<Set<string>>(new Set());
   // Who each cart line is for, when changed from the default (kept on this device with the cart).
   const [open, setOpen] = useState<{ categoryId: string; sizeId: string; need: number; info?: CellInfo; goalRow?: NeedsListRow; shopRow?: NeedsListRow } | null>(null);
+  /** In the Shop panel, the goal row whose stepper is open (one at a time). */
+  const [goalOpen, setGoalOpen] = useState<string | null>(null);
+  useEffect(() => setGoalOpen(null), [open?.categoryId, open?.sizeId]);
   const [showCart, setShowCart] = useState(false);
   // Counts for a panel opened without them (an extra with no goal): looked up when it opens.
   const [looked, setLooked] = useState<{ key: string; info: CellInfo } | null>(null);
@@ -457,31 +460,6 @@ export function NeedsCart({ childId, legacyIds = [], list, types, sizeLabels, mo
               </p>
             </div>
           </div>
-          {!open.goalRow && (() => {
-            // Shop: one row per group of children who wear the size at the same time: their months, who, and what they need.
-            // The group that needs the most sets the number (bold); the others get its pieces handed down. One child: nothing.
-            const row = list.find((g) => g.categoryId === open.categoryId && g.sizeId === open.sizeId);
-            const counted = (row?.members ?? []).filter((m) => !m.later && m.tracked && m.goal > 0);
-            if (!row || counted.length < 2) return null;
-            const groups = groupsOf(counted);
-            const needOf = (g: Member[]) => g.reduce((t, m) => t + (row.split?.find((x) => x.name === m.who.name)?.n ?? 0), 0);
-            const top = groups.reduce((best, g) => (needOf(g) > needOf(best) ? g : best), groups[0]);
-            return (
-              <ul className="flex flex-col text-sm">
-                {groups.map((g) => (
-                  <li key={g[0].who.id} className={`flex items-center justify-between gap-3 py-1.5 ${g === top ? 'font-semibold' : ''}`}>
-                    <span className="flex items-center gap-2">
-                      <span className="font-normal text-muted">{[...new Set(g.map((m) => m.months).filter(Boolean))].join(', ') || 'When unknown'}</span>
-                      <span className={initialsCls}>{g.map((m) => <Initial key={m.who.id} letter={m.who.initial} name={m.who.name} tone={m.who.tone} />)}</span>
-                    </span>
-                    {g === top || groups.length === 1
-                      ? <span className="text-warn">{needOf(g) ? `need ${needOf(g)}` : 'covered'}</span>
-                      : <span className="font-normal text-muted">{needOf(g) ? `need ${needOf(g)} · ` : ''}handed down</span>}
-                  </li>
-                ))}
-              </ul>
-            );
-          })()}
           {open.goalRow && differs(open.goalRow) ? (
             <>
               {memberGroups(open.goalRow.members!, (m, months) => (
@@ -494,10 +472,7 @@ export function NeedsCart({ childId, legacyIds = [], list, types, sizeLabels, mo
                     target={m.tracked ? m.goal : null} label={`${m.who.name}’s ${name(open.categoryId)} ${open.goalRow!.sizeLabel}`} />
                 </li>
               ))}
-              <div className="flex items-center justify-between gap-3 pt-1">
-                <span className="text-xs text-muted">Saves as you tap · <Link className="text-accent underline" href="/survey?pick=1">Retake survey</Link></span>
-                <button type="button" className={btnCls} onClick={() => setOpen(null)}>Done</button>
-              </div>
+              <p className="pt-1 text-xs text-muted">Saves as you tap · <Link className="text-accent underline" href="/survey?pick=1">Retake survey</Link></p>
             </>
           ) : open.goalRow ? (
             <>
@@ -510,7 +485,6 @@ export function NeedsCart({ childId, legacyIds = [], list, types, sizeLabels, mo
                 <GoalStepper key={`sheet:${open.categoryId}:${open.sizeId}:${open.goalRow.who?.id ?? ''}`} childId={open.goalRow.who?.id} childIds={open.goalRow.twins?.map((t) => t.id)}
                   categoryId={open.categoryId} sizeId={open.sizeId} target={open.goalRow.tracked === false ? null : open.goalRow.goal} label={`${name(open.categoryId)} ${open.goalRow.sizeLabel}`} />
               </div>
-              <div className="flex justify-end pt-1"><button type="button" className={btnCls} onClick={() => setOpen(null)}>Done</button></div>
             </>
           ) : (<>
           <div className="flex items-center justify-center gap-5 py-2">
@@ -523,27 +497,88 @@ export function NeedsCart({ childId, legacyIds = [], list, types, sizeLabels, mo
             <button type="button" className={stepBtn} aria-label="One more" disabled={inCart(open.categoryId, open.sizeId) >= MAX_IN_CART}
               onClick={() => set(open.categoryId, open.sizeId, inCart(open.categoryId, open.sizeId) + 1)}>+</button>
           </div>
-          {/* Shop: change the goal here too, without going to Goals. */}
-          {open.shopRow && (
-            <div className="flex flex-col gap-1 border-t border-line pt-2">
-              <p className="text-xs font-semibold uppercase tracking-wide text-muted">Goal</p>
-              {open.shopRow.members && open.shopRow.members.length > 1
-                ? open.shopRow.members.filter((m) => !m.later).map((m) => (
-                  <div key={m.who.id} className="flex min-h-12 items-center justify-between gap-3">
-                    <span className="flex min-w-0 items-center gap-2"><Initial letter={m.who.initial} name={m.who.name} tone={m.who.tone} /><b className="truncate">{m.who.name}</b></span>
-                    <GoalStepper key={`shop:${open.categoryId}:${open.sizeId}:${m.who.id}`} childId={m.who.id} categoryId={open.categoryId} sizeId={open.sizeId}
-                      target={m.tracked ? m.goal : null} label={`${m.who.name}’s ${name(open.categoryId)} ${open.shopRow!.sizeLabel}`} />
+          {/*
+            Shop: who needs it, one row per group of children who wear the size at the same time (twins together), soonest
+            first, each with its months, its need and its goal. The group that needs the most sets the number (bold); the others
+            get its pieces handed down. A goal pill opens a stepper under its row, one row at a time.
+          */}
+          {open.shopRow && (() => {
+            const row = list.find((g) => g.categoryId === open.categoryId && g.sizeId === open.sizeId) ?? open.shopRow;
+            const members = (row.members ?? []).filter((m) => !m.later);
+            const label = (who?: { name: string }) => `${who ? `${who.name}’s ` : ''}${name(open.categoryId)} ${row.sizeLabel}`;
+            const pill = (key: string, text: React.ReactNode) => (
+              <button type="button" aria-expanded={goalOpen === key} onClick={() => setGoalOpen(goalOpen === key ? null : key)}
+                className={`shrink-0 rounded-full border px-3 py-1 text-sm ${goalOpen === key ? 'border-accent bg-accent-soft' : 'border-line bg-bg'}`}>{text} ✎</button>
+            );
+            const goalText = (m: Member) => (m.tracked ? String(m.goal) : '–');
+            if (members.length <= 1) {
+              // One child (or a goal for the whole household): just the goal.
+              const m = members[0];
+              const who = m?.who ?? row.who;
+              const target = m ? (m.tracked ? m.goal : null) : row.tracked === false ? null : row.goal;
+              return (
+                <div className="flex flex-col rounded-xl border border-line bg-surface">
+                  <div className="flex items-center gap-3 px-3.5 py-2.5 text-sm">
+                    {who && <Initial letter={who.initial} name={who.name} tone={who.tone} />}
+                    <b className="min-w-0 flex-1 truncate">{who ? who.name : 'How many to have'}</b>
+                    {pill('one', <>Goal <b>{target ?? '–'}</b></>)}
                   </div>
-                ))
-                : (
-                  <div className="flex min-h-12 items-center justify-between gap-3">
-                    <span className="text-sm text-muted">{open.shopRow.who ? `${open.shopRow.who.name}’s goal` : 'How many to have'}</span>
-                    <GoalStepper key={`shop:${open.categoryId}:${open.sizeId}:${open.shopRow.who?.id ?? ''}`} childId={open.shopRow.who?.id} childIds={open.shopRow.twins?.map((t) => t.id)}
-                      categoryId={open.categoryId} sizeId={open.sizeId} target={open.shopRow.tracked === false ? null : open.shopRow.goal} label={`${name(open.categoryId)} ${open.shopRow.sizeLabel}`} />
-                  </div>
-                )}
-            </div>
-          )}
+                  {goalOpen === 'one' && (
+                    <div className="flex justify-end border-t border-line px-3.5 py-2">
+                      <GoalStepper key={`shop:${open.categoryId}:${open.sizeId}:${who?.id ?? ''}`} childId={m?.who.id ?? row.who?.id} childIds={m ? undefined : row.twins?.map((t) => t.id)}
+                        categoryId={open.categoryId} sizeId={open.sizeId} target={target} label={label(who)} />
+                    </div>
+                  )}
+                </div>
+              );
+            }
+            const groups = groupsOf(members);
+            const needOf = (g: Member[]) => g.reduce((t, m) => t + (row.split?.find((x) => x.name === m.who.name)?.n ?? 0), 0);
+            const top = groups.reduce((best, g) => (needOf(g) > needOf(best) ? g : best), groups[0]);
+            return (
+              <ul className="flex flex-col divide-y divide-line rounded-xl border border-line bg-surface">
+                {groups.map((g) => {
+                  const key = g.map((m) => m.who.id).join();
+                  const same = g.every((m) => m.tracked === g[0].tracked && m.goal === g[0].goal);
+                  const months = [...new Set(g.map((m) => m.months).filter(Boolean))].join(', ') || 'When unknown';
+                  const need = needOf(g);
+                  return (
+                    <li key={key} className="flex flex-col">
+                      <div className="flex items-center gap-3 px-3.5 py-2.5 text-sm">
+                        <span className={initialsCls}>{g.map((m) => <Initial key={m.who.id} letter={m.who.initial} name={m.who.name} tone={m.who.tone} />)}</span>
+                        <span className="flex min-w-0 flex-1 flex-col">
+                          <b className="truncate">{g.map((m) => m.who.name).join(' & ')}</b>
+                          <span className="text-xs text-muted">
+                            {months} · {g === top || groups.length === 1
+                              ? <span className="font-bold text-warn">{need ? `need ${need}` : 'covered'}</span>
+                              : <>{need ? `need ${need} · ` : ''}handed down</>}
+                          </span>
+                        </span>
+                        {pill(key, g.length === 1 ? <>Goal <b>{goalText(g[0])}</b></> : same ? <>Goal <b>{goalText(g[0])}</b> each</> : <>Goals <b>{g.map(goalText).join(' · ')}</b></>)}
+                      </div>
+                      {goalOpen === key && (
+                        <div className="flex flex-col gap-1 border-t border-line/60 px-3.5 py-2">
+                          {g.length > 1 && same ? (
+                            <div className="flex items-center justify-between gap-3">
+                              <span className="text-sm text-muted">Goal each</span>
+                              <GoalStepper key={`shop:${open.categoryId}:${open.sizeId}:${key}`} childIds={g.map((m) => m.who.id)} categoryId={open.categoryId} sizeId={open.sizeId}
+                                target={g[0].tracked ? g[0].goal : null} label={`${g.map((m) => m.who.name).join(' and ')}’s ${name(open.categoryId)} ${row.sizeLabel}`} />
+                            </div>
+                          ) : g.map((m) => (
+                            <div key={m.who.id} className="flex items-center justify-between gap-3">
+                              <span className="text-sm">{g.length > 1 ? m.who.name : 'Goal'}</span>
+                              <GoalStepper key={`shop:${open.categoryId}:${open.sizeId}:${m.who.id}`} childId={m.who.id} categoryId={open.categoryId} sizeId={open.sizeId}
+                                target={m.tracked ? m.goal : null} label={label(m.who)} />
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            );
+          })()}
           {/* Only once something is in the cart: with none, it would just repeat the need. */}
           {inCart(open.categoryId, open.sizeId) > 0 && (
             <p className="text-center text-sm text-muted">
@@ -551,12 +586,9 @@ export function NeedsCart({ childId, legacyIds = [], list, types, sizeLabels, mo
                 : leftToFind(open.need, inCart(open.categoryId, open.sizeId)) === 0 ? 'That covers it.' : `${leftToFind(open.need, inCart(open.categoryId, open.sizeId))} still to find.`}
             </p>
           )}
-          <div className="flex items-center justify-between gap-3 pt-1">
-            {inCart(open.categoryId, open.sizeId) > 0
-              ? <button type="button" className="text-sm text-bad underline" onClick={() => { set(open.categoryId, open.sizeId, 0); setOpen(null); }}>Remove from cart</button>
-              : <span />}
-            <button type="button" className={btnCls} onClick={() => setOpen(null)}>Done</button>
-          </div>
+          {inCart(open.categoryId, open.sizeId) > 0 && (
+            <div><button type="button" className="text-sm text-bad underline" onClick={() => { set(open.categoryId, open.sizeId, 0); setOpen(null); }}>Remove from cart</button></div>
+          )}
           </>)}
         </Sheet>
       )}
