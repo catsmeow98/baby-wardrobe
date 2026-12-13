@@ -1,6 +1,6 @@
 import type { Ctx } from '@/lib/context';
 import { groupCategories } from '@/lib/categories';
-import { CATEGORY_NAMES, GEAR_KEYS, forecastWindows, seasonForSize, suggestAll, type Answers, type CatKey, type Forecast, type PickOption, type Season, type SizeWindow } from '@/lib/domain';
+import { CATEGORY_NAMES, GEAR_KEYS, forecastWindows, seasonForSize, suggestAll, type Answers, type CatKey, type Forecast, type PickOption, type Season, type SizeWindow, withoutSwaps } from '@/lib/domain';
 import { forecastFor, loadMeasurements, todayIso } from '@/lib/forecast-data';
 
 const KEY_OF_NAME = new Map<string, CatKey>(Object.entries(CATEGORY_NAMES).map(([k, v]) => [v, k as CatKey]));
@@ -55,7 +55,8 @@ export async function surveyAll(ctx: Ctx, answers: Answers) {
     options,
     gearOptions,
     // The person's own weather (when they set a location) decides how each month is labelled for outerwear and seasonal clothing.
-    results: suggestAll({ ...answers, months: ctx.settings.monthClasses }, answers.sizes, seasonOf, (s) => windows[s], labels),
+    // Free: no weather swaps; each outfit counts the same pieces all year (what is saved keeps them, for an upgrade later).
+    results: suggestAll({ ...(ctx.plan.premium ? answers : withoutSwaps(answers)), months: ctx.settings.monthClasses }, answers.sizes, seasonOf, (s) => windows[s], labels),
     usedForecast: Boolean(f),
     windows,
     missing,

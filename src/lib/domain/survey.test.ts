@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   CATEGORY_NAMES, CAT_KEYS, FREQ_KEYS, SURVEY_SIZES, answersToParams, comboToString, defaultAnswers, defaultSizes, defaultStages, gearQty, monthClass, parseAnswers,
-  parseCombo, laterSizes, weekCover, copyAnswers, effectiveStages, normalizeGroups, typicalFor, coldPieces, coldOf, simplifyRows, shortNotes, moveAnswers, pluralName, seasonForSize, seasonOfMonth, sizeWindow, suggest, suggestAll, suggestGear, type Answers, type Combo, type Freq,
+  parseCombo, laterSizes, weekCover, copyAnswers, effectiveStages, normalizeGroups, typicalFor, coldPieces, coldOf, withoutSwaps, simplifyRows, shortNotes, moveAnswers, pluralName, seasonForSize, seasonOfMonth, sizeWindow, suggest, suggestAll, suggestGear, type Answers, type Combo, type Freq,
 } from './survey';
 
 const base = (): Answers => defaultAnswers(0);
@@ -587,4 +587,11 @@ test('shortNotes keeps outerwear notes and day-and-night sleeper counts only', (
     { key: 'jacket', name: 'Light jacket', qty: 1, why: 'Add more to suit your weather.' },
   ] };
   assert.deepEqual(shortNotes(r).rows.map((x) => x.why), ['', '', 'Add more to suit your weather.']);
+});
+
+test('free plan: no weather swaps, every outfit is the same in every month', () => {
+  const a = withoutSwaps(defaultAnswers(0, [2]));
+  for (const occ of ['sleep', 'day', 'dressy'] as const) for (const x of a.stages[2][occ]) assert.deepEqual(coldOf(x, occ), x.cats);
+  const typical = defaultAnswers(0, [2]).stages[2].day[0];
+  assert.notDeepEqual(coldOf(typical, 'day'), typical.cats); // Premium still swaps
 });

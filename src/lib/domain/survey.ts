@@ -243,6 +243,19 @@ export function usualCold(cats: readonly ItemKey[], occ: Occasion): ItemKey[] {
 /** An outfit as worn in cool and cold months. */
 export const coldOf = (x: Combo, occ: Occasion): ItemKey[] => x.cold ?? usualCold(x.cats, occ);
 
+/**
+ * Free plan: no weather swaps, automatic or chosen. Every outfit counts the same pieces in every month; warm and cold outfits
+ * are separate outfits the person adds.
+ */
+export function withoutSwaps(a: Answers): Answers {
+  const stages = { ...a.stages };
+  for (const size of Object.keys(stages).map(Number)) {
+    const st = stages[size];
+    stages[size] = { ...st, sleep: st.sleep.map((x) => ({ ...x, cold: [...x.cats] })), day: st.day.map((x) => ({ ...x, cold: [...x.cats] })), dressy: st.dressy.map((x) => ({ ...x, cold: [...x.cats] })) };
+  }
+  return { ...a, stages };
+}
+
 /** Whether two outfits have the same pieces, in any order. */
 export const samePieces = (p: readonly ItemKey[], q: readonly ItemKey[]): boolean => p.length === q.length && p.every((k) => q.includes(k));
 

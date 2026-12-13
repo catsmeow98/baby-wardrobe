@@ -490,8 +490,10 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
       const sizesValue = round && sizesTogether ? (round.length === a.sizes.length ? 'All sizes' : round.map(displaySize).join(', ')) : sizeLine(size, occ);
       const comboName = (x: Combo) => (x.cats.length ? x.cats.map((k) => labels[k] ?? 'Item').join(' + ') : 'No pieces yet');
       const names = (ks: readonly string[]) => (ks.length ? ks.map((k) => labels[k] ?? 'Item').join(' + ') : 'Nothing');
+      // Free (signed in): no weather swaps; an outfit is the same all year, and warm and cold outfits are separate outfits.
+      const noSwaps = !premium && !fixedSizes;
       // Only cold months: the outfit is shown as its cold version.
-      const shown = (x: Combo) => (hasWarm ? x.cats : coldOf(x, occ));
+      const shown = (x: Combo) => (hasWarm || noSwaps ? x.cats : coldOf(x, occ));
       const editCold = premium && !fixedSizes;
       const closePanel = () => {
         // A combination closed with no pieces is dropped.
@@ -532,7 +534,7 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
                 <button key={`${step.id}-${i}-${list.length}`} type="button" onClick={() => setPanel(i)} className="flex w-full items-center gap-2.5 px-3.5 py-3 text-left">
                   <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                     <span className={`font-bold ${x.cats.length ? '' : 'text-warn'}`}>{x.cats.length ? names(shown(x)) : comboName(x)}</span>
-                    {hasWarm && hasCold && x.cats.length > 0 && (
+                    {!noSwaps && hasWarm && hasCold && x.cats.length > 0 && (
                       <span className="text-sm text-muted">❄ {samePieces(coldOf(x, occ), x.cats) ? 'Same in cold weather' : names(coldOf(x, occ))}</span>
                     )}
                   </span>
@@ -639,10 +641,26 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
               <Sheet label={`Outfit ${i + 1}`} onClose={closePanel} layer="z-[70]">
                 <h2 className="font-display text-lg font-bold">Outfit {i + 1}</h2>
                 {days}
-                {hasWarm && warmBox}
-                {hasCold && coldBox}
-                {!hasCold && unused('cold')}
-                {!hasWarm && unused('warm')}
+                {noSwaps ? (
+                  <>
+                    <ComboEditor cats={open.cats} options={options} max={MAX_PIECES} label={`Outfit ${i + 1}`} startAdding={open.cats.length === 0}
+                      onChange={(cats) => editOutfit(i, { cats, cold: [...cats] })} />
+                    {hasWarm && hasCold && (
+                      <p className="text-xs text-muted">
+                        {wornWhen.replace(/^./, (c) => c.toUpperCase())}, through warm and cold months. Add a separate outfit for each kind of weather.{' '}
+                        <PremiumLock title="Weather swaps" what="Each outfit switches to warmer pieces in cold months by itself, and the counts follow the months each size is worn."
+                          className="inline-flex items-center gap-1 text-accent underline">Weather swaps <Crown /></PremiumLock>
+                      </p>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    {hasWarm && warmBox}
+                    {hasCold && coldBox}
+                    {!hasCold && unused('cold')}
+                    {!hasWarm && unused('warm')}
+                  </>
+                )}
                 <div><button type="button" className="text-sm text-bad underline" onClick={() => { setCombos(size, occ, (l) => l.filter((_, j) => j !== i)); setPanel(null); }}>Remove outfit</button></div>
               </Sheet>
             );
