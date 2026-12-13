@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
-const emptyToUndefined = (v: unknown) => (typeof v === 'string' && v.trim() === '' ? undefined : v);
+// A field left out of the form (null) counts as empty too: the child form only sends the date it shows.
+const emptyToUndefined = (v: unknown) => (v === null || (typeof v === 'string' && v.trim() === '') ? undefined : v);
 
 /** Birth date and current size are optional. Birth date is only needed for forecasts, so we do not insist on it. */
 export const childSchema = z.object({
