@@ -134,6 +134,9 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
     const k = kindsOf(size, ans);
     return stageForWeather(typicalFor(size), k.warm, k.cold);
   };
+  /** Typical rounds: sizes with the same typical answers, and (no swaps) the same kinds of weather. */
+  const roundsFor = (sizes: readonly number[], ans: Answers) =>
+    typicalGroups(sizes, noSwapsAll ? (x) => { const k = kindsOf(x, ans); return `${k.warm ? 'w' : ''}${k.cold ? 'c' : ''}`; } : undefined);
   const byWeather = (ans: Answers): Answers => {
     if (!noSwapsAll) return ans;
     const stages = { ...ans.stages };
@@ -142,7 +145,8 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
   };
   /** Typical answers for these sizes, with each size's seasonal clothes suggested. */
   const typicalAnswers = (birthMonth: number, sizes: readonly number[]): Answers => {
-    const t = byWeather(defaultAnswers(birthMonth, sizes));
+    const d = defaultAnswers(birthMonth, sizes);
+    const t = byWeather({ ...d, groups: roundsFor(sizes, d) });
     for (const sz of SURVEY_SIZES) {
       const w = windows[sz] ?? sizeWindow(birthMonth, sz);
       t.stages[sz] = { ...t.stages[sz], gear: suggestGear(w.monthIdx, sz, t.hot, t.cold, monthClasses).filter((k) => gearOptions.some((o) => o.key === k)).slice(0, MAX_GEAR) };
@@ -159,7 +163,9 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
       const sugg = suggestGear(w.monthIdx, sz, initial.hot, initial.cold, monthClasses).filter((k) => gearOptions.some((o) => o.key === k));
       stages[sz] = { ...stages[sz], gear: [...new Set([...(reseason ? [] : stages[sz].gear), ...sugg])].slice(0, MAX_GEAR) };
     }
-    return reseason ? { ...initial, stages } : byWeather({ ...initial, stages });
+    if (reseason) return { ...initial, stages };
+    // Typical answers without swaps: rounds split by weather too.
+    return byWeather({ ...initial, stages, groups: noSwapsAll ? roundsFor(initial.sizes, initial) : initial.groups });
   });
   const fixedSizes = publicList !== undefined;
   const steps = useMemo(() => buildSteps(a.sizes, { hasLocation: Boolean(monthClasses), groups: a.groups, fixedSizes }), [a.sizes, a.groups, monthClasses, fixedSizes]);
@@ -277,8 +283,8 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
   const setCombos = (s: number, occ: Occasion, fn: (list: Combo[]) => Combo[]) => patchStage(s, (st) => ({ ...st, [occ]: fn(st[occ]) }));
   /** Picking sizes: while the rounds are still the starting ones, they're worked out again for the new sizes. */
   const setSizes = (sizes: number[]) => setA((x) => {
-    const untouched = !x.groups || JSON.stringify(x.groups) === JSON.stringify(typicalGroups(x.sizes));
-    return { ...x, sizes, ...(untouched ? { groups: typicalGroups(sizes) } : {}) };
+    const untouched = !x.groups || JSON.stringify(x.groups) === JSON.stringify(roundsFor(x.sizes, x));
+    return { ...x, sizes, ...(untouched ? { groups: roundsFor(sizes, x) } : {}) };
   });
   const toggleSize = (s: number) => setSizes((a.sizes.includes(s) ? a.sizes.filter((x) => x !== s) : [...a.sizes, s]).sort((x, y) => x - y));
   const prevSize = size === undefined ? null : previousSize(a.sizes, size);
@@ -329,7 +335,7 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
         stages[newLead] = take(stages[newLead], cur.stages[lead]);
         if (!gs[i].includes(lead)) stages[lead] = take(stages[lead], typicalStage(lead, cur));
       }
-      return { ...cur, groups: { ...(cur.groups ?? typicalGroups(cur.sizes)), [occ]: next }, stages };
+      return { ...cur, groups: { ...(cur.groups ?? roundsFor(cur.sizes, cur)), [occ]: next }, stages };
     });
     if (newLead !== lead) go(sizeStepId(newLead, occ));
   };

@@ -68,9 +68,11 @@ export default async function CalculatorPage({ searchParams }: { searchParams: P
   if (typical) for (const s of answers.sizes) answers.stages[s] = { ...answers.stages[s], gear: ['jacket'] };
   // No weather swaps here (as on Free): typical outfits follow the months each size is worn instead (warm pieces, cold
   // pieces, or one of each), and every outfit counts the same pieces all year.
-  if (typical) for (const s of answers.sizes) {
-    const k = weatherKinds((windows[s] ?? sizeWindow(answers.birthMonth, s)).monthIdx);
-    answers.stages[s] = stageForWeather(answers.stages[s], k.warm, k.cold);
+  const kindOf = (s: number) => weatherKinds((windows[s] ?? sizeWindow(answers.birthMonth, s)).monthIdx);
+  if (typical) {
+    for (const s of answers.sizes) { const k = kindOf(s); answers.stages[s] = stageForWeather(answers.stages[s], k.warm, k.cold); }
+    // Sizes worn in different weather are separate rounds, so each keeps its own outfits.
+    answers.groups = typicalGroups(answers.sizes, (s) => { const k = kindOf(s); return `${k.warm ? 'w' : ''}${k.cold ? 'c' : ''}`; });
   }
   const counted = suggestAll(withoutSwaps(answers), answers.sizes, (size) => windows[size]?.season ?? seasonForSize(answers.birthMonth, size), (size) => windows[size]);
   // Short notes either way; until it's tailored, bodysuits, tops, pants or shorts and a dressy outfit are one line each.

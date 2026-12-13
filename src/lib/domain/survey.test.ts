@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   CATEGORY_NAMES, CAT_KEYS, FREQ_KEYS, SURVEY_SIZES, answersToParams, comboToString, defaultAnswers, defaultSizes, defaultStages, gearQty, monthClass, parseAnswers,
-  parseCombo, laterSizes, weekCover, copyAnswers, effectiveStages, normalizeGroups, typicalFor, coldPieces, coldOf, withoutSwaps, stageForWeather, weatherKinds, simplifyRows, shortNotes, moveAnswers, pluralName, seasonForSize, seasonOfMonth, sizeWindow, suggest, suggestAll, suggestGear, type Answers, type Combo, type Freq,
+  parseCombo, laterSizes, weekCover, copyAnswers, effectiveStages, normalizeGroups, typicalFor, coldPieces, coldOf, withoutSwaps, stageForWeather, weatherKinds, typicalGroups, simplifyRows, shortNotes, moveAnswers, pluralName, seasonForSize, seasonOfMonth, sizeWindow, suggest, suggestAll, suggestGear, type Answers, type Combo, type Freq,
 } from './survey';
 
 const base = (): Answers => defaultAnswers(0);
@@ -607,4 +607,10 @@ test('without swaps, typical outfits follow the weather', () => {
   for (const x of [...warm, ...cold, ...both]) assert.deepEqual(x.cold, x.cats);
   assert.deepEqual(weatherKinds([0, 1]), { warm: false, cold: true });
   assert.deepEqual(weatherKinds([6, 7]), { warm: true, cold: false });
+});
+
+test('without swaps, sizes in different weather start in separate rounds', () => {
+  assert.deepEqual(typicalGroups([2, 3]).day, [[2, 3]]);
+  assert.deepEqual(typicalGroups([2, 3], (s) => (s === 2 ? 'c' : 'wc')).day, [[2], [3]]);
+  assert.deepEqual(typicalGroups([2, 3], () => 'c').day, [[2, 3]]);
 });

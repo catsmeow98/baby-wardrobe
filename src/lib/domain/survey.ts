@@ -414,13 +414,14 @@ export const allTogether = (sizes: readonly number[]): Record<Occasion, number[]
  * Where a survey starts: for each question, sizes whose typical answers are the same are answered together, and sizes with
  * different typical answers (newborn sleepers vs toddler tops, say) get a round of their own.
  */
-export function typicalGroups(sizes: readonly number[]): Record<Occasion, number[][]> {
+export function typicalGroups(sizes: readonly number[], weatherOf?: (size: number) => string): Record<Occasion, number[][]> {
   const sorted = [...new Set(sizes)].sort((x, y) => x - y);
   return Object.fromEntries(OUTFIT_OCCASIONS.map((o) => {
     const rounds = new Map<string, number[]>();
     for (const x of sorted) {
       const t = typicalFor(x);
-      const sig = JSON.stringify([t[o], o === 'sleep' ? t.pj : null]);
+      // Without weather swaps (weatherOf given), sizes worn in different weather need different outfits: separate rounds.
+      const sig = JSON.stringify([t[o], o === 'sleep' ? t.pj : null, weatherOf ? weatherOf(x) : null]);
       rounds.set(sig, [...(rounds.get(sig) ?? []), x]);
     }
     return [o, [...rounds.values()].sort((p, q) => p[0] - q[0])];
