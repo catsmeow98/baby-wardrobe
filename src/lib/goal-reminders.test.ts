@@ -29,3 +29,8 @@ test('goals set: a review 1 month before the move, not if changed in the last 2 
   assert.equal(reminderFor({ ...g, today: '2027-04-02', row: row({ reviewed_at: '2027-04-02T10:00:00Z' }) }), null);
   assert.equal(reminderFor({ ...g, moveDate: null }), null);
 });
+
+test('a move one whole month away counts, even across a 31-day month', () => {
+  assert.equal(reminderFor({ today: '2026-12-13', moveDate: '2027-01-13', hasGoals: true, goalsChanged: '2026-11-23', row: undefined }), 'review');
+  assert.equal(reminderFor({ today: '2026-12-12', moveDate: '2027-01-13', hasGoals: true, goalsChanged: '2026-11-23', row: undefined }), null);
+});

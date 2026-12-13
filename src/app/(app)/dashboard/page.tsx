@@ -86,7 +86,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
     return daysUntil(h.spans.get(kidId)?.[size]?.start);
   };
   const PACK_AFTER_DAYS = 60;
-  const UNPACK_WITHIN_DAYS = 30;
+  const UNPACK_WITHIN_DAYS = 31; // a month: size dates come in whole months, and a month can be 31 days
   for (const [key, list] of hd.store) {
     const kept = list.filter((i) => key.split(',').every((id) => { const d = growsInAt(id, i); return d === null || d > PACK_AFTER_DAYS; }));
     if (kept.length) hd.store.set(key, kept); else hd.store.delete(key);

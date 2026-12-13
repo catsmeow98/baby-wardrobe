@@ -23,7 +23,8 @@ export function reminderFor(args: {
 }): ReminderKind | null {
   const { today, moveDate, hasGoals, goalsChanged, row } = args;
   if (!hasGoals) return !row?.snoozed_until || row.snoozed_until <= today ? 'set' : null;
-  if (!moveDate || daysBetween(today, moveDate) > 30) return null;
+  // Within a month: size dates come in whole months from today, and a month can be 31 days.
+  if (!moveDate || daysBetween(today, moveDate) > 31) return null;
   if (row?.reviewed_at) return null;
   if (goalsChanged && daysBetween(goalsChanged, today) < 14) return null;
   return 'review';
