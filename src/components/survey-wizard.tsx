@@ -292,6 +292,16 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
   // Each outfit question's rounds (see buildSteps): sizes answered together.
   const groupsFor = (occ: Occasion) => (a.groups ? normalizeGroups(a.groups[occ] ?? [], a.sizes) : undefined);
   const roundOf = (lead: number, occ: Occasion) => groupsFor(occ)?.find((g) => g[0] === lead);
+  /** The months a round of sizes covers, first size's start to last size's end: "Dec–May", or "All year". */
+  const roundMonths = (g: readonly number[]) => {
+    const f = winOf(g[0]);
+    const l = winOf(g[g.length - 1]);
+    if (l.endAge - f.startAge >= 12 || f.months === 'All year' || l.months === 'All year') return 'all year';
+    const short = (m: number) => MONTH_NAMES[m].slice(0, 3);
+    const a0 = f.monthIdx[0];
+    const a1 = l.monthIdx[l.monthIdx.length - 1];
+    return a0 === a1 ? short(a0) : `${short(a0)}–${short(a1)}`;
+  };
   /** The bold line on an outfit screen: one size with its ages and months, or the round's sizes. */
   const sizeLine = (lead: number, occ: Occasion) => {
     const g = roundOf(lead, occ);
@@ -509,7 +519,10 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
     } else {
       const title = occ === 'sleep' ? `What does ${who} wear to sleep?` : occ === 'day' ? `What does ${who} wear on a typical day?` : `What does ${who} wear for dressy outfits?`;
       const sizesTogether = Boolean(round && a.sizes.length > 1);
-      const sizesValue = round && sizesTogether ? (round.length === a.sizes.length ? 'All sizes' : round.map(displaySize).join(', ')) : sizeLine(size, occ);
+      // Collapsed, the sizes answered together and the whole stretch of months they are worn.
+      const sizesValue = round && sizesTogether
+        ? `${round.length === a.sizes.length ? 'All sizes' : round.map(displaySize).join(', ')} · worn ${roundMonths(round)}`
+        : sizeLine(size, occ);
       const comboName = (x: Combo) => (x.cats.length ? x.cats.map((k) => labels[k] ?? 'Item').join(' + ') : 'No pieces yet');
       const names = (ks: readonly string[]) => (ks.length ? ks.map((k) => labels[k] ?? 'Item').join(' + ') : 'Nothing');
       // Free (signed in): no weather swaps; an outfit is the same all year, and warm and cold outfits are separate outfits.
