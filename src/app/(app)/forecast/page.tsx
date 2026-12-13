@@ -14,6 +14,7 @@ import { addMeasurement, deleteMeasurement } from './actions';
 import { Initial } from '@/components/initial';
 import { initialOf } from '@/lib/household-data';
 import { ageText } from '@/lib/age-text';
+import { ordinal } from '@/lib/ordinal';
 
 export const metadata: Metadata = { title: 'Forecast' };
 
@@ -99,7 +100,7 @@ export default async function ForecastPage({ searchParams }: { searchParams: Pro
           <span className="flex flex-col">
             <span className="text-xs uppercase tracking-wide opacity-80">Now</span>
             <b className="font-display text-3xl">{nameOf(t.now)}</b>
-            <span className="text-sm opacity-85">{f.percentile}th percentile length</span>
+            <span className="text-sm opacity-85">{ordinal(f.percentile)} percentile length</span>
           </span>
           <span className="flex flex-col text-right">
             <span className="text-xs uppercase tracking-wide opacity-80">Next</span>
@@ -130,7 +131,7 @@ export default async function ForecastPage({ searchParams }: { searchParams: Pro
             <summary className="cursor-pointer font-bold text-accent">How to read this</summary>
             <div className="mt-2 flex flex-col gap-2 text-muted">
               <p>
-                Length is around the <b className="text-ink">{f.percentile}th percentile</b> on the {child.growth_reference} reference.{' '}
+                Length is around the <b className="text-ink">{ordinal(f.percentile)} percentile</b> on the {child.growth_reference} reference.{' '}
                 {t.next
                   ? <>On the standard chart, {child.name} is likely to move into <b className="text-ink">{nameOf(t.next.size)}</b> around <b className="text-ink">{month(t.next.date)}</b>.</>
                   : <>On the standard chart, {child.name} stays in <b className="text-ink">{nameOf(t.now)}</b> through {month(t.end)}.</>}

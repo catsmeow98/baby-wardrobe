@@ -40,6 +40,8 @@ export function buildSteps(sizes: readonly number[], opts: { hasLocation: boolea
 /** The screen to open on: the one asked for when it exists in this flow, otherwise the first. */
 export function startStepId(raw: unknown, steps: readonly FlowStep[]): string {
   const v = Array.isArray(raw) ? raw[0] : raw;
+  // Saved from the review page: back on the last screen, one Next from the review.
+  if (v === 'end') return steps[steps.length - 1].id;
   return steps.some((s) => s.id === v) ? (v as string) : steps[0].id;
 }
 

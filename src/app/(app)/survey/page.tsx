@@ -4,6 +4,7 @@ import { getContext } from '@/lib/context';
 import { FocusShell } from '@/components/focus-shell';
 import { SectionProgress } from '@/components/section-progress';
 import { FormMessage } from '@/components/form-message';
+import { ReviewExit } from '@/components/review-exit';
 import { GoalReview } from '@/components/goal-review';
 import { SurveyWizard } from '@/components/survey-wizard';
 import { btnCls, btnGhostCls } from '@/components/ui';
@@ -159,7 +160,10 @@ export default async function SurveyPage({ searchParams }: { searchParams: Promi
   return (
     <FocusShell wide>
       <div>
-        <p className="mb-1 text-sm"><Link className="text-accent underline" href={back}>← {backLabel}</Link></p>
+        <div className="mb-1 flex items-start justify-between gap-3">
+          <p className="text-sm"><Link className="text-accent underline" href={back}>← {backLabel}</Link></p>
+          {child && <ReviewExit params={qs} back={back} />}
+        </div>
         <div className="mb-3"><SectionProgress current="review" /></div>
         {whose}
         <h1 className="font-display text-2xl font-bold">Your suggested goals</h1>
