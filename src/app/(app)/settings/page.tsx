@@ -16,11 +16,10 @@ import { copySiblingGoals, createChild, deleteChild, updateChild } from '../chil
 import { searchPlaces, type Place } from '@/lib/weather';
 import { activeItems, doneWith } from '@/lib/outgrown';
 import { signOut } from '../../(auth)/actions';
-import { CHILD_COLORS, Initial, Swatch } from '@/components/initial';
+import { CHILD_COLORS, Initial } from '@/components/initial';
 import { clearLocation, cleanupPhotos, deleteAccount, deleteTag, keepChild, markOutgrown, renameTag, saveLocation, savePhotoSettings } from './actions';
 import { loadTags } from '@/lib/tags';
-import { WearsPills } from '@/components/wears-pills';
-import { AddChildFields } from '@/components/add-child-fields';
+import { ChildFields } from '@/components/child-fields';
 import { gapFor } from '@/lib/goal-gap-data';
 import { GoalGapCard } from '@/components/goal-gap-card';
 
@@ -233,7 +232,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
                       ['Size', size ? (sizeTo && sizeTo.id !== size.id ? `${sizeName(size)} to ${sizeName(sizeTo)}` : sizeName(size)) : 'Not set'],
                       ...(c.birth_date ? [['Born', niceDate(c.birth_date)] as [string, string]] : c.due_date ? [['Due', niceDate(c.due_date)] as [string, string]] : []),
                       ...(m ? [['Height', `${Math.round(m.inches * 4) / 4} in · ${niceDate(m.on)}`] as [string, string]] : []),
-                      ...(c.wears && c.wears !== 'any' ? [['Wears', `${c.wears === 'girl' ? 'Girl’s' : 'Boy’s'} and neutral`] as [string, string]] : []),
+                      ...(c.wears && c.wears !== 'any' ? [['Clothes', `${c.wears === 'girl' ? 'Girl’s' : 'Boy’s'} and neutral`] as [string, string]] : []),
                     ];
                     return (
                       <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
@@ -245,42 +244,9 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
                     <summary className={`${btnGhostCls} absolute right-3 top-3 cursor-pointer list-none`}>Edit</summary>
                     <form action={updateChild} className="mt-2 flex flex-col gap-2">
                       <input type="hidden" name="id" value={c.id} />
-                      <label className={labelCls}>Name<input className={inputCls} name="name" defaultValue={c.name} maxLength={80} required /></label>
-                      <div className="grid grid-cols-2 gap-2">
-                        <label className={labelCls}>Current size
-                          <select className={inputCls} name="currentSizeId" defaultValue={c.current_size_id ?? ''}>
-                            <option value="">Not set</option>
-                            {ctx.sizes.map((s) => <option key={s.id} value={s.id}>{sizeName(s)}</option>)}
-                          </select>
-                        </label>
-                        <label className={labelCls}>Up to (optional)
-                          <select className={inputCls} name="currentSizeToId" defaultValue={c.current_size_to_id ?? ''}>
-                            <option value="">Just this size</option>
-                            {ctx.sizes.map((s) => <option key={s.id} value={s.id}>{sizeName(s)}</option>)}
-                          </select>
-                        </label>
-                      </div>
-                      <p className="-mt-1 text-xs text-muted">Between sizes? Set &quot;Up to&quot;: clothes in any size from the first to the second count as fitting now.</p>
-                      <div className="grid grid-cols-2 gap-2">
-                        <label className={labelCls}>Birth date<input className={inputCls} type="date" name="birthDate" defaultValue={c.birth_date ?? ''} /></label>
-                        <label className={labelCls}>Due date (not born yet)<input className={inputCls} type="date" name="dueDate" defaultValue={c.due_date ?? ''} /></label>
-                      </div>
-<fieldset className="flex flex-col gap-1.5"><legend className="text-sm font-medium">Color</legend>
-                        <div className="flex flex-wrap gap-1.5">
-                          {CHILD_COLORS.map(([v, l]) => (
-                            <label key={v} title={l} className="flex size-9 cursor-pointer items-center justify-center rounded-full border-2 border-transparent has-[:checked]:border-accent has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-accent">
-                              <input type="radio" name="color" value={v} aria-label={l} defaultChecked={(ctx.toneOf.get(c.id) ?? 'sage') === v} className="sr-only" /><Swatch tone={v} />
-                            </label>
-                          ))}
-                        </div>
-                      </fieldset>
-                      <WearsPills name="wears" defaultValue={c.wears ?? 'any'} />
-                      <label className={labelCls}>Growth chart (for forecasts)
-                        <select className={inputCls} name="growthReference" defaultValue={c.growth_reference ?? ''} required>
-                          <option value="" disabled>Choose one</option><option value="girls">Girls</option><option value="boys">Boys</option>
-                        </select>
-                      </label>
-                      <div><button className={btnCls} type="submit">Save changes</button></div>
+                      <ChildFields sizes={ctx.sizes.map((z) => ({ id: z.id, name: sizeName(z) }))} defaultColor={ctx.toneOf.get(c.id) ?? 'sage'} today={todayIso()}
+                        initial={{ name: c.name, birthDate: c.birth_date ?? '', dueDate: c.due_date ?? '', gender: c.growth_reference === 'girls' ? 'girl' : c.growth_reference === 'boys' ? 'boy' : '', wears: c.wears ?? 'any', sizeId: c.current_size_id ?? '', sizeToId: c.current_size_to_id ?? '' }} />
+                      <div><button className={`${btnCls} w-full justify-center`} type="submit">Save changes</button></div>
                     </form>
                     <form action={deleteChild} className="mt-4 flex flex-col gap-2 border-t border-line pt-3">
                       <input type="hidden" name="id" value={c.id} />
@@ -307,7 +273,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
               <input type="hidden" name="next" value={dest} />
               {dest && <p className="text-sm text-muted">After you add them, you will go straight back to your suggestions.</p>}
               {error && add === '1' && <p role="alert" className="text-sm text-bad">{error}</p>}
-              <AddChildFields sizes={ctx.sizes.map((z) => ({ id: z.id, name: sizeName(z) }))} defaultColor={CHILD_COLORS[ctx.children.length % CHILD_COLORS.length][0]} today={todayIso()} />
+              <ChildFields sizes={ctx.sizes.map((z) => ({ id: z.id, name: sizeName(z) }))} defaultColor={CHILD_COLORS[ctx.children.length % CHILD_COLORS.length][0]} today={todayIso()} />
               {/* Always in reach, above the phone's own buttons. */}
               <div className="sticky bottom-[calc(-2rem-var(--safe-bottom))] -mx-4 -mb-[calc(2rem+var(--safe-bottom))] border-t border-line bg-bg px-4 pb-[calc(2.75rem+var(--safe-bottom))] pt-3"><button className={`${btnCls} w-full justify-center`} type="submit">Add child</button></div>
             </form>

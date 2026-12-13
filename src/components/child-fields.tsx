@@ -7,18 +7,23 @@ import { inputCls, labelCls } from './ui';
 const seg = (on: boolean) => `rounded-lg py-2 text-sm ${on ? 'bg-surface font-extrabold shadow-sm' : 'text-muted'}`;
 
 /**
- * Add a child, on one short screen: name (with their colour beside it), born or due and one date, gender (which picks the
+ * A child's details, for adding one or editing one, on one short screen: name (with their colour beside it), born or due and one date, gender (which picks the
  * growth chart and which clothes count), an optional length, then three rows that open in place: size now (from the birth
- * date unless picked), clothes that count, and colour.
+ * date unless picked; editing adds "up to"), clothes that count, and colour. Editing leaves out the length (measurements
+ * have their own list).
  */
-export function AddChildFields({ sizes, defaultColor, today }: { sizes: { id: string; name: string }[]; defaultColor: string; today: string }) {
-  const [name, setName] = useState('');
-  const [due, setDue] = useState(false);
-  const [gender, setGender] = useState<'girl' | 'boy' | ''>('');
-  const [girls, setGirls] = useState(true);
-  const [boys, setBoys] = useState(true);
-  const [wearsTouched, setWearsTouched] = useState(false);
-  const [size, setSize] = useState('');
+export interface ChildInitial { name: string; birthDate: string; dueDate: string; gender: 'girl' | 'boy' | ''; wears: string; sizeId: string; sizeToId: string }
+
+export function ChildFields({ sizes, defaultColor, today, initial }: { sizes: { id: string; name: string }[]; defaultColor: string; today: string; initial?: ChildInitial }) {
+  const editing = Boolean(initial);
+  const [name, setName] = useState(initial?.name ?? '');
+  const [due, setDue] = useState(Boolean(initial && !initial.birthDate && initial.dueDate));
+  const [gender, setGender] = useState<'girl' | 'boy' | ''>(initial?.gender ?? '');
+  const [girls, setGirls] = useState((initial?.wears ?? 'any') !== 'boy');
+  const [boys, setBoys] = useState((initial?.wears ?? 'any') !== 'girl');
+  const [wearsTouched, setWearsTouched] = useState(editing);
+  const [size, setSize] = useState(initial?.sizeId ?? '');
+  const [sizeTo, setSizeTo] = useState(initial?.sizeToId ?? '');
   const [color, setColor] = useState(defaultColor);
   const [open, setOpen] = useState<'size' | 'wears' | 'color' | null>(null);
   const pickGender = (g: 'girl' | 'boy') => {
@@ -54,12 +59,13 @@ export function AddChildFields({ sizes, defaultColor, today }: { sizes: { id: st
           <button type="button" role="radio" aria-checked={due} className={seg(due)} onClick={() => setDue(true)}>Due</button>
         </div>
         <label className={labelCls}>{due ? 'Due date' : 'Birth date'}
-          <input key={due ? 'due' : 'birth'} className={inputCls} type="date" name={due ? 'dueDate' : 'birthDate'} max={due ? undefined : today} min={due ? today : undefined} />
+          <input key={due ? 'due' : 'birth'} className={inputCls} type="date" name={due ? 'dueDate' : 'birthDate'} max={due ? undefined : today} min={due && !editing ? today : undefined}
+            defaultValue={due ? initial?.dueDate : initial?.birthDate} />
         </label>
       </div>
 
       <div className="flex flex-col gap-1.5">
-        <span className="text-sm font-medium" id="gender-label">Gender</span>
+        <span className="text-sm font-medium">Gender</span>
         {/* Required: it picks the growth chart. */}
         <div className="grid grid-cols-2 gap-1 rounded-xl bg-line/60 p-1">
           {(['girl', 'boy'] as const).map((g) => (
@@ -72,20 +78,30 @@ export function AddChildFields({ sizes, defaultColor, today }: { sizes: { id: st
         <span className="text-xs text-muted">Picks their growth chart for the size forecast.</span>
       </div>
 
-      <fieldset className="flex flex-col gap-1.5">
+      {!editing && <fieldset className="flex flex-col gap-1.5">
         <legend className="mb-1.5 text-sm font-medium">Latest length <span className="font-normal text-muted">· optional</span></legend>
         <div className="grid grid-cols-2 gap-3">
           <input className={inputCls} type="number" name="length" min={10} max={60} step={0.25} inputMode="decimal" placeholder="Inches" aria-label="Inches" />
           <input className={inputCls} type="date" name="measuredOn" defaultValue={today} max={today} aria-label="Measured on" />
         </div>
-      </fieldset>
+      </fieldset>}
 
       <div className="rounded-xl border border-line bg-surface px-3">
-        {row('size', 'Size now', size ? sizes.find((s) => s.id === size)?.name : due ? 'Not born yet' : 'From birth date',
-          <select className={inputCls} name="currentSizeId" value={size} onChange={(e) => setSize(e.target.value)} aria-label="Size now">
-            <option value="">Work it out from the birth date</option>
-            {sizes.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-          </select>)}
+        {row('size', 'Size now', size ? `${sizes.find((s) => s.id === size)?.name ?? ''}${sizeTo && sizeTo !== size ? ` to ${sizes.find((s) => s.id === sizeTo)?.name ?? ''}` : ''}` : due ? 'Not born yet' : 'From birth date',
+          <div className="flex flex-col gap-2">
+            <select className={inputCls} name="currentSizeId" value={size} onChange={(e) => setSize(e.target.value)} aria-label="Size now">
+              <option value="">Work it out from the birth date</option>
+              {sizes.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+            </select>
+            {editing && size && (
+              <label className={labelCls}>Between sizes? Up to
+                <select className={inputCls} name="currentSizeToId" value={sizeTo} onChange={(e) => setSizeTo(e.target.value)}>
+                  <option value="">Just this size</option>
+                  {sizes.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                </select>
+              </label>
+            )}
+          </div>)}
         {row('wears', 'Clothes that count', wearsText,
           <>
             <input type="hidden" name="wears" value={wears} />
