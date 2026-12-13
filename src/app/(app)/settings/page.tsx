@@ -240,20 +240,21 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
                       </dl>
                     );
                   })()}
-                  <details className="group text-sm">
-                    <summary className={`${btnGhostCls} absolute right-3 top-3 cursor-pointer list-none`}>Edit</summary>
-                    <form action={updateChild} className="mt-2 flex flex-col gap-2">
+                  <span className="absolute right-3 top-3">
+                  <PopupSheet label={`Edit ${c.name}`} button="Edit" buttonClass={btnGhostCls}>
+                    <form action={updateChild} className="flex flex-col gap-4">
                       <input type="hidden" name="id" value={c.id} />
                       <ChildFields sizes={ctx.sizes.map((z) => ({ id: z.id, name: sizeName(z) }))} defaultColor={ctx.toneOf.get(c.id) ?? 'sage'} today={todayIso()}
                         initial={{ name: c.name, birthDate: c.birth_date ?? '', dueDate: c.due_date ?? '', gender: c.growth_reference === 'girls' ? 'girl' : c.growth_reference === 'boys' ? 'boy' : '', wears: c.wears ?? 'any', sizeId: c.current_size_id ?? '', sizeToId: c.current_size_to_id ?? '' }} />
-                      <div><button className={`${btnCls} w-full justify-center`} type="submit">Save changes</button></div>
+                      <div className="sticky bottom-[calc(-2rem-var(--safe-bottom))] -mx-4 border-t border-line bg-bg px-4 pb-[calc(0.75rem)] pt-3"><button className={`${btnCls} w-full justify-center`} type="submit">Save changes</button></div>
                     </form>
-                    <form action={deleteChild} className="mt-4 flex flex-col gap-2 border-t border-line pt-3">
+                    <form action={deleteChild} className="flex flex-col gap-2 border-t border-line pt-3 text-sm">
                       <input type="hidden" name="id" value={c.id} />
                       <p className="max-w-xs text-muted">This deletes {c.name}&apos;s goals and measurements. Clothes and orders stay in your closet. It cannot be undone.</p>
                       <button className="rounded-lg bg-bad-soft px-3 py-1.5 font-bold text-bad" type="submit">Delete {c.name}</button>
                     </form>
-                  </details>
+                  </PopupSheet>
+                  </span>
                 </li>
               );
             })}
