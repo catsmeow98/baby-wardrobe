@@ -67,7 +67,7 @@ export function GroupPick() {
  * how many are in the cart. A bar at the bottom shows the cart; Check out opens it, where everything can be marked bought
  * and received, or ordered. The cart is kept on this device only, one per child.
  */
-export function NeedsCart({ childId, legacyIds = [], list, types, sizeLabels, monthsBy = {}, nowBy, filters, allSizes, currentSize, mode = 'shop', initialChip = '' }: {
+export function NeedsCart({ childId, legacyIds = [], list, types, sizeLabels, monthsBy = {}, nowBy, filters, allSizes, currentSize, mode = 'shop', initialChip = '', onlyChild }: {
   /** Whose cart: the household's (the account id). */
   childId: string;
   /** Older per-child carts on this device, merged into this one the first time. */
@@ -89,6 +89,8 @@ export function NeedsCart({ childId, legacyIds = [], list, types, sizeLabels, mo
   /** Every size in order, for adding something not on the list. */
   allSizes: { sizeId: string; label: string }[];
   currentSize: number | null;
+  /** With one child: who the goals are for, named in the item panel. */
+  onlyChild?: { initial: string; name: string; tone: number | string };
 }) {
   // By size or by item, remembered on this device.
   const [group, setGroup] = useState<'size' | 'item'>('size');
@@ -522,7 +524,7 @@ export function NeedsCart({ childId, legacyIds = [], list, types, sizeLabels, mo
             if (members.length <= 1) {
               // One child (or a goal for the whole household): just the goal.
               const m = members[0];
-              const who = m?.who ?? row.who;
+              const who = m?.who ?? row.who ?? onlyChild;
               const target = m ? (m.tracked ? m.goal : null) : row.tracked === false ? null : row.goal;
               return (
                 <div className="flex flex-col rounded-xl border border-line bg-surface">

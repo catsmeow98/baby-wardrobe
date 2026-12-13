@@ -288,6 +288,7 @@ export default async function ShoppingPage({ searchParams }: { searchParams: Pro
           childId={ctx.user.id}
           legacyIds={ctx.children.map((c) => c.id)}
           currentSize={ctx.currentSize}
+          onlyChild={!many && ctx.children[0] ? { initial: initialOf(ctx.children[0].name), name: ctx.children[0].name, tone: ctx.toneOf.get(ctx.children[0].id) ?? 0 } : undefined}
           types={Object.fromEntries(ctx.categories.map((c) => [c.id, { name: c.name, icon: iconForType(c), group: c.grp }]))}
           sizeLabels={Object.fromEntries(ctx.sizes.map((z) => [z.id, !many && months[z.sort_order] ? `${sizeName(z)} · ${months[z.sort_order]}` : sizeName(z)]))}
           monthsBy={monthsBy}
