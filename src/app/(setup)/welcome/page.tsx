@@ -3,12 +3,18 @@ import Link from 'next/link';
 import { getContext } from '@/lib/context';
 import { loadSetupFacts } from '@/lib/setup-data';
 import { todayIso } from '@/lib/forecast-data';
-import { sizeName, type SizeRow } from '@/lib/db';
+import { sizeName } from '@/lib/db';
 import { searchPlaces, type Place } from '@/lib/weather';
 import { STEP_ORDER, STEP_TITLE, STEP_WHY, TASK_STEPS, neighbours, parseStep, setupState, stepFraction, stepPath, type StepId, type TaskStep } from '@/lib/setup';
 import { FormMessage } from '@/components/form-message';
 import { btnCls, btnGhostCls, inputCls, labelCls } from '@/components/ui';
-import { addWelcomeChild, addWelcomeMeasurement, editWelcomeChild, saveWelcomeLocation } from './actions';
+import { addWelcomeMeasurement, saveWelcomeLocation } from './actions';
+import { createChild, updateChild } from '@/app/(app)/children/actions';
+import { ChildFields } from '@/components/child-fields';
+import { PopupSheet } from '@/components/popup-sheet';
+import { CHILD_COLORS, Initial } from '@/components/initial';
+import { initialOf } from '@/lib/household-data';
+import { Crown, PremiumLock } from '@/components/premium';
 
 export const metadata: Metadata = { title: 'Set up' };
 
@@ -47,6 +53,7 @@ export default async function WelcomePage({ searchParams }: { searchParams: Prom
   const { prev, next } = neighbours(step);
   const index = STEP_ORDER.indexOf(step);
   const bySize = new Map(ctx.sizes.map((s) => [s.id, s]));
+  const sizeOpts = ctx.sizes.map((z) => ({ id: z.id, name: sizeName(z) }));
   const nextOpen: StepId = next ?? 'closet';
   // The label on a step's Next button: it reads "Skip" when the step has nothing saved yet.
   const nextLabel = (done: boolean) => (done ? 'Next' : 'Skip');
@@ -162,52 +169,49 @@ export default async function WelcomePage({ searchParams }: { searchParams: Prom
               {ctx.children.map((c) => {
                 const size = c.current_size_id ? bySize.get(c.current_size_id) : undefined;
                 return (
-                  <li key={c.id} className="rounded-xl border border-line bg-surface p-3">
-                    <p className="font-bold">{c.name}</p>
-                    <p className="text-sm text-muted">{size ? `Size ${sizeName(size)}` : 'Size not set'}{c.birth_date ? ` · born ${c.birth_date}` : ''}{c.growth_reference ? ` · ${c.growth_reference} growth chart` : ''}</p>
-                    <details className="mt-2 text-sm">
-                      <summary className={`${btnGhostCls} cursor-pointer list-none`}>Edit</summary>
-                      <form action={editWelcomeChild} className="mt-2 flex flex-col gap-3">
+                  <li key={c.id} className="flex items-center justify-between gap-3 rounded-xl border border-line bg-surface p-3">
+                    <span className="flex min-w-0 items-center gap-2.5">
+                      <Initial letter={initialOf(c.name)} name={c.name} tone={ctx.toneOf.get(c.id)} size="md" />
+                      <span className="min-w-0">
+                        <b className="block">{c.name}</b>
+                        <span className="text-sm text-muted">{[size ? sizeName(size) : null, c.birth_date ? `born ${c.birth_date}` : c.due_date ? `due ${c.due_date}` : null].filter(Boolean).join(' · ') || 'Details not set'}</span>
+                      </span>
+                    </span>
+                    <PopupSheet label={`Edit ${c.name}`} button="Edit" buttonClass={btnGhostCls}>
+                      <form action={updateChild} className="flex flex-col gap-4">
                         <input type="hidden" name="id" value={c.id} />
-                        <label className={labelCls}>Name<input className={inputCls} name="name" defaultValue={c.name} maxLength={80} required /></label>
-                        <label className={labelCls}>Birth date<input className={inputCls} type="date" name="birthDate" defaultValue={c.birth_date ?? ''} /></label>
-                        <label className={labelCls}>Growth chart
-                          <select className={inputCls} name="growthReference" defaultValue={c.growth_reference ?? ''}>
-                            <option value="">Not set</option><option value="girls">Girls</option><option value="boys">Boys</option>
-                          </select>
-                        </label>
-                        <label className={labelCls}>Current size
-                          <select className={inputCls} name="currentSizeId" defaultValue={c.current_size_id ?? ''}>
-                            <option value="">Not set</option>
-                            {ctx.sizes.map((s) => <option key={s.id} value={s.id}>{sizeName(s)}</option>)}
-                          </select>
-                        </label>
-                        <div><button className={btnCls} type="submit">Save changes</button></div>
+                        <input type="hidden" name="next" value="/welcome?step=child" />
+                        <ChildFields sizes={sizeOpts} defaultColor={ctx.toneOf.get(c.id) ?? 'sage'} today={todayIso()}
+                          initial={{ name: c.name, birthDate: c.birth_date ?? '', dueDate: c.due_date ?? '', gender: c.growth_reference === 'girls' ? 'girl' : c.growth_reference === 'boys' ? 'boy' : '', wears: c.wears ?? 'any', sizeId: c.current_size_id ?? '', sizeToId: c.current_size_to_id ?? '' }} />
+                        <button className={`${btnCls} w-full justify-center`} type="submit">Save changes</button>
                       </form>
-                    </details>
+                    </PopupSheet>
                   </li>
                 );
               })}
             </ul>
           )}
           {ctx.children.length === 0 ? (
-            <form id="step-form" action={addWelcomeChild} className="flex flex-col gap-4">
-              <ChildFields sizes={ctx.sizes} />
+            <form id="step-form" action={createChild} className="flex flex-col gap-4">
+              {/* Trial and Premium stay here to add another child; Free goes on. */}
+              <input type="hidden" name="next" value={ctx.plan.premium ? '/welcome?step=child' : stepPath(next ?? 'goals')} />
+              <ChildFields sizes={sizeOpts} defaultColor={CHILD_COLORS[0][0]} today={todayIso()} />
             </form>
-          ) : (
-            <details className="rounded-xl border border-line bg-surface p-3">
-              <summary className="cursor-pointer font-bold">Add another child</summary>
-              <form action={addWelcomeChild} className="mt-3 flex flex-col gap-4">
-                <input type="hidden" name="again" value="1" />
-                <ChildFields sizes={ctx.sizes} />
-                <div><button className={btnCls} type="submit">Add child</button></div>
+          ) : ctx.plan.premium ? (
+            <PopupSheet label="Add another child" button="+ Add another child" buttonClass={`${btnGhostCls} self-start`}>
+              <form action={createChild} className="flex flex-col gap-4">
+                <input type="hidden" name="next" value="/welcome?step=child" />
+                <ChildFields sizes={sizeOpts} defaultColor={CHILD_COLORS[ctx.children.length % CHILD_COLORS.length][0]} today={todayIso()} />
+                <button className={`${btnCls} w-full justify-center`} type="submit">Add child</button>
               </form>
-            </details>
+            </PopupSheet>
+          ) : (
+            <PremiumLock title="More children" what="Plan for every child: twins, siblings and hand-downs, with goals for each." className={`${btnGhostCls} self-start inline-flex items-center gap-1.5`}>+ Add another child <Crown /></PremiumLock>
           )}
           <Bar
             back={prev}
             skip={ctx.children.length === 0 ? next : null}
-            next={ctx.children.length === 0 ? { label: 'Save and continue', formId: 'step-form' } : { label: 'Next', href: stepPath(nextOpen) }}
+            next={ctx.children.length === 0 ? { label: ctx.plan.premium ? 'Save' : 'Save and continue', formId: 'step-form' } : { label: 'Next', href: stepPath(nextOpen) }}
           />
         </>
       )}
@@ -275,49 +279,12 @@ export default async function WelcomePage({ searchParams }: { searchParams: Prom
       {step === 'closet' && (
         <>
           <h1 className="font-display text-2xl font-bold">Add what you have</h1>
-          <Why step="closet" />
-          <ul className="flex flex-col gap-3">
-            <li className="flex flex-col gap-1 rounded-xl border border-line bg-surface p-3">
-              <b>Add items</b>
-              <span className="text-sm text-muted">Snap or choose a photo of each item (or skip the photo), then go through them one at a time: item type, size and tags. A pile of similar clothes, such as ten pairs of socks, goes in as one entry with a quantity.</span>
-              <Link href="/closet/bulk" className={`${btnGhostCls} self-start`}>Add items</Link>
-            </li>
-            <li className="flex flex-col gap-1 rounded-xl border border-line bg-surface p-3">
-              <b>Photos</b>
-              <span className="text-sm text-muted">Photos help you find things fast. The background is removed on your device so the item stands out, and you can turn that off in Account.</span>
-            </li>
-          </ul>
+          <p className="text-muted">Snap a photo of each piece, or skip photos. Ten pairs of socks? One entry with a quantity.</p>
+          <Link href="/closet/bulk" className={`${btnCls} self-start`}>Add items</Link>
           {facts.items > 0 && <p className="text-sm text-muted">Your closet already has items.</p>}
           <Bar back={prev} next={{ label: 'Go to my dashboard', href: '/dashboard' }} />
         </>
       )}
-    </>
-  );
-}
-
-function ChildFields({ sizes }: { sizes: SizeRow[] }) {
-  return (
-    <>
-      <label className={labelCls}>Name
-        <input className={inputCls} name="name" maxLength={80} required />
-      </label>
-      <label className={labelCls}>Birth date, or due date
-        <input className={inputCls} type="date" name="birthDate" />
-        <span className="text-xs">Used for size forecasts.</span>
-      </label>
-      <label className={labelCls}>Growth chart
-        <select className={inputCls} name="growthReference" defaultValue="">
-          <option value="">Not set</option><option value="girls">Girls</option><option value="boys">Boys</option>
-        </select>
-        <span className="text-xs">Picks which published growth curve the forecast compares against.</span>
-      </label>
-      <label className={labelCls}>Current size
-        <select className={inputCls} name="currentSizeId" defaultValue="">
-          <option value="">Not set</option>
-          {sizes.map((s) => <option key={s.id} value={s.id}>{sizeName(s)}</option>)}
-        </select>
-        <span className="text-xs">Used to skip sizes already outgrown in the goal survey.</span>
-      </label>
     </>
   );
 }

@@ -4,7 +4,6 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
 import { getContext } from '@/lib/context';
-import { childSchema } from '@/lib/validation/children';
 import { todayIso } from '@/lib/forecast-data';
 import { fetchMonthClasses } from '@/lib/weather';
 import { stepPath, type StepId } from '@/lib/setup';
@@ -48,55 +47,6 @@ export async function saveWelcomeLocation(formData: FormData) {
   return to('location', { ok: `Location set to ${p.data.label}.` });
 }
 
-const childFields = (formData: FormData) =>
-  childSchema.safeParse({
-    name: formData.get('name'),
-    birthDate: formData.get('birthDate'),
-    currentSizeId: formData.get('currentSizeId'),
-    growthReference: formData.get('growthReference'),
-  });
-
-/** Adds a child. "again" stays on the screen to add another, otherwise on to the measurement. */
-export async function addWelcomeChild(formData: FormData) {
-  const parsed = childFields(formData);
-  if (!parsed.success) return to('child', { error: parsed.error.issues[0].message });
-  const ctx = await getContext();
-  const { error } = await ctx.supabase.from('children').insert({
-    name: parsed.data.name,
-    birth_date: parsed.data.birthDate ?? null,
-    current_size_id: parsed.data.currentSizeId ?? null,
-    growth_reference: parsed.data.growthReference ?? null,
-  });
-  if (error) return to('child', { error: 'We could not save that. Check the size and try again.' });
-  refresh();
-  return formData.get('again') ? to('child', { ok: `${parsed.data.name} was added.` }) : to('measure');
-}
-
-export async function editWelcomeChild(formData: FormData) {
-  const id = z.string().uuid().safeParse(formData.get('id'));
-  const parsed = childFields(formData);
-  if (!id.success) return to('child', { error: 'That child could not be found.' });
-  if (!parsed.success) return to('child', { error: parsed.error.issues[0].message });
-  const ctx = await getContext();
-  // This form sets only the bottom size. Keep an "up to" size set on the Account page while it is still above the bottom.
-  const was = ctx.children.find((c) => c.id === id.data);
-  const fromO = parsed.data.currentSizeId ? ctx.orderOf.get(parsed.data.currentSizeId) : undefined;
-  const toO = was?.current_size_to_id ? ctx.orderOf.get(was.current_size_to_id) : undefined;
-  const keepTo = fromO !== undefined && toO !== undefined && toO > fromO;
-  const { error } = await ctx.supabase
-    .from('children')
-    .update({
-      name: parsed.data.name,
-      birth_date: parsed.data.birthDate ?? null,
-      current_size_id: parsed.data.currentSizeId ?? null,
-      ...(keepTo ? {} : { current_size_to_id: null }),
-      growth_reference: parsed.data.growthReference ?? null,
-    })
-    .eq('id', id.data);
-  if (error) return to('child', { error: 'We could not save those changes. Try again.' });
-  refresh();
-  return to('child', { ok: 'Saved.' });
-}
 
 /** Adds a length for one child. The same checks as the Forecast page, for any of the person's children. */
 export async function addWelcomeMeasurement(formData: FormData) {
