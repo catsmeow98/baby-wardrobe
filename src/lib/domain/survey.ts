@@ -243,6 +243,30 @@ export function usualCold(cats: readonly ItemKey[], occ: Occasion): ItemKey[] {
 /** An outfit as worn in cool and cold months. */
 export const coldOf = (x: Combo, occ: Occasion): ItemKey[] => x.cold ?? usualCold(x.cats, occ);
 
+/** Half as many days, for an outfit split into a warm and a cold one (together they cover the same week). */
+const HALF_FREQ: Record<Freq, Freq> = { lt1: 'lt1', '1-2': '1-2', '3-4': '1-2', '5-6': '3-4', '7': '3-4' };
+
+/**
+ * Without weather swaps (Free, the public calculator), typical outfits follow the weather a size is worn in: warm months
+ * only, the warm pieces; cold months only, the cold pieces; both, one of each at half the days. Every outfit is then the
+ * same all year (cold = its own pieces).
+ */
+export function stageForWeather(st: StageAnswers, warm: boolean, cold: boolean): StageAnswers {
+  const fit = (occ: Occasion) => st[occ].flatMap((x): Combo[] => {
+    const c = coldOf(x, occ);
+    if (samePieces(c, x.cats) || !cold) return [{ ...x, cold: [...x.cats] }];
+    if (!warm) return [{ cats: [...c], freq: x.freq, cold: [...c] }];
+    return [{ cats: [...x.cats], freq: HALF_FREQ[x.freq], cold: [...x.cats] }, { cats: [...c], freq: HALF_FREQ[x.freq], cold: [...c] }];
+  }).slice(0, MAX_COMBOS);
+  return { ...st, sleep: fit('sleep'), day: fit('day'), dressy: fit('dressy') };
+}
+
+/** The kinds of weather in these months: warm (or mild) and cold (cool, cold or mild). */
+export function weatherKinds(monthIdx: readonly number[], hot = false, cold = false, table?: readonly MonthClass[] | null): { warm: boolean; cold: boolean } {
+  const k = monthIdx.map((m) => monthClass(m, hot, cold, table));
+  return { warm: k.some((x) => x === 'warm' || x === 'mild'), cold: k.some((x) => x === 'cool' || x === 'cold' || x === 'mild') };
+}
+
 /**
  * Free plan: no weather swaps, automatic or chosen. Every outfit counts the same pieces in every month; warm and cold outfits
  * are separate outfits the person adds.

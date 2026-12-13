@@ -5,7 +5,7 @@ import { ShoppingListCards } from '@/components/shopping-list-cards';
 import { PrintSheet } from '@/components/print-sheet';
 import { btnCls, btnGhostCls, inputCls } from '@/components/ui';
 import { ShoppingListSample } from '@/components/samples';
-import { SURVEY_SIZES, typicalGroups, answersToParams, defaultGearOptions, defaultOptions, displaySize, forecast, moveAnswers, parseAnswers, seasonForSize, shortNotes, simplifyRows, sizeSpans, suggestAll, transition, windowFromDates, type Sex } from '@/lib/domain';
+import { SURVEY_SIZES, typicalGroups, answersToParams, defaultGearOptions, defaultOptions, displaySize, forecast, moveAnswers, parseAnswers, seasonForSize, shortNotes, simplifyRows, sizeSpans, suggestAll, transition, windowFromDates, sizeWindow, stageForWeather, weatherKinds, withoutSwaps, type Sex } from '@/lib/domain';
 
 export const metadata: Metadata = {
   title: 'How many baby clothes do you need?',
@@ -66,7 +66,13 @@ export default async function CalculatorPage({ searchParams }: { searchParams: P
   // Tailoring starts from the same and can change it.
   const typical = first(sp.touched) === undefined;
   if (typical) for (const s of answers.sizes) answers.stages[s] = { ...answers.stages[s], gear: ['jacket'] };
-  const counted = suggestAll(answers, answers.sizes, (size) => windows[size]?.season ?? seasonForSize(answers.birthMonth, size), (size) => windows[size]);
+  // No weather swaps here (as on Free): typical outfits follow the months each size is worn instead (warm pieces, cold
+  // pieces, or one of each), and every outfit counts the same pieces all year.
+  if (typical) for (const s of answers.sizes) {
+    const k = weatherKinds((windows[s] ?? sizeWindow(answers.birthMonth, s)).monthIdx);
+    answers.stages[s] = stageForWeather(answers.stages[s], k.warm, k.cold);
+  }
+  const counted = suggestAll(withoutSwaps(answers), answers.sizes, (size) => windows[size]?.season ?? seasonForSize(answers.birthMonth, size), (size) => windows[size]);
   // Short notes either way; until it's tailored, bodysuits, tops, pants or shorts and a dressy outfit are one line each.
   const results = counted.map(typical ? simplifyRows : shortNotes);
 

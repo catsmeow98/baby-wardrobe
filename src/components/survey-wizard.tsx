@@ -6,7 +6,7 @@ import { Crown, PremiumLock } from '@/components/premium';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
-  CHANGES, FREQ, FREQ_KEYS, MONTH_NAMES, PJ_CHANGE, SPARE, SURVEY_SIZES, answersToParams, coldOf, samePieces, partText, typicalGroups, copyPart, weekCover, defaultAnswers, defaultSizes, displaySize, laterSizes, monthClass, normalizeGroups, sizeWindow, suggestGear, typicalFor,
+  CHANGES, FREQ, FREQ_KEYS, MONTH_NAMES, PJ_CHANGE, SPARE, SURVEY_SIZES, answersToParams, coldOf, samePieces, partText, typicalGroups, copyPart, weekCover, defaultAnswers, defaultSizes, displaySize, laterSizes, monthClass, normalizeGroups, sizeWindow, suggestGear, typicalFor, stageForWeather, weatherKinds,
   type Answers, type ChangesKey, type Combo, type Freq, type Occasion, type PickOption, type PjKey, type SizeWindow, type SpareKey, type StageAnswers, type MonthClass,
   windowLabel,
 } from '@/lib/domain';
@@ -124,9 +124,25 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
   back: string;
 }) {
   const router = useRouter();
+  // Free and the public calculator: no weather swaps. Typical outfits then follow each size's weather instead.
+  const noSwapsAll = !premium || publicList !== undefined;
+  const kindsOf = (size: number, ans: Answers) =>
+    weatherKinds((windows[size] ?? sizeWindow(ans.birthMonth, size)).monthIdx, ans.hot, ans.cold, monthClasses);
+  /** The typical answers for a size: as they are, or (no swaps) fitted to the size's weather. */
+  const typicalStage = (size: number, ans: Answers): StageAnswers => {
+    if (!noSwapsAll) return typicalFor(size);
+    const k = kindsOf(size, ans);
+    return stageForWeather(typicalFor(size), k.warm, k.cold);
+  };
+  const byWeather = (ans: Answers): Answers => {
+    if (!noSwapsAll) return ans;
+    const stages = { ...ans.stages };
+    for (const size of ans.sizes) { const k = kindsOf(size, ans); stages[size] = stageForWeather(stages[size], k.warm, k.cold); }
+    return { ...ans, stages };
+  };
   /** Typical answers for these sizes, with each size's seasonal clothes suggested. */
   const typicalAnswers = (birthMonth: number, sizes: readonly number[]): Answers => {
-    const t = defaultAnswers(birthMonth, sizes);
+    const t = byWeather(defaultAnswers(birthMonth, sizes));
     for (const sz of SURVEY_SIZES) {
       const w = windows[sz] ?? sizeWindow(birthMonth, sz);
       t.stages[sz] = { ...t.stages[sz], gear: suggestGear(w.monthIdx, sz, t.hot, t.cold, monthClasses).filter((k) => gearOptions.some((o) => o.key === k)).slice(0, MAX_GEAR) };
@@ -143,7 +159,7 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
       const sugg = suggestGear(w.monthIdx, sz, initial.hot, initial.cold, monthClasses).filter((k) => gearOptions.some((o) => o.key === k));
       stages[sz] = { ...stages[sz], gear: [...new Set([...(reseason ? [] : stages[sz].gear), ...sugg])].slice(0, MAX_GEAR) };
     }
-    return { ...initial, stages };
+    return reseason ? { ...initial, stages } : byWeather({ ...initial, stages });
   });
   const fixedSizes = publicList !== undefined;
   const steps = useMemo(() => buildSteps(a.sizes, { hasLocation: Boolean(monthClasses), groups: a.groups, fixedSizes }), [a.sizes, a.groups, monthClasses, fixedSizes]);
@@ -311,7 +327,7 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
       if (laterMove) stages[laterMove[1]] = take(stages[laterMove[1]], cur.stages[laterMove[0]]);
       if (newLead !== lead) {
         stages[newLead] = take(stages[newLead], cur.stages[lead]);
-        if (!gs[i].includes(lead)) stages[lead] = take(stages[lead], typicalFor(lead));
+        if (!gs[i].includes(lead)) stages[lead] = take(stages[lead], typicalStage(lead, cur));
       }
       return { ...cur, groups: { ...(cur.groups ?? typicalGroups(cur.sizes)), [occ]: next }, stages };
     });
@@ -491,7 +507,7 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
       const comboName = (x: Combo) => (x.cats.length ? x.cats.map((k) => labels[k] ?? 'Item').join(' + ') : 'No pieces yet');
       const names = (ks: readonly string[]) => (ks.length ? ks.map((k) => labels[k] ?? 'Item').join(' + ') : 'Nothing');
       // Free (signed in): no weather swaps; an outfit is the same all year, and warm and cold outfits are separate outfits.
-      const noSwaps = !premium && !fixedSizes;
+      const noSwaps = noSwapsAll;
       // Only cold months: the outfit is shown as its cold version.
       const shown = (x: Combo) => (hasWarm || noSwaps ? x.cats : coldOf(x, occ));
       const editCold = premium && !fixedSizes;
@@ -514,7 +530,7 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
           <div className="flex flex-col gap-1.5">
             {(() => {
               // Clear all: no outfits for this question, to build from scratch. Reset: back to the typical ones.
-              const typical = copyPart(st, typicalFor(size), occ);
+              const typical = copyPart(st, typicalStage(size, a), occ);
               const isTypical = partText(st, occ) === partText(typical, occ);
               return (
                 <div className="flex items-center justify-between gap-3 pl-0.5">
@@ -523,7 +539,7 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
                     <button type="button" className="text-accent underline disabled:no-underline disabled:opacity-40" disabled={list.length === 0}
                       onClick={() => patchStage(size, (x) => ({ ...x, [occ]: [] }))}>Clear all</button>
                     <button type="button" className="text-accent underline disabled:no-underline disabled:opacity-40" disabled={isTypical}
-                      onClick={() => patchStage(size, (x) => copyPart(x, typicalFor(size), occ))}>Reset</button>
+                      onClick={() => patchStage(size, (x) => copyPart(x, typicalStage(size, a), occ))}>Reset</button>
                   </span>
                 </div>
               );
@@ -648,8 +664,8 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
                     {hasWarm && hasCold && (
                       <p className="text-xs text-muted">
                         {wornWhen.replace(/^./, (c) => c.toUpperCase())}, through warm and cold months. Add a separate outfit for each kind of weather.{' '}
-                        <PremiumLock title="Weather swaps" what="Each outfit switches to warmer pieces in cold months by itself, and the counts follow the months each size is worn."
-                          className="inline-flex items-center gap-1 text-accent underline">Weather swaps <Crown /></PremiumLock>
+                        {!fixedSizes && <PremiumLock title="Weather swaps" what="Each outfit switches to warmer pieces in cold months by itself, and the counts follow the months each size is worn."
+                          className="inline-flex items-center gap-1 text-accent underline">Weather swaps <Crown /></PremiumLock>}
                       </p>
                     )}
                   </>

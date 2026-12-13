@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   CATEGORY_NAMES, CAT_KEYS, FREQ_KEYS, SURVEY_SIZES, answersToParams, comboToString, defaultAnswers, defaultSizes, defaultStages, gearQty, monthClass, parseAnswers,
-  parseCombo, laterSizes, weekCover, copyAnswers, effectiveStages, normalizeGroups, typicalFor, coldPieces, coldOf, withoutSwaps, simplifyRows, shortNotes, moveAnswers, pluralName, seasonForSize, seasonOfMonth, sizeWindow, suggest, suggestAll, suggestGear, type Answers, type Combo, type Freq,
+  parseCombo, laterSizes, weekCover, copyAnswers, effectiveStages, normalizeGroups, typicalFor, coldPieces, coldOf, withoutSwaps, stageForWeather, weatherKinds, simplifyRows, shortNotes, moveAnswers, pluralName, seasonForSize, seasonOfMonth, sizeWindow, suggest, suggestAll, suggestGear, type Answers, type Combo, type Freq,
 } from './survey';
 
 const base = (): Answers => defaultAnswers(0);
@@ -594,4 +594,17 @@ test('free plan: no weather swaps, every outfit is the same in every month', () 
   for (const occ of ['sleep', 'day', 'dressy'] as const) for (const x of a.stages[2][occ]) assert.deepEqual(coldOf(x, occ), x.cats);
   const typical = defaultAnswers(0, [2]).stages[2].day[0];
   assert.notDeepEqual(coldOf(typical, 'day'), typical.cats); // Premium still swaps
+});
+
+test('without swaps, typical outfits follow the weather', () => {
+  const day = typicalFor(2).day;
+  const warm = stageForWeather(typicalFor(2), true, false).day;
+  const cold = stageForWeather(typicalFor(2), false, true).day;
+  const both = stageForWeather(typicalFor(2), true, true).day;
+  assert.deepEqual(warm.map((x) => x.cats), day.map((x) => x.cats));
+  assert.deepEqual(cold.map((x) => x.cats), day.map((x) => coldOf(x, 'day')));
+  assert.ok(both.length > day.length);
+  for (const x of [...warm, ...cold, ...both]) assert.deepEqual(x.cold, x.cats);
+  assert.deepEqual(weatherKinds([0, 1]), { warm: false, cold: true });
+  assert.deepEqual(weatherKinds([6, 7]), { warm: true, cold: false });
 });
