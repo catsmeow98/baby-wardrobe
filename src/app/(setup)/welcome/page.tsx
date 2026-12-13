@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { redirect } from 'next/navigation';
 import { getContext } from '@/lib/context';
 import { loadSetupFacts } from '@/lib/setup-data';
 import { todayIso } from '@/lib/forecast-data';
@@ -50,7 +51,16 @@ export default async function WelcomePage({ searchParams }: { searchParams: Prom
   const ctx = await getContext();
   const facts = await loadSetupFacts(ctx);
   const state = setupState(facts);
-  const { prev, next } = neighbours(step);
+  // Every child already has a length (the child form asks for one): the measurement step is skipped both ways.
+  const { data: measured } = ctx.children.length
+    ? await ctx.supabase.from('measurements').select('child_id').in('child_id', ctx.children.map((c) => c.id))
+    : { data: [] };
+  const haveLength = new Set(((measured ?? []) as { child_id: string }[]).map((m) => m.child_id));
+  const skipMeasure = ctx.children.length > 0 && ctx.children.every((c) => haveLength.has(c.id));
+  if (step === 'measure' && skipMeasure) redirect(stepPath('goals'));
+  const near = neighbours(step);
+  const prev = skipMeasure && near.prev === 'measure' ? 'child' : near.prev;
+  const next = skipMeasure && near.next === 'measure' ? 'goals' : near.next;
   const index = STEP_ORDER.indexOf(step);
   const bySize = new Map(ctx.sizes.map((s) => [s.id, s]));
   const sizeOpts = ctx.sizes.map((z) => ({ id: z.id, name: sizeName(z) }));
