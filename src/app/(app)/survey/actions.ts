@@ -94,8 +94,9 @@ export async function saveSurveyDraft(params: string, step: string): Promise<str
   const child = ctx.active;
   if (!child) return 'Add a child first.';
   const p = new URLSearchParams(String(params));
-  // Only the answers: no page controls.
-  for (const k of ['view', 'back', 'error', 'pick', 'touched']) p.delete(k);
+  // Only the answers: no page controls. "touched" stays: without it the answers read back as the typical ones.
+  for (const k of ['view', 'back', 'error', 'pick', 'only', 'restart', 'new']) p.delete(k);
+  p.set('touched', '1');
   p.set('draft', '1');
   if (/^[a-z0-9:_-]{1,40}$/i.test(String(step))) p.set('step', String(step));
   const text = p.toString();
