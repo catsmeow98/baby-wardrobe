@@ -70,7 +70,7 @@ export async function copyIntoGap(formData: FormData) {
   if (!kids.length) return back('That child could not be found.');
   if (kids.some((k) => !canEditChild(ctx.plan, ctx.children.map((c) => c.id), k.id))) return back(`On the free plan only one child's goals can change. Pick which in Settings → Plan, or upgrade.`);
   const from = ctx.sizeByOrder.get(Number(formData.get('from')));
-  const into = String(formData.get('sizes') ?? '').split(',').map((n) => ctx.sizeByOrder.get(Number(n))).filter((z): z is NonNullable<typeof z> => Boolean(z));
+  const into = String(formData.get('sizes') ?? '').split(',').filter((n) => /^\d{1,2}$/.test(n)).map((n) => ctx.sizeByOrder.get(Number(n))).filter((z): z is NonNullable<typeof z> => Boolean(z));
   if (!from || !into.length) return back('Choose a size to copy from.');
   const rows: { child_id: string; category_id: string; size_id: string; target_quantity: number }[] = [];
   for (const kid of kids) {

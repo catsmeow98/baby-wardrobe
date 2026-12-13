@@ -21,6 +21,9 @@ export const metadata: Metadata = { title: 'Goal survey' };
 type SP = Record<string, string | string[] | undefined>;
 const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 
+/** "0,1" → [0, 1]: sizes named in the address. Nothing there is no sizes (an empty string is not Newborn). */
+const sizeList = (raw: string | undefined): number[] => (raw ?? '').split(',').filter((x) => /^\d{1,2}$/.test(x)).map(Number).filter((n) => SURVEY_SIZES.includes(n));
+
 export default async function SurveyPage({ searchParams }: { searchParams: Promise<SP> }) {
   const sp = await searchParams;
   const ctx = await getContext();
@@ -73,7 +76,7 @@ export default async function SurveyPage({ searchParams }: { searchParams: Promi
   // Sizes a copied-from sibling never answered: they start from typical answers, and the survey says so.
   const newFor = sibling ? answers.sizes.filter((n) => !sibling.sizes.includes(n)) : [];
   // From Home's "Set goals for 9-12M", or a gap in goals: plan just those sizes.
-  const only = (first(sp.only) ?? '').split(',').map(Number).filter((n) => SURVEY_SIZES.includes(n));
+  const only = sizeList(first(sp.only));
   if (only.length && first(sp.touched) === undefined) {
     answers.sizes = [...new Set(only)].sort((p, q) => p - q);
     answers.groups = only.length === 1 ? allTogether(answers.sizes) : answers.groups && !restart
@@ -179,7 +182,7 @@ export default async function SurveyPage({ searchParams }: { searchParams: Promi
         </div>
       )}
 
-      <GoalReview newSizes={(first(sp.new) ?? '').split(',').map(Number).filter((n) => SURVEY_SIZES.includes(n))} results={results} names={Object.fromEntries(options.map((o) => [o.key, o.name]))} groups={Object.fromEntries(options.map((o) => [o.key, o.group]))} current={current} />
+      <GoalReview newSizes={sizeList(first(sp.new))} results={results} names={Object.fromEntries(options.map((o) => [o.key, o.name]))} groups={Object.fromEntries(options.map((o) => [o.key, o.group]))} current={current} />
 
       <section className="flex flex-col gap-2">
         <h2 className="font-display text-lg font-bold">Change an answer</h2>
