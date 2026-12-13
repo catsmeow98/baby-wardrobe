@@ -84,7 +84,8 @@ export function FitFields({ labels, sizes, defaults: d, noFeedback = false }: { 
 
   return (
     <>
-      <div className="flex flex-col gap-1">
+      {/* Without the fit question, the tag size has its own row and Fits from / through share the next. */}
+      <div className={`flex flex-col gap-1 ${noFeedback ? 'col-span-2' : ''}`}>
         <TagSizeField labels={labels} value={tag} onChange={onTag} tagName="tagId" customName="customTag" />
         {covers && <span className="text-xs text-muted">A {parsed && !('error' in parsed) ? parsed.label : ''} tag covers {covers}.</span>}
       </div>
