@@ -80,7 +80,7 @@ export default async function OutfitPage({ params, searchParams }: { params: Pro
         <OutfitBoard pieces={placed.map((at) => ({ item: byId.get(at.id)!, at }))} />
         {premium && (
           <Link href={`/outfits/${id}/edit`} className="absolute bottom-2.5 right-2.5 flex items-center gap-1.5 rounded-full bg-surface px-3 py-1.5 text-xs font-bold text-accent shadow">
-            {pencil}Edit layout
+            {pencil}Edit items
           </Link>
         )}
       </div>
@@ -103,9 +103,9 @@ export default async function OutfitPage({ params, searchParams }: { params: Pro
       )}
 
       <section className="rounded-xl border border-line bg-surface px-4">
-        {row('For', occasionName ?? notSet,
-          <EditField itemId={id} save={editOutfitField} title="For" fields="occasionId" auto value={occasionName ?? notSet}>
-            <ChoicePills name="occasionId" label="For" options={[['', 'None'], ...occasions.map((x) => [x.id, x.name] as [string, string])]} defaultValue={outfit.occasionId} />
+        {row('Occasion', occasionName ?? notSet,
+          <EditField itemId={id} save={editOutfitField} title="Occasion" fields="occasionId" auto value={occasionName ?? notSet}>
+            <ChoicePills name="occasionId" label="Occasion" options={[['', 'None'], ...occasions.map((x) => [x.id, x.name] as [string, string])]} defaultValue={outfit.occasionId} />
             <p className="text-xs text-muted">Add, rename or reorder occasions from Occasions on the Outfits page.</p>
           </EditField>)}
         {row('Weather', outfit.weather ? weatherName : notSet,

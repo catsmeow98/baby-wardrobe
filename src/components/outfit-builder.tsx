@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useFormStatus } from 'react-dom';
 import { BoardPiece } from '@/components/outfit-board';
 import { Sheet } from '@/components/sheet';
 import { Initial } from '@/components/initial';
@@ -26,7 +27,9 @@ export interface BuilderKid { id: string; name: string; initial: string; tone: n
  * fingers). A piece with no photo is its item icon on a white tile. Then an optional name, an occasion (the account's own
  * list, or a new one), the weather, and who it is for (no one picked = anyone). Fields travel as hidden inputs.
  */
-export function OutfitBuilder({ action, items, groups, occasions, kids, sizes = [], initial, extra, cancelHref = '/outfits' }: {
+export function OutfitBuilder({ action, items, groups, occasions, kids, sizes = [], initial, extra, cancelHref = '/outfits', error }: {
+  /** A save that failed, shown by the Save button (the page's message is off screen up top). */
+  error?: string;
   cancelHref?: string;
   /** Sizes in order, for the piece panel's size filter. */
   sizes?: { order: number; name: string }[];
@@ -230,7 +233,7 @@ export function OutfitBuilder({ action, items, groups, occasions, kids, sizes = 
       </label>
 
       <fieldset className="flex flex-col gap-1.5">
-        <legend className="mb-1.5 text-sm font-medium">For</legend>
+        <legend className="mb-1.5 text-sm font-medium">Occasion</legend>
         <div className="flex flex-wrap gap-2">
           {occasions.map((o) => (
             <button key={o.id} type="button" aria-pressed={!adding && occasion === o.id} className={chip(!adding && occasion === o.id)}
@@ -273,7 +276,8 @@ export function OutfitBuilder({ action, items, groups, occasions, kids, sizes = 
       </label>
 
       <StickyActions className="-mx-4 px-4">
-        <button className={btnCls} type="submit" disabled={pieces.length === 0}>{initial ? 'Save outfit' : 'Create outfit'}</button>
+        {error && <p role="alert" className="w-full rounded-xl bg-bad-soft px-3 py-2 text-sm text-bad">{error}</p>}
+        <SaveButton disabled={pieces.length === 0} label={initial ? 'Save outfit' : 'Create outfit'} />
         <Link className={btnGhostCls} href={cancelHref}>Cancel</Link>
       </StickyActions>
 
@@ -482,4 +486,10 @@ export function SizeLine({ pieces, sizes }: { pieces: readonly PickItem[]; sizes
   }
   const text = outfitSizeText(sz, name);
   return <p className="text-sm text-muted">{text ? <>Size <b className="text-ink">{text}</b>{unknown}</> : 'No sizes set on these pieces'}</p>;
+}
+
+/** The builder's submit: says it is saving, and can't be tapped twice. */
+function SaveButton({ disabled, label }: { disabled: boolean; label: string }) {
+  const { pending } = useFormStatus();
+  return <button className={btnCls} type="submit" disabled={disabled || pending} aria-busy={pending}>{pending ? 'Saving…' : label}</button>;
 }

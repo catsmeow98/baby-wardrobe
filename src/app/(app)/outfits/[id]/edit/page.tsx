@@ -21,13 +21,13 @@ export default async function EditOutfitPage({ params, searchParams }: { params:
   if (!o) notFound();
   return (
     <>
-      <h1 className="font-display text-2xl font-bold">Edit outfit</h1>
+      <h1 className="font-display text-2xl font-bold">Edit items</h1>
       <FormMessage error={error} />
       <OutfitBuilder action={saveOutfit} items={o.items} groups={ctx.groups.map((g) => ({ id: g.id, name: g.name }))}
         occasions={o.occasions.map((x) => ({ id: x.id, name: x.name }))}
         kids={ctx.children.map((c) => ({ id: c.id, name: c.name, initial: initialOf(c.name), tone: ctx.toneOf.get(c.id) ?? 0 }))}
         sizes={ctx.sizes.map((z) => ({ order: z.sort_order, name: sizeName(z) }))}
-        initial={{ ...o.outfit, pieces: o.placed }} cancelHref={`/outfits/${id}`} />
+        initial={{ ...o.outfit, pieces: o.placed }} cancelHref={`/outfits/${id}`} error={error} />
     </>
   );
 }
