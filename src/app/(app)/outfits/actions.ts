@@ -22,7 +22,7 @@ const orUndefined = (v: FormDataEntryValue | null) => (v === null || v === '' ? 
 /** Creates an outfit, or updates one when the form carries its id: its pieces and where they sit, occasion, weather, who. */
 export async function saveOutfit(formData: FormData) {
   const id = z.string().uuid().safeParse(formData.get('id') || undefined);
-  const path = id.success ? `/outfits/${id.data}` : '/outfits/new';
+  const path = id.success ? `/outfits/${id.data}/edit` : '/outfits/new';
   const fail = (m: string): never => redirect(`${path}?error=${encodeURIComponent(m)}`);
   const parsed = schema.safeParse({
     name: formData.get('name') ?? '', notes: formData.get('notes') ?? '', items: [...new Set(formData.getAll('item').map(String))],
@@ -80,7 +80,7 @@ export async function saveOutfit(formData: FormData) {
   }));
   if (itemsError) return redirect(`/outfits/${outfitId}?error=${encodeURIComponent('The outfit was saved, but its pieces could not be. Add them again.')}`);
   revalidatePath('/outfits');
-  return redirect('/outfits?ok=' + encodeURIComponent(`${name} saved.`));
+  return redirect(`/outfits/${outfitId}?ok=${encodeURIComponent(`${name} saved.`)}`);
 }
 
 /** Occasions: rename one, add one, move one up or down, or remove one (its outfits stay, untagged). */
@@ -130,4 +130,61 @@ export async function deleteOutfit(formData: FormData) {
   if (error) return redirect('/outfits?error=' + encodeURIComponent('We could not delete that outfit. Try again.'));
   revalidatePath('/outfits');
   return redirect('/outfits?ok=' + encodeURIComponent('Outfit deleted.'));
+}
+
+/**
+ * One detail of an outfit from its page's pencils: name, occasion, weather, who or notes (the fields named in "fields").
+ * Returns an error message, or nothing when saved.
+ */
+export async function editOutfitField(formData: FormData): Promise<string | undefined> {
+  const id = z.string().uuid().safeParse(formData.get('id'));
+  if (!id.success) return 'That outfit could not be found.';
+  const ctx = await getContext();
+  if (!ctx.plan.premium) return 'Editing outfits is part of Premium.';
+  const fields = String(formData.get('fields') ?? '').split(',');
+  const row: Record<string, unknown> = {};
+  if (fields.includes('name')) {
+    const n = z.string().trim().min(1, 'Give the outfit a name.').max(80, 'Use 80 characters or fewer.').safeParse(formData.get('name') ?? '');
+    if (!n.success) return n.error.issues[0].message;
+    row.name = n.data;
+  }
+  if (fields.includes('notes')) {
+    const n = z.string().trim().max(500, 'Use 500 characters or fewer.').safeParse(formData.get('notes') ?? '');
+    if (!n.success) return n.error.issues[0].message;
+    row.notes = n.data || null;
+  }
+  if (fields.includes('weather')) {
+    const w = String(formData.get('weather') ?? '');
+    row.weather = ['warm', 'cold', 'any'].includes(w) ? w : null;
+  }
+  if (fields.includes('occasionId')) {
+    const o = String(formData.get('occasionId') ?? '');
+    if (o) {
+      const { data } = await ctx.supabase.from('outfit_occasions').select('id').eq('id', o).maybeSingle();
+      if (!data) return 'That occasion could not be found.';
+    }
+    row.occasion_id = o || null;
+  }
+  if (fields.includes('child')) row.child_ids = formData.getAll('child').map(String).filter((c) => ctx.children.some((k) => k.id === c));
+  const { error } = await ctx.supabase.from('outfits').update(row).eq('id', id.data);
+  if (error) return 'We could not save that. Try again.';
+  revalidatePath('/outfits');
+  revalidatePath(`/outfits/${id.data}`);
+}
+
+/** A copy of an outfit (same pieces, layout and details), opened in the builder. */
+export async function duplicateOutfit(formData: FormData) {
+  const id = z.string().uuid().safeParse(formData.get('id'));
+  if (!id.success) return redirect('/outfits?error=' + encodeURIComponent('That outfit could not be found.'));
+  const ctx = await getContext();
+  if (!ctx.plan.premium) return redirect('/outfits?error=' + encodeURIComponent('Making outfits is part of Premium.'));
+  const { data: o } = await ctx.supabase.from('outfits').select('name, notes, occasion_id, weather, child_ids').eq('id', id.data).maybeSingle();
+  if (!o) return redirect('/outfits?error=' + encodeURIComponent('That outfit could not be found.'));
+  const { data: links } = await ctx.supabase.from('outfit_items').select('item_id, sort_order, pos_x, pos_y, pos_w').eq('outfit_id', id.data);
+  const { data: made, error } = await ctx.supabase.from('outfits')
+    .insert({ ...o, name: `${String(o.name).slice(0, 72)} (copy)` }).select('id').single();
+  if (error || !made) return redirect(`/outfits/${id.data}?error=${encodeURIComponent(limitMessage(error) ?? 'We could not copy that outfit. Try again.')}`);
+  if ((links ?? []).length) await ctx.supabase.from('outfit_items').insert((links ?? []).map((l) => ({ ...l, outfit_id: made.id })));
+  revalidatePath('/outfits');
+  return redirect(`/outfits/${made.id}/edit`);
 }

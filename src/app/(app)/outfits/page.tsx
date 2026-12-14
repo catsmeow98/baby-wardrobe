@@ -10,8 +10,9 @@ import { loadOccasions } from '@/lib/occasions';
 import { autoLayout, placeAll } from '@/lib/outfit-layout';
 import { editOccasion } from './actions';
 import { btnCls } from '@/components/ui';
-import type { ItemRow } from '@/lib/db';
+import { sizeName, type ItemRow } from '@/lib/db';
 import { pickItems } from '@/lib/outfit-data';
+import { outfitSize, outfitSizeText } from '@/lib/outfit-size';
 import { Initial, initialsCls } from '@/components/initial';
 import { Crown, PremiumLock, PremiumPreview } from '@/components/premium';
 import type { PickItem } from '@/lib/outfit-data';
@@ -29,7 +30,7 @@ const SAMPLE_OUTFITS = [
   { name: 'Cozy Sunday', items: [sample('Sweater', 'sweater', 'green'), sample('Leggings', 'leggings', 'gray')] },
 ];
 
-export default async function OutfitsPage({ searchParams }: { searchParams: Promise<{ error?: string; ok?: string; who?: string; wx?: string; occasions?: string }> }) {
+export default async function OutfitsPage({ searchParams }: { searchParams: Promise<{ error?: string; ok?: string; who?: string; wx?: string; size?: string; occasions?: string }> }) {
   const sp = await searchParams;
   const ctx = await getContext();
   if (!ctx.active) return <NoChild />;
@@ -65,12 +66,16 @@ export default async function OutfitsPage({ searchParams }: { searchParams: Prom
     const placed = placeAll(mine.map((l) => l.item_id), new Map(mine.map((l) => [l.item_id, { x: l.pos_x, y: l.pos_y, w: l.pos_w }])));
     // Who it is for (none picked = anyone): fits is worked out for them.
     const forKids = (o.child_ids ?? []).length ? ctx.kids.filter((k) => o.child_ids!.includes(k.id)) : ctx.kids;
-    return { o, items, placed, fits: forKids.filter((k) => fitsKid(itemIds, k)) };
+    const size = outfitSize(items.map((i) => i.sizeOrders ?? []));
+    return { o, items, placed, size, fits: forKids.filter((k) => fitsKid(itemIds, k)) };
   });
   const wx = sp.wx === 'warm' || sp.wx === 'cold' ? sp.wx : '';
+  const sizeF = sp.size && /^\d{1,2}$/.test(sp.size) ? ctx.sizeByOrder.get(Number(sp.size)) : undefined;
+  const sizeLabel = (o: number) => { const z = ctx.sizeByOrder.get(o); return z ? sizeName(z) : ''; };
   const shown = all
     .filter((x) => (who === 'all' ? true : who === 'fits' ? x.fits.length > 0 : x.fits.some((k) => k.id === whoKid!.id)))
-    .filter((x) => !wx || x.o.weather === wx || x.o.weather === 'any' || !x.o.weather);
+    .filter((x) => !wx || x.o.weather === wx || x.o.weather === 'any' || !x.o.weather)
+    .filter((x) => !sizeF || (x.size.kind === 'range' && sizeF.sort_order >= x.size.from && sizeF.sort_order <= x.size.to));
   // Grouped by occasion, in the account's order; untagged last.
   const sections = [...occasions.map((oc) => ({ key: oc.id, name: oc.name })), { key: '', name: 'Other' }]
     .map((sec) => ({ ...sec, list: shown.filter((x) => (x.o.occasion_id && occasions.some((oc) => oc.id === x.o.occasion_id) ? x.o.occasion_id : '') === sec.key) }))
@@ -79,6 +84,7 @@ export default async function OutfitsPage({ searchParams }: { searchParams: Prom
     const q = new URLSearchParams();
     if (sp.who) q.set('who', sp.who);
     if (wx) q.set('wx', wx);
+    if (sizeF) q.set('size', String(sizeF.sort_order));
     for (const [k, v] of Object.entries(patch)) { if (v) q.set(k, v); else q.delete(k); }
     return `/outfits${q.size ? `?${q}` : ''}`;
   };
@@ -162,6 +168,10 @@ export default async function OutfitsPage({ searchParams }: { searchParams: Prom
           <span aria-hidden="true" className="mx-1 w-px shrink-0 bg-line" />
           <Link href={hrefWith({ wx: wx === 'warm' ? null : 'warm' })} aria-current={wx === 'warm' ? 'true' : undefined} className={chip(wx === 'warm')}>☀ Warm</Link>
           <Link href={hrefWith({ wx: wx === 'cold' ? null : 'cold' })} aria-current={wx === 'cold' ? 'true' : undefined} className={chip(wx === 'cold')}>❄ Cold</Link>
+          <span aria-hidden="true" className="mx-1 w-px shrink-0 bg-line" />
+          {[...new Set(all.flatMap((x) => (x.size.kind === 'range' ? Array.from({ length: x.size.to - x.size.from + 1 }, (_, k) => x.size.kind === 'range' ? x.size.from + k : 0) : [])))].sort((a, b) => a - b).map((ord) => (
+            <Link key={ord} href={hrefWith({ size: sizeF?.sort_order === ord ? null : String(ord) })} aria-current={sizeF?.sort_order === ord ? 'true' : undefined} className={chip(sizeF?.sort_order === ord)}>{sizeLabel(ord)}</Link>
+          ))}
         </nav>
       )}
       {outfits.length === 0 ? (!ctx.plan.premium ? null :
@@ -173,7 +183,7 @@ export default async function OutfitsPage({ searchParams }: { searchParams: Prom
           <section key={sec.key || 'other'} className="flex flex-col gap-2">
             <h2 className="text-xs font-extrabold uppercase tracking-wide text-muted">{sec.name} · {sec.list.length}</h2>
             <ul className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-3">
-              {sec.list.map(({ o, items, placed, fits }) => {
+              {sec.list.map(({ o, items, placed, fits, size }) => {
                 const warned = items.filter((i) => i.warn).length;
                 const byId = new Map(items.map((i) => [i.id, i]));
                 return (
@@ -182,6 +192,7 @@ export default async function OutfitsPage({ searchParams }: { searchParams: Prom
                       <OutfitBoard pieces={placed.map((at) => ({ item: byId.get(at.id)!, at }))} />
                       <span className="flex items-start justify-between gap-1 font-bold leading-tight [overflow-wrap:anywhere]">{o.name}{wxIcon(o.weather) && <span aria-label={o.weather ?? ''}>{wxIcon(o.weather)}</span>}</span>
                       <span className="flex flex-wrap items-center gap-1 text-xs text-muted">
+                        {size.kind !== 'none' && <span className={`rounded-full px-1.5 py-px font-bold ${size.kind === 'mixed' ? 'bg-warn-soft text-warn' : 'bg-bg text-ink'}`}>{outfitSizeText(size, sizeLabel)}</span>}
                         {fits.length > 0
                           ? <span className="inline-flex items-center gap-1 text-accent">● fits{many && <span className={initialsCls}>{fits.map((k) => { const c = kidOf(k.id)!; return <Initial key={k.id} letter={initialOf(c.name)} name={c.name} tone={ctx.toneOf.get(k.id)} />; })}</span>} now</span>
                           : <b className="text-warn">● {warned > 0 ? `${warned} ${warned === 1 ? 'needs' : 'need'} a swap` : 'fits nobody now'}</b>}

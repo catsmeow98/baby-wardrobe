@@ -8,6 +8,7 @@ import { Initial } from '@/components/initial';
 import { btnCls, btnGhostCls, inputCls, labelCls } from '@/components/ui';
 import { StickyActions } from '@/components/sticky-actions';
 import type { PickItem } from '@/lib/outfit-data';
+import { outfitSize, outfitSizeText } from '@/lib/outfit-size';
 import { ColorDot } from '@/components/color-dot';
 import { Pill } from '@/components/pill';
 import { COLORS, GENDERS, STATUSES } from '@/lib/db';
@@ -25,7 +26,8 @@ export interface BuilderKid { id: string; name: string; initial: string; tone: n
  * fingers). A piece with no photo is its item icon on a white tile. Then an optional name, an occasion (the account's own
  * list, or a new one), the weather, and who it is for (no one picked = anyone). Fields travel as hidden inputs.
  */
-export function OutfitBuilder({ action, items, groups, occasions, kids, sizes = [], initial, extra }: {
+export function OutfitBuilder({ action, items, groups, occasions, kids, sizes = [], initial, extra, cancelHref = '/outfits' }: {
+  cancelHref?: string;
   /** Sizes in order, for the piece panel's size filter. */
   sizes?: { order: number; name: string }[];
   extra?: React.ReactNode;
@@ -215,6 +217,7 @@ export function OutfitBuilder({ action, items, groups, occasions, kids, sizes = 
         )}
       </div>
 
+      {chosen.length > 0 && <SizeLine pieces={chosen} sizes={sizes} />}
       {chosen.length > 0 && (
         <p className={`flex items-center gap-2 rounded-xl px-3 py-2 text-sm ${fitsAll.length ? 'bg-accent-soft text-accent' : 'bg-warn-soft text-warn'}`}>
           {fitsAll.map((k) => <Initial key={k.id} letter={k.initial} name={k.name} tone={k.tone} />)}
@@ -271,7 +274,7 @@ export function OutfitBuilder({ action, items, groups, occasions, kids, sizes = 
 
       <StickyActions className="-mx-4 px-4">
         <button className={btnCls} type="submit" disabled={pieces.length === 0}>{initial ? 'Save outfit' : 'Create outfit'}</button>
-        <Link className={btnGhostCls} href="/outfits">Cancel</Link>
+        <Link className={btnGhostCls} href={cancelHref}>Cancel</Link>
       </StickyActions>
 
       {picking && (
@@ -463,4 +466,20 @@ function TickBtn({ on, onClick, children }: { on: boolean; onClick: () => void; 
       <span className="flex min-w-0 items-center gap-1.5">{children}</span>
     </button>
   );
+}
+
+/** The outfit's size from its pieces: "Size 6-9M", or which pieces are off when they share no size. */
+export function SizeLine({ pieces, sizes }: { pieces: readonly PickItem[]; sizes: readonly { order: number; name: string }[] }) {
+  const name = (o: number) => sizes.find((z) => z.order === o)?.name ?? '';
+  const sz = outfitSize(pieces.map((i) => i.sizeOrders ?? []));
+  const unknown = sz.unknown ? ` · ${sz.unknown} piece${sz.unknown === 1 ? ' has' : 's have'} no size` : '';
+  if (sz.kind === 'mixed') {
+    return (
+      <p className="rounded-xl bg-warn-soft px-3 py-2 text-sm text-warn">
+        <b>Mixed sizes:</b> {sz.odd.map((k) => `${pieces[k].name} is ${pieces[k].sizeText ?? 'another size'}`).join(', ')}; the rest {pieces.length - sz.unknown - sz.odd.length === 1 ? 'is' : 'are'} {name(sz.best)}{unknown}
+      </p>
+    );
+  }
+  const text = outfitSizeText(sz, name);
+  return <p className="text-sm text-muted">{text ? <>Size <b className="text-ink">{text}</b>{unknown}</> : 'No sizes set on these pieces'}</p>;
 }

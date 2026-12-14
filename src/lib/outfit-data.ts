@@ -4,6 +4,8 @@ import { householdFit, whoCanWear } from '@/lib/domain';
 import { sizeName } from '@/lib/db';
 import { signedUrls } from '@/lib/photos';
 import { iconForType } from '@/lib/item-icons';
+import { loadOccasions } from '@/lib/occasions';
+import { placeAll } from '@/lib/outfit-layout';
 
 /** An item as the outfit picker and collage show it. */
 export interface PickItem {
@@ -74,4 +76,27 @@ export async function pickItems(ctx: Ctx, rows: readonly ItemRow[]): Promise<Pic
       warn: r.status !== 'active' ? `Not in use (${r.status})` : fit === 'outgrown' ? 'No longer fits anyone' : null,
     };
   });
+}
+
+/** One outfit with everything its page and builder need; null when it isn't there (or isn't this account's). */
+export async function loadOutfit(ctx: Ctx, id: string) {
+  const { data: outfit } = await ctx.supabase.from('outfits').select('id, name, notes, occasion_id, weather, child_ids').eq('id', id).maybeSingle();
+  if (!outfit) return null;
+  const [{ data: links }, { data: rows }, occasions] = await Promise.all([
+    ctx.supabase.from('outfit_items').select('item_id, sort_order, pos_x, pos_y, pos_w').eq('outfit_id', id).order('sort_order'),
+    ctx.supabase.from('inventory_items').select('*').eq('owner_id', ctx.user.id).order('created_at', { ascending: false }),
+    loadOccasions(ctx),
+  ]);
+  const items = await pickItems(ctx, (rows ?? []) as ItemRow[]);
+  const byId = new Map(items.map((i) => [i.id, i]));
+  const linkRows = ((links ?? []) as { item_id: string; pos_x: number | null; pos_y: number | null; pos_w: number | null }[]).filter((l) => byId.has(l.item_id));
+  const placed = placeAll(linkRows.map((l) => l.item_id), new Map(linkRows.map((l) => [l.item_id, { x: l.pos_x, y: l.pos_y, w: l.pos_w }])));
+  return {
+    outfit: {
+      id: outfit.id as string, name: outfit.name as string, notes: (outfit.notes as string | null) ?? '',
+      occasionId: (outfit.occasion_id as string | null) ?? '', weather: (outfit.weather as string | null) ?? '',
+      childIds: ((outfit.child_ids as string[] | null) ?? []).filter((c) => ctx.children.some((k) => k.id === c)),
+    },
+    items, byId, placed, occasions,
+  };
 }

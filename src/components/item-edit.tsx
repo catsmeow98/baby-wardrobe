@@ -14,8 +14,10 @@ export const pencil = (
  * button anywhere: choices save as they are tapped (auto), and typed fields save when the panel closes (or on Enter). The
  * page refreshes behind it.
  */
-export function EditField({ itemId, fields, title, auto = false, label, value, as = 'row', children }: {
+export function EditField({ itemId, fields, title, auto = false, label, value, as = 'row', save: saveAction = editItem, children }: {
   itemId: string;
+  /** What saves it: an item by default; an outfit passes its own. Returns an error, or nothing when saved. */
+  save?: (formData: FormData) => Promise<string | undefined>;
   /** The form names this panel changes; everything else stays as saved. */
   fields: string;
   title: string;
@@ -33,7 +35,7 @@ export function EditField({ itemId, fields, title, auto = false, label, value, a
   const dirty = useRef(false);
   const router = useRouter();
   const save = (fd: FormData) => start(async () => {
-    const e = await editItem(fd);
+    const e = await saveAction(fd);
     setError(e ?? null);
     if (!e) {
       dirty.current = false;
