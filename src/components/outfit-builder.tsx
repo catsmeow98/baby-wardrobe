@@ -40,14 +40,15 @@ export function OutfitBuilder({ action, items, groups, occasions, kids, sizes = 
   const [pieces, setPieces] = useState<Placed[]>((initial?.pieces ?? []).filter((p) => byId.has(p.id)));
   const [sel, setSel] = useState<string | null>(null);
   const [picking, setPicking] = useState(false);
-  const [tab, setTab] = useState('');
   const [q, setQ] = useState('');
   // The piece panel's filters, like the closet's: ticks within a filter are "any of".
   const [filtering, setFiltering] = useState(false);
-  const [pane, setPane] = useState<'fit' | 'size' | 'color' | 'status' | 'gender'>('fit');
-  const [f, setF] = useState<Record<'fit' | 'size' | 'color' | 'status' | 'gender', string[]>>({ fit: [], size: [], color: [], status: [], gender: [] });
+  const [pane, setPane] = useState<'type' | 'fit' | 'size' | 'color' | 'status' | 'gender'>('type');
+  const NONE = { group: [], type: [], fit: [], size: [], color: [], status: [], gender: [] };
+  const [f, setF] = useState<Record<'group' | 'type' | 'fit' | 'size' | 'color' | 'status' | 'gender', string[]>>(NONE);
+  const [openGroups, setOpenGroups] = useState<string[]>([]);
   const tick = (k: keyof typeof f, v: string) => setF((x) => ({ ...x, [k]: x[k].includes(v) ? x[k].filter((y) => y !== v) : [...x[k], v] }));
-  const filterCount = f.fit.length + f.size.length + f.color.length + f.status.length + f.gender.length;
+  const filterCount = f.group.length + f.type.length + f.fit.length + f.size.length + f.color.length + f.status.length + f.gender.length;
   const [occasion, setOccasion] = useState(initial?.occasionId ?? '');
   const [newOccasion, setNewOccasion] = useState('');
   const [adding, setAdding] = useState(false);
@@ -138,18 +139,21 @@ export function OutfitBuilder({ action, items, groups, occasions, kids, sizes = 
   };
   const autoName = chosen.slice(0, 3).map((i) => i.typeName).join(' + ');
   const needle = q.trim().toLowerCase();
-  const tabs = groups.filter((g) => items.some((i) => i.groupId === g.id));
+  // Categories that hold something, each with its types (as the closet's Item type filter).
+  const typeGroups = groups.map((g) => ({ ...g, types: [...new Map(items.filter((i) => i.groupId === g.id).map((i) => [i.typeId, i.typeName])).entries()].map(([id, name]) => ({ id, name })) })).filter((g) => g.types.length);
   const fitOf = (i: PickItem) => {
     const ids = forKids.map((k) => k.id);
     return ids.some((id) => i.now.includes(id)) ? 'now' : ids.some((id) => i.later.includes(id)) ? 'later' : ids.some((id) => i.past.includes(id)) ? 'past' : 'unknown';
   };
-  const passes = (i: PickItem) => (!f.fit.length || f.fit.includes(fitOf(i)))
+  // Item type as in the closet: a whole category, or single types within it (either matches).
+  const passes = (i: PickItem) => ((!f.group.length && !f.type.length) || f.group.includes(i.groupId) || f.type.includes(i.typeId))
+    && (!f.fit.length || f.fit.includes(fitOf(i)))
     && (!f.size.length || (i.sizeOrders ?? []).some((o) => f.size.includes(String(o))))
     && (!f.color.length || f.color.includes(i.color ?? 'none'))
     && (!f.status.length || f.status.includes(i.status ?? 'active'))
     && (!f.gender.length || f.gender.includes(i.gender ?? 'none'));
   const shown = items
-    .filter((i) => (!tab || i.groupId === tab) && (!needle || i.name.toLowerCase().includes(needle) || i.typeName.toLowerCase().includes(needle)) && passes(i))
+    .filter((i) => (!needle || i.name.toLowerCase().includes(needle) || i.typeName.toLowerCase().includes(needle)) && passes(i))
     .map((i) => ({ i, b: badge(i) }))
     .sort((a, b) => Number(b.b.ok) - Number(a.b.ok));
   const selItem = sel ? byId.get(sel) : undefined;
@@ -276,12 +280,8 @@ export function OutfitBuilder({ action, items, groups, occasions, kids, sizes = 
             <h2 className="text-lg font-extrabold">Add a piece</h2>
             <span className="text-xs text-muted">{who.length ? `Fits ${names(forKids)} first` : 'Fits now first'}</span>
           </div>
-          <div className="-mx-4 flex shrink-0 gap-2 overflow-x-auto px-4 pb-1">
-            <button type="button" className={chip(tab === '')} onClick={() => setTab('')}>All</button>
-            {tabs.map((g) => <button key={g.id} type="button" className={chip(tab === g.id)} onClick={() => setTab(g.id)}>{g.name}</button>)}
-          </div>
           <div className="flex shrink-0 gap-2">
-            <input className={`${inputCls} min-w-0 flex-1`} type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={`Search ${tab ? (groups.find((g) => g.id === tab)?.name ?? '').toLowerCase() : 'the closet'}`} aria-label="Search the closet" />
+            <input className={`${inputCls} min-w-0 flex-1`} type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search the closet" aria-label="Search the closet" />
             <button type="button" onClick={() => setFiltering(true)} aria-expanded={filtering}
               className={`flex h-11 shrink-0 items-center gap-1.5 rounded-full border px-4 text-sm font-bold ${filterCount ? 'border-accent bg-accent-soft text-accent' : 'border-line bg-surface'}`}>
               Filters{filterCount > 0 && <span className="flex size-5 items-center justify-center rounded-full bg-accent text-[11px] text-accent-ink">{filterCount}</span>}
@@ -330,7 +330,8 @@ export function OutfitBuilder({ action, items, groups, occasions, kids, sizes = 
         </Sheet>
       )}
       {picking && filtering && (() => {
-        const panes: { key: keyof typeof f; label: string; options: [string, string][] }[] = [
+        const panes: { key: 'type' | 'fit' | 'size' | 'color' | 'status' | 'gender'; label: string; options: [string, string][] }[] = [
+          { key: 'type', label: 'Item type', options: [] },
           { key: 'fit', label: 'Fit', options: [['now', 'Fits now'], ['later', 'Up next'], ['past', 'Outgrown'], ['unknown', 'Unknown']] },
           { key: 'size', label: 'Size', options: sizes.map((z) => [String(z.order), z.name]) },
           { key: 'color', label: 'Color', options: [...COLORS.map(([v, l]) => [v, l] as [string, string]), ['none', 'Not set']] },
@@ -342,27 +343,37 @@ export function OutfitBuilder({ action, items, groups, occasions, kids, sizes = 
           <Sheet label="Filters" layer="z-[70]" onClose={() => setFiltering(false)} bare panelCls="h-[75dvh] max-h-none">
             <div className="flex shrink-0 items-baseline justify-between px-4 pb-2">
               <h2 className="text-lg font-extrabold">Filters</h2>
-              <button type="button" className="text-sm text-accent underline" onClick={() => setF({ fit: [], size: [], color: [], status: [], gender: [] })}>Clear all</button>
+              <button type="button" className="text-sm text-accent underline" onClick={() => setF(NONE)}>Clear all</button>
             </div>
             <div className="grid min-h-0 flex-1 grid-cols-[7rem_1fr] border-t border-line">
               <nav aria-label="Filter by" data-sheet-scroll className="overflow-y-auto bg-bg">
                 {panes.map((x) => (
                   <button key={x.key} type="button" aria-current={pane === x.key ? 'true' : undefined} onClick={() => setPane(x.key)}
                     className={`flex w-full items-center gap-1.5 border-l-[3px] px-3 py-3.5 text-left text-sm ${pane === x.key ? 'border-accent bg-surface font-extrabold' : 'border-transparent'}`}>
-                    {x.label}{f[x.key].length > 0 && <span aria-label="(set)" className="size-1.5 rounded-full bg-accent" />}
+                    {x.label}{(x.key === 'type' ? f.group.length + f.type.length : f[x.key].length) > 0 && <span aria-label="(set)" className="size-1.5 rounded-full bg-accent" />}
                   </button>
                 ))}
               </nav>
               <div data-sheet-scroll className="overflow-y-auto px-4 pb-4">
-                {cur.options.map(([v, l]) => {
-                  const on = f[cur.key].includes(v);
+                {cur.key === 'type' ? typeGroups.map((g) => {
+                  const open = openGroups.includes(g.id);
                   return (
-                    <button key={v} type="button" role="checkbox" aria-checked={on} onClick={() => tick(cur.key, v)} className="flex min-h-12 w-full items-center gap-3 border-b border-line/60 text-left text-sm">
-                      <span aria-hidden="true" className={`flex size-5 shrink-0 items-center justify-center rounded-md border-2 text-[12px] font-black ${on ? 'border-accent bg-accent text-accent-ink' : 'border-line text-transparent'}`}>✓</span>
-                      {cur.key === 'color' && v !== 'none' && <ColorDot color={v} className="size-4" />}{l}
-                    </button>
+                    <div key={g.id}>
+                      <div className="flex items-center gap-2">
+                        <TickBtn on={f.group.includes(g.id)} onClick={() => tick('group', g.id)}>{g.name}</TickBtn>
+                        <button type="button" aria-expanded={open} onClick={() => setOpenGroups((o) => (open ? o.filter((x) => x !== g.id) : [...o, g.id]))}
+                          className="flex min-h-12 shrink-0 items-center border-b border-line/60 pl-1 text-xs text-muted">
+                          {g.types.length} type{g.types.length === 1 ? '' : 's'} <span aria-hidden="true" className={`ml-1 inline-block ${open ? 'rotate-90' : ''}`}>›</span>
+                        </button>
+                      </div>
+                      {open && <div className="pl-6">{g.types.map((t) => <TickBtn key={t.id} on={f.type.includes(t.id)} onClick={() => tick('type', t.id)}>{t.name}</TickBtn>)}</div>}
+                    </div>
                   );
-                })}
+                }) : cur.options.map(([v, l]) => (
+                  <TickBtn key={v} on={f[cur.key as 'fit'].includes(v)} onClick={() => tick(cur.key as 'fit', v)}>
+                    {cur.key === 'color' && v !== 'none' && <ColorDot color={v} className="size-4" />}{l}
+                  </TickBtn>
+                ))}
               </div>
             </div>
             <div className="shrink-0 border-t border-line px-4 pb-[calc(0.75rem+var(--safe-bottom))] pt-3">
@@ -441,5 +452,15 @@ function PieceOnBoard({ at, item, on, onDown, onMove, onUp, onRemove }: {
         )}
       </div>
     </div>
+  );
+}
+
+/** A tick row in the piece filters. */
+function TickBtn({ on, onClick, children }: { on: boolean; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button type="button" role="checkbox" aria-checked={on} onClick={onClick} className="flex min-h-12 w-full min-w-0 flex-1 items-center gap-3 border-b border-line/60 text-left text-sm">
+      <span aria-hidden="true" className={`flex size-5 shrink-0 items-center justify-center rounded-md border-2 text-[12px] font-black ${on ? 'border-accent bg-accent text-accent-ink' : 'border-line text-transparent'}`}>✓</span>
+      <span className="flex min-w-0 items-center gap-1.5">{children}</span>
+    </button>
   );
 }
