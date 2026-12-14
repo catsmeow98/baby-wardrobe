@@ -26,6 +26,10 @@ export interface PickItem {
   past: string[];
   /** Its fit sizes, as shown: "6-9M" or "6-9M to 9-12M". */
   sizeText: string | null;
+  /** For filtering: the size orders it fits (from…to), its status and gender. */
+  sizeOrders?: number[];
+  status?: string;
+  gender?: string | null;
 }
 
 /** Turns closet rows into picker items, with a cover photo link and a warning when the item no longer fits or is not in use. */
@@ -52,6 +56,9 @@ export async function pickItems(ctx: Ctx, rows: readonly ItemRow[]): Promise<Pic
       later: who.later.map((k) => k.id),
       past: who.past.map((k) => k.id),
       sizeText,
+      sizeOrders: a && b ? Array.from({ length: Math.max(0, b.sort_order - a.sort_order + 1) }, (_, k) => a.sort_order + k) : a ? [a.sort_order] : b ? [b.sort_order] : [],
+      status: r.status,
+      gender: r.gender,
       id: r.id,
       name: r.name,
       typeId: r.category_id,

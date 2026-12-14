@@ -4,7 +4,7 @@ import { getContext } from '@/lib/context';
 import { FormMessage } from '@/components/form-message';
 import { NoChild } from '@/components/no-child';
 import { OutfitBuilder } from '@/components/outfit-builder';
-import type { ItemRow } from '@/lib/db';
+import { sizeName, type ItemRow } from '@/lib/db';
 import { pickItems } from '@/lib/outfit-data';
 import { loadOccasions } from '@/lib/occasions';
 import { initialOf } from '@/lib/household-data';
@@ -28,7 +28,8 @@ export default async function NewOutfitPage({ searchParams }: { searchParams: Pr
       <FormMessage error={error} />
       <OutfitBuilder action={saveOutfit} items={items} groups={ctx.groups.map((g) => ({ id: g.id, name: g.name }))}
         occasions={occasions.map((o) => ({ id: o.id, name: o.name }))}
-        kids={ctx.children.map((c) => ({ id: c.id, name: c.name, initial: initialOf(c.name), tone: ctx.toneOf.get(c.id) ?? 0 }))} />
+        kids={ctx.children.map((c) => ({ id: c.id, name: c.name, initial: initialOf(c.name), tone: ctx.toneOf.get(c.id) ?? 0 }))}
+        sizes={ctx.sizes.map((z) => ({ order: z.sort_order, name: sizeName(z) }))} />
     </>
   );
 }

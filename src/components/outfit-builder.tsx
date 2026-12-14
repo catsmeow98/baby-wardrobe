@@ -8,6 +8,8 @@ import { Initial } from '@/components/initial';
 import { btnCls, btnGhostCls, inputCls, labelCls } from '@/components/ui';
 import { StickyActions } from '@/components/sticky-actions';
 import type { PickItem } from '@/lib/outfit-data';
+import { ColorDot } from '@/components/color-dot';
+import { COLORS, GENDERS, STATUSES } from '@/lib/db';
 import { autoLayout, keepOnBoard, MAX_W, MIN_W, posField, type Placed } from '@/lib/outfit-layout';
 
 const MAX_ITEMS = 12;
@@ -20,7 +22,9 @@ export interface BuilderKid { id: string; name: string; initial: string; tone: n
  * fingers). A piece with no photo is its item icon on a white tile. Then an optional name, an occasion (the account's own
  * list, or a new one), the weather, and who it is for (no one picked = anyone). Fields travel as hidden inputs.
  */
-export function OutfitBuilder({ action, items, groups, occasions, kids, initial, extra }: {
+export function OutfitBuilder({ action, items, groups, occasions, kids, sizes = [], initial, extra }: {
+  /** Sizes in order, for the piece panel's size filter. */
+  sizes?: { order: number; name: string }[];
   extra?: React.ReactNode;
   action: (formData: FormData) => Promise<void>;
   items: PickItem[];
@@ -35,6 +39,12 @@ export function OutfitBuilder({ action, items, groups, occasions, kids, initial,
   const [picking, setPicking] = useState(false);
   const [tab, setTab] = useState('');
   const [q, setQ] = useState('');
+  // The piece panel's filters, like the closet's: ticks within a filter are "any of".
+  const [filtering, setFiltering] = useState(false);
+  const [pane, setPane] = useState<'fit' | 'size' | 'color' | 'status' | 'gender'>('fit');
+  const [f, setF] = useState<Record<'fit' | 'size' | 'color' | 'status' | 'gender', string[]>>({ fit: [], size: [], color: [], status: [], gender: [] });
+  const tick = (k: keyof typeof f, v: string) => setF((x) => ({ ...x, [k]: x[k].includes(v) ? x[k].filter((y) => y !== v) : [...x[k], v] }));
+  const filterCount = f.fit.length + f.size.length + f.color.length + f.status.length + f.gender.length;
   const [occasion, setOccasion] = useState(initial?.occasionId ?? '');
   const [newOccasion, setNewOccasion] = useState('');
   const [adding, setAdding] = useState(false);
@@ -126,8 +136,17 @@ export function OutfitBuilder({ action, items, groups, occasions, kids, initial,
   const autoName = chosen.slice(0, 3).map((i) => i.typeName).join(' + ');
   const needle = q.trim().toLowerCase();
   const tabs = groups.filter((g) => items.some((i) => i.groupId === g.id));
+  const fitOf = (i: PickItem) => {
+    const ids = forKids.map((k) => k.id);
+    return ids.some((id) => i.now.includes(id)) ? 'now' : ids.some((id) => i.later.includes(id)) ? 'later' : ids.some((id) => i.past.includes(id)) ? 'past' : 'unknown';
+  };
+  const passes = (i: PickItem) => (!f.fit.length || f.fit.includes(fitOf(i)))
+    && (!f.size.length || (i.sizeOrders ?? []).some((o) => f.size.includes(String(o))))
+    && (!f.color.length || f.color.includes(i.color ?? 'none'))
+    && (!f.status.length || f.status.includes(i.status ?? 'active'))
+    && (!f.gender.length || f.gender.includes(i.gender ?? 'none'));
   const shown = items
-    .filter((i) => (!tab || i.groupId === tab) && (!needle || i.name.toLowerCase().includes(needle) || i.typeName.toLowerCase().includes(needle)))
+    .filter((i) => (!tab || i.groupId === tab) && (!needle || i.name.toLowerCase().includes(needle) || i.typeName.toLowerCase().includes(needle)) && passes(i))
     .map((i) => ({ i, b: badge(i) }))
     .sort((a, b) => Number(b.b.ok) - Number(a.b.ok));
   const selItem = sel ? byId.get(sel) : undefined;
@@ -258,7 +277,13 @@ export function OutfitBuilder({ action, items, groups, occasions, kids, initial,
             <button type="button" className={chip(tab === '')} onClick={() => setTab('')}>All</button>
             {tabs.map((g) => <button key={g.id} type="button" className={chip(tab === g.id)} onClick={() => setTab(g.id)}>{g.name}</button>)}
           </div>
-          <input className={`${inputCls} shrink-0`} type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={`Search ${tab ? (groups.find((g) => g.id === tab)?.name ?? '').toLowerCase() : 'the closet'}`} aria-label="Search the closet" />
+          <div className="flex shrink-0 gap-2">
+            <input className={`${inputCls} min-w-0 flex-1`} type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={`Search ${tab ? (groups.find((g) => g.id === tab)?.name ?? '').toLowerCase() : 'the closet'}`} aria-label="Search the closet" />
+            <button type="button" onClick={() => setFiltering(true)} aria-expanded={filtering}
+              className={`flex h-11 shrink-0 items-center gap-1.5 rounded-full border px-4 text-sm font-bold ${filterCount ? 'border-accent bg-accent-soft text-accent' : 'border-line bg-surface'}`}>
+              Filters{filterCount > 0 && <span className="flex size-5 items-center justify-center rounded-full bg-accent text-[11px] text-accent-ink">{filterCount}</span>}
+            </button>
+          </div>
           {items.length === 0 ? (
             <p className="rounded-lg border border-dashed border-line p-6 text-center text-muted">Add items to the closet first, then build outfits from them.</p>
           ) : shown.length === 0 ? (
@@ -268,15 +293,15 @@ export function OutfitBuilder({ action, items, groups, occasions, kids, initial,
               {shown.map(({ i, b }) => {
                 const on = pieces.some((p) => p.id === i.id);
                 return (
-                  <li key={i.id}>
+                  <li key={i.id} className="flex">
                     <button type="button" aria-pressed={on} onClick={() => add(i.id)}
-                      className={`flex w-full flex-col gap-1 rounded-xl border p-1.5 text-left text-xs ${on ? 'border-accent bg-accent-soft' : 'border-line bg-surface'}`}>
+                      className={`flex h-full w-full flex-col gap-1 rounded-xl border p-1.5 text-left text-xs ${on ? 'border-accent bg-accent-soft' : 'border-line bg-surface'}`}>
                       <span className="relative block aspect-square rounded-lg bg-bg p-1.5">
                         <BoardPiece item={i} plain />
                         {on && <span className="absolute right-1 top-1 flex size-5 items-center justify-center rounded-full bg-accent text-accent-ink" aria-hidden="true">✓</span>}
                       </span>
-                      <span className="line-clamp-2 font-bold leading-tight [overflow-wrap:anywhere]">{i.name}</span>
-                      <span className={`inline-flex items-center gap-1 self-start whitespace-nowrap rounded-full px-1.5 py-px text-[10px] ${b.ok ? 'bg-accent-soft text-accent' : 'bg-warn-soft text-warn'}`}>
+                      <span className="line-clamp-2 min-h-[2lh] font-bold leading-tight [overflow-wrap:anywhere]">{i.name}</span>
+                      <span className={`mt-auto inline-flex items-center gap-1 self-start whitespace-nowrap rounded-full px-1.5 py-px text-[10px] ${b.ok ? 'bg-accent-soft text-accent' : 'bg-warn-soft text-warn'}`}>
                         {b.text}{b.kids?.map((k) => <Initial key={k.id} letter={k.initial} name={k.name} tone={k.tone} />)}
                       </span>
                     </button>
@@ -288,6 +313,48 @@ export function OutfitBuilder({ action, items, groups, occasions, kids, initial,
           <p className="text-center text-xs text-muted">Tap to drop it on the outfit, then drag it into place.</p>
         </Sheet>
       )}
+      {picking && filtering && (() => {
+        const panes: { key: keyof typeof f; label: string; options: [string, string][] }[] = [
+          { key: 'fit', label: 'Fit', options: [['now', 'Fits now'], ['later', 'Up next'], ['past', 'Outgrown'], ['unknown', 'Unknown']] },
+          { key: 'size', label: 'Size', options: sizes.map((z) => [String(z.order), z.name]) },
+          { key: 'color', label: 'Color', options: [...COLORS.map(([v, l]) => [v, l] as [string, string]), ['none', 'Not set']] },
+          { key: 'status', label: 'Status', options: STATUSES },
+          { key: 'gender', label: 'Gender', options: [...GENDERS.map(([v, l]) => [v, l] as [string, string]), ['none', 'Not set']] },
+        ];
+        const cur = panes.find((x) => x.key === pane)!;
+        return (
+          <Sheet label="Filters" layer="z-[70]" onClose={() => setFiltering(false)} bare panelCls="h-[75dvh] max-h-none">
+            <div className="flex shrink-0 items-baseline justify-between px-4 pb-2">
+              <h2 className="text-lg font-extrabold">Filters</h2>
+              <button type="button" className="text-sm text-accent underline" onClick={() => setF({ fit: [], size: [], color: [], status: [], gender: [] })}>Clear all</button>
+            </div>
+            <div className="grid min-h-0 flex-1 grid-cols-[7rem_1fr] border-t border-line">
+              <nav aria-label="Filter by" data-sheet-scroll className="overflow-y-auto bg-bg">
+                {panes.map((x) => (
+                  <button key={x.key} type="button" aria-current={pane === x.key ? 'true' : undefined} onClick={() => setPane(x.key)}
+                    className={`flex w-full items-center gap-1.5 border-l-[3px] px-3 py-3.5 text-left text-sm ${pane === x.key ? 'border-accent bg-surface font-extrabold' : 'border-transparent'}`}>
+                    {x.label}{f[x.key].length > 0 && <span aria-label="(set)" className="size-1.5 rounded-full bg-accent" />}
+                  </button>
+                ))}
+              </nav>
+              <div data-sheet-scroll className="overflow-y-auto px-4 pb-4">
+                {cur.options.map(([v, l]) => {
+                  const on = f[cur.key].includes(v);
+                  return (
+                    <button key={v} type="button" role="checkbox" aria-checked={on} onClick={() => tick(cur.key, v)} className="flex min-h-12 w-full items-center gap-3 border-b border-line/60 text-left text-sm">
+                      <span aria-hidden="true" className={`flex size-5 shrink-0 items-center justify-center rounded-md border-2 text-[12px] font-black ${on ? 'border-accent bg-accent text-accent-ink' : 'border-line text-transparent'}`}>✓</span>
+                      {cur.key === 'color' && v !== 'none' && <ColorDot color={v} className="size-4" />}{l}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+            <div className="shrink-0 border-t border-line px-4 pb-[calc(0.75rem+var(--safe-bottom))] pt-3">
+              <button type="button" className={`${btnCls} w-full justify-center`} onClick={() => setFiltering(false)}>{shown.length ? `Show ${shown.length} piece${shown.length === 1 ? '' : 's'}` : 'No matches'}</button>
+            </div>
+          </Sheet>
+        );
+      })()}
     </form>
   );
 }

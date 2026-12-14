@@ -9,7 +9,7 @@ import { placeAll } from '@/lib/outfit-layout';
 import { UpgradeLine } from '@/components/premium';
 import { FormMessage } from '@/components/form-message';
 import { OutfitBuilder } from '@/components/outfit-builder';
-import type { ItemRow } from '@/lib/db';
+import { sizeName, type ItemRow } from '@/lib/db';
 import { pickItems } from '@/lib/outfit-data';
 import { deleteOutfit, saveOutfit } from '../actions';
 
@@ -63,6 +63,7 @@ export default async function EditOutfitPage({ params, searchParams }: { params:
         groups={ctx.groups.map((g) => ({ id: g.id, name: g.name }))}
         occasions={occasions.map((o) => ({ id: o.id, name: o.name }))}
         kids={ctx.children.map((c) => ({ id: c.id, name: c.name, initial: initialOf(c.name), tone: ctx.toneOf.get(c.id) ?? 0 }))}
+        sizes={ctx.sizes.map((z) => ({ order: z.sort_order, name: sizeName(z) }))}
         initial={{ id, name: outfit.name as string, notes: (outfit.notes as string | null) ?? '', pieces: placed,
           occasionId: (outfit.occasion_id as string | null) ?? '', weather: (outfit.weather as string | null) ?? '',
           childIds: ((outfit.child_ids as string[] | null) ?? []).filter((c) => ctx.children.some((k) => k.id === c)) }}
