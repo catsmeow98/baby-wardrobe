@@ -3,13 +3,13 @@ import type { Placed } from '@/lib/outfit-layout';
 import type { PickItem } from '@/lib/outfit-data';
 
 /** One piece on a board: its photo, or its item icon on a white tile when it has none. */
-export function BoardPiece({ item, className = '' }: { item: Pick<PickItem, 'name' | 'photoUrl' | 'cutout' | 'icon'>; className?: string }) {
+export function BoardPiece({ item, className = '', plain = false }: { item: Pick<PickItem, 'name' | 'photoUrl' | 'cutout' | 'icon'>; className?: string; /** In a list: the icon alone, no white tile. */ plain?: boolean }) {
   return item.photoUrl ? (
     // eslint-disable-next-line @next/next/no-img-element
     <img src={item.photoUrl} alt={item.name} draggable={false} className={`size-full select-none ${item.cutout ? 'object-contain' : 'rounded-[12%] object-cover'} ${className}`} />
   ) : (
-    <span role="img" aria-label={item.name} className={`flex size-full items-center justify-center rounded-[18%] bg-surface text-accent shadow-sm ${className}`}>
-      <ItemIcon itemKey={item.icon} size={64} className="size-3/5" />
+    <span role="img" aria-label={item.name} className={`flex size-full items-center justify-center text-accent ${plain ? '' : 'rounded-[18%] bg-surface shadow-sm'} ${className}`}>
+      <ItemIcon itemKey={item.icon} size={64} className={plain ? 'size-1/2' : 'size-3/5'} />
     </span>
   );
 }

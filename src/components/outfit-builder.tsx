@@ -113,11 +113,12 @@ export function OutfitBuilder({ action, items, groups, occasions, kids, initial,
   const chosen = pieces.map((p) => byId.get(p.id)).filter((i): i is PickItem => Boolean(i));
   const fitsAll = forKids.filter((k) => chosen.length > 0 && chosen.every((i) => i.now.includes(k.id)));
   const names = (ks: BuilderKid[]) => (ks.length < 3 ? ks.map((k) => k.name).join(' and ') : `${ks.slice(0, -1).map((k) => k.name).join(', ')} and ${ks.at(-1)!.name}`);
-  const badge = (i: PickItem): { text: string; ok: boolean } => {
+  const badge = (i: PickItem): { text: string; ok: boolean; kids?: BuilderKid[] } => {
     const ids = forKids.map((k) => k.id);
     const now = ids.filter((id) => i.now.includes(id));
     if (now.length === ids.length && ids.length) return { text: 'Fits now', ok: true };
-    if (now.length) return { text: `Fits ${names(forKids.filter((k) => now.includes(k.id)))}`, ok: true };
+    // Some of them: "Fits" and their initials, short enough for a small tile.
+    if (now.length) return { text: 'Fits', ok: true, kids: forKids.filter((k) => now.includes(k.id)) };
     if (ids.some((id) => i.later.includes(id))) return { text: `Too big${i.sizeText ? ` · ${i.sizeText}` : ''}`, ok: false };
     if (ids.some((id) => i.past.includes(id))) return { text: 'Outgrown', ok: false };
     return { text: i.sizeText ?? 'Size not set', ok: false };
@@ -253,17 +254,17 @@ export function OutfitBuilder({ action, items, groups, occasions, kids, initial,
             <h2 className="text-lg font-extrabold">Add a piece</h2>
             <span className="text-xs text-muted">{who.length ? `Fits ${names(forKids)} first` : 'Fits now first'}</span>
           </div>
-          <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
+          <div className="-mx-4 flex shrink-0 gap-2 overflow-x-auto px-4 pb-1">
             <button type="button" className={chip(tab === '')} onClick={() => setTab('')}>All</button>
             {tabs.map((g) => <button key={g.id} type="button" className={chip(tab === g.id)} onClick={() => setTab(g.id)}>{g.name}</button>)}
           </div>
-          <input className={inputCls} type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={`Search ${tab ? (groups.find((g) => g.id === tab)?.name ?? '').toLowerCase() : 'the closet'}`} aria-label="Search the closet" />
+          <input className={`${inputCls} shrink-0`} type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={`Search ${tab ? (groups.find((g) => g.id === tab)?.name ?? '').toLowerCase() : 'the closet'}`} aria-label="Search the closet" />
           {items.length === 0 ? (
             <p className="rounded-lg border border-dashed border-line p-6 text-center text-muted">Add items to the closet first, then build outfits from them.</p>
           ) : shown.length === 0 ? (
             <p className="text-sm text-muted">Nothing here matches.</p>
           ) : (
-            <ul className="grid grid-cols-3 gap-2">
+            <ul className="grid shrink-0 grid-cols-3 gap-2">
               {shown.map(({ i, b }) => {
                 const on = pieces.some((p) => p.id === i.id);
                 return (
@@ -271,11 +272,13 @@ export function OutfitBuilder({ action, items, groups, occasions, kids, initial,
                     <button type="button" aria-pressed={on} onClick={() => add(i.id)}
                       className={`flex w-full flex-col gap-1 rounded-xl border p-1.5 text-left text-xs ${on ? 'border-accent bg-accent-soft' : 'border-line bg-surface'}`}>
                       <span className="relative block aspect-square rounded-lg bg-bg p-1.5">
-                        <BoardPiece item={i} />
+                        <BoardPiece item={i} plain />
                         {on && <span className="absolute right-1 top-1 flex size-5 items-center justify-center rounded-full bg-accent text-accent-ink" aria-hidden="true">✓</span>}
                       </span>
-                      <span className="font-bold leading-tight [overflow-wrap:anywhere]">{i.name}</span>
-                      <span className={`self-start rounded-full px-1.5 py-px text-[10px] ${b.ok ? 'bg-accent-soft text-accent' : 'bg-warn-soft text-warn'}`}>{b.text}</span>
+                      <span className="line-clamp-2 font-bold leading-tight [overflow-wrap:anywhere]">{i.name}</span>
+                      <span className={`inline-flex items-center gap-1 self-start whitespace-nowrap rounded-full px-1.5 py-px text-[10px] ${b.ok ? 'bg-accent-soft text-accent' : 'bg-warn-soft text-warn'}`}>
+                        {b.text}{b.kids?.map((k) => <Initial key={k.id} letter={k.initial} name={k.name} tone={k.tone} />)}
+                      </span>
                     </button>
                   </li>
                 );
