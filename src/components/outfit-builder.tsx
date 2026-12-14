@@ -9,10 +9,13 @@ import { btnCls, btnGhostCls, inputCls, labelCls } from '@/components/ui';
 import { StickyActions } from '@/components/sticky-actions';
 import type { PickItem } from '@/lib/outfit-data';
 import { ColorDot } from '@/components/color-dot';
+import { Pill } from '@/components/pill';
 import { COLORS, GENDERS, STATUSES } from '@/lib/db';
 import { autoLayout, keepOnBoard, MAX_W, MIN_W, posField, type Placed } from '@/lib/outfit-layout';
 
 const MAX_ITEMS = 12;
+/** The closet's household fit pill words. */
+const HF_LABEL: Record<string, string> = { fits: 'Fits', between: 'Between kids · next', ahead: 'Next for', outgrown: 'Outgrown by all', style: 'Nobody’s style', unknown: 'Size unknown' };
 const WEATHER: [string, string][] = [['warm', '☀ Warm'], ['cold', '❄ Cold'], ['any', 'Any']];
 
 export interface BuilderKid { id: string; name: string; initial: string; tone: number | string }
@@ -301,8 +304,21 @@ export function OutfitBuilder({ action, items, groups, occasions, kids, sizes = 
                         {on && <span className="absolute right-1 top-1 flex size-5 items-center justify-center rounded-full bg-accent text-accent-ink" aria-hidden="true">✓</span>}
                       </span>
                       <span className="line-clamp-2 min-h-[2lh] font-bold leading-tight [overflow-wrap:anywhere]">{i.name}</span>
-                      <span className={`mt-auto inline-flex items-center gap-1 self-start whitespace-nowrap rounded-full px-1.5 py-px text-[10px] ${b.ok ? 'bg-accent-soft text-accent' : 'bg-warn-soft text-warn'}`}>
-                        {b.text}{b.kids?.map((k) => <Initial key={k.id} letter={k.initial} name={k.name} tone={k.tone} />)}
+                      <span className="mt-auto flex flex-wrap gap-1">
+                        {who.length === 0 && i.hf ? (
+                          // No one picked: the closet's own pill ("Fits", "Next for", "Outgrown by all"…).
+                          <Pill tone={i.hf.kind === 'fits' ? 'fits' : i.hf.kind === 'between' || i.hf.kind === 'ahead' ? 'notyet' : i.hf.kind === 'outgrown' ? 'outgrown' : 'unknown'}>
+                            <span className="inline-flex items-center gap-1 text-[10px]">
+                              {HF_LABEL[i.hf.kind] ?? 'Size unknown'}
+                              {kids.length > 1 && i.hf.kids.slice(0, 4).map((id) => { const k = kids.find((x) => x.id === id); return k ? <Initial key={id} letter={k.initial} name={k.name} tone={k.tone} /> : null; })}
+                            </span>
+                          </Pill>
+                        ) : (
+                          <span className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-1.5 py-px text-[10px] ${b.ok ? 'bg-accent-soft text-accent' : 'bg-warn-soft text-warn'}`}>
+                            {b.text}{b.kids?.map((k) => <Initial key={k.id} letter={k.initial} name={k.name} tone={k.tone} />)}
+                          </span>
+                        )}
+                        {i.status && i.status !== 'active' && <Pill><span className="text-[10px]">{STATUSES.find(([v]) => v === i.status)?.[1]}</span></Pill>}
                       </span>
                     </button>
                   </li>

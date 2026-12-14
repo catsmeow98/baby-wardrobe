@@ -30,6 +30,8 @@ export interface PickItem {
   sizeOrders?: number[];
   status?: string;
   gender?: string | null;
+  /** The closet's fit pill for the household: fits, next for, between, outgrown, nobody's style, unknown (with whose). */
+  hf?: { kind: string; kids: string[] };
 }
 
 /** Turns closet rows into picker items, with a cover photo link and a warning when the item no longer fits or is not in use. */
@@ -58,6 +60,7 @@ export async function pickItems(ctx: Ctx, rows: readonly ItemRow[]): Promise<Pic
       sizeText,
       sizeOrders: a && b ? Array.from({ length: Math.max(0, b.sort_order - a.sort_order + 1) }, (_, k) => a.sort_order + k) : a ? [a.sort_order] : b ? [b.sort_order] : [],
       status: r.status,
+      hf: i ? (({ kind, kids }) => ({ kind, kids: kids.map((k) => k.id) }))(householdFit(i, ctx.kids)) : { kind: 'unknown', kids: [] },
       gender: r.gender,
       id: r.id,
       name: r.name,
