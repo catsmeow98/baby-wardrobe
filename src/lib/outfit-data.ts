@@ -1,6 +1,7 @@
 import { toInventory, type Ctx } from '@/lib/context';
 import type { ItemRow } from '@/lib/db';
-import { householdFit } from '@/lib/domain';
+import { householdFit, whoCanWear } from '@/lib/domain';
+import { sizeName } from '@/lib/db';
 import { signedUrls } from '@/lib/photos';
 import { iconForType } from '@/lib/item-icons';
 
@@ -19,6 +20,12 @@ export interface PickItem {
   cutout: boolean;
   /** Why this item may not suit right now, if so. */
   warn: string | null;
+  /** Children it fits now, will grow into, and has been outgrown by (ids). */
+  now: string[];
+  later: string[];
+  past: string[];
+  /** Its fit sizes, as shown: "6-9M" or "6-9M to 9-12M". */
+  sizeText: string | null;
 }
 
 /** Turns closet rows into picker items, with a cover photo link and a warning when the item no longer fits or is not in use. */
@@ -35,7 +42,16 @@ export async function pickItems(ctx: Ctx, rows: readonly ItemRow[]): Promise<Pic
     // Outgrown by every child (the household's closet), or not in use.
     const fit = inv.get(r.id) ? householdFit(inv.get(r.id)!, ctx.kids).kind : 'unknown';
     const path = cover.get(r.id);
+    const i = inv.get(r.id);
+    const who = i ? whoCanWear(i, ctx.kids) : { now: [], later: [], past: [] };
+    const a = r.fit_from_size_id ? ctx.sizeById.get(r.fit_from_size_id) : undefined;
+    const b = r.fit_to_size_id ? ctx.sizeById.get(r.fit_to_size_id) : undefined;
+    const sizeText = a && b ? (a.id === b.id ? sizeName(a) : `${sizeName(a)} to ${sizeName(b)}`) : a ? sizeName(a) : b ? sizeName(b) : null;
     return {
+      now: who.now.map((k) => k.id),
+      later: who.later.map((k) => k.id),
+      past: who.past.map((k) => k.id),
+      sizeText,
       id: r.id,
       name: r.name,
       typeId: r.category_id,

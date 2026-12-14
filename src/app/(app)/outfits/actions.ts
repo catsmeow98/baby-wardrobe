@@ -5,20 +5,30 @@ import { redirect } from 'next/navigation';
 import { z } from 'zod';
 import { limitMessage } from '@/lib/plan';
 import { getContext } from '@/lib/context';
+import { parsePos } from '@/lib/outfit-layout';
 
 const MAX_ITEMS = 12;
 const schema = z.object({
-  name: z.string().trim().min(1, 'Give the outfit a name.').max(80, 'Use 80 characters or fewer for the name.'),
+  name: z.string().trim().max(80, 'Use 80 characters or fewer for the name.').default(''),
   notes: z.string().trim().max(500, 'Use 500 characters or fewer for notes.').default(''),
-  items: z.array(z.string().uuid()).min(1, 'Choose at least one item.').max(MAX_ITEMS, `An outfit holds up to ${MAX_ITEMS} items.`),
+  items: z.array(z.string().uuid()).min(1, 'Add at least one piece.').max(MAX_ITEMS, `An outfit holds up to ${MAX_ITEMS} pieces.`),
+  occasionId: z.string().uuid().optional(),
+  newOccasion: z.string().trim().max(40, 'Use 40 characters or fewer for an occasion.').default(''),
+  weather: z.enum(['warm', 'cold', 'any']).optional(),
+  children: z.array(z.string().uuid()).max(20).default([]),
 });
+const orUndefined = (v: FormDataEntryValue | null) => (v === null || v === '' ? undefined : v);
 
-/** Creates an outfit, or updates one when the form carries its id. Outfits belong to the household: any closet piece. */
+/** Creates an outfit, or updates one when the form carries its id: its pieces and where they sit, occasion, weather, who. */
 export async function saveOutfit(formData: FormData) {
   const id = z.string().uuid().safeParse(formData.get('id') || undefined);
   const path = id.success ? `/outfits/${id.data}` : '/outfits/new';
   const fail = (m: string): never => redirect(`${path}?error=${encodeURIComponent(m)}`);
-  const parsed = schema.safeParse({ name: formData.get('name'), notes: formData.get('notes') ?? '', items: [...new Set(formData.getAll('item').map(String))] });
+  const parsed = schema.safeParse({
+    name: formData.get('name') ?? '', notes: formData.get('notes') ?? '', items: [...new Set(formData.getAll('item').map(String))],
+    occasionId: orUndefined(formData.get('occasionId')), newOccasion: formData.get('newOccasion') ?? '', weather: orUndefined(formData.get('weather')),
+    children: [...new Set(formData.getAll('child').map(String))],
+  });
   if (!parsed.success) return fail(parsed.error.issues[0].message);
   const v = parsed.data;
   const ctx = await getContext();
@@ -29,23 +39,84 @@ export async function saveOutfit(formData: FormData) {
     const { data: existing } = await ctx.supabase.from('outfits').select('id').eq('id', id.data).maybeSingle();
     if (!existing) return fail('That outfit could not be found.');
   }
-  const { data: owned } = await ctx.supabase.from('inventory_items').select('id').eq('owner_id', ctx.user.id).in('id', v.items);
-  if ((owned ?? []).length !== v.items.length) return fail('Some of those items could not be found.');
+  const { data: owned } = await ctx.supabase.from('inventory_items').select('id, category_id').eq('owner_id', ctx.user.id).in('id', v.items);
+  if ((owned ?? []).length !== v.items.length) return fail('Some of those pieces could not be found.');
+  const childIds = v.children.filter((c) => ctx.children.some((k) => k.id === c));
+
+  // The occasion: one of the account's, or a new one typed in (an existing name is reused).
+  let occasionId: string | null = v.occasionId ?? null;
+  if (v.newOccasion) {
+    const { data: list } = await ctx.supabase.from('outfit_occasions').select('id, name, sort_order');
+    const rows = (list ?? []) as { id: string; name: string; sort_order: number }[];
+    const same = rows.find((o) => o.name.trim().toLowerCase() === v.newOccasion.toLowerCase());
+    if (same) occasionId = same.id;
+    else {
+      const { data, error } = await ctx.supabase.from('outfit_occasions')
+        .insert({ name: v.newOccasion, sort_order: rows.reduce((m, o) => Math.max(m, o.sort_order + 1), 0) }).select('id').single();
+      if (error || !data) return fail('We could not add that occasion. Try again.');
+      occasionId = data.id as string;
+    }
+  }
+
+  // No name: the first pieces' item types ("Cardigan + Pants").
+  const typeName = new Map(((owned ?? []) as { id: string; category_id: string }[]).map((r) => [r.id, ctx.catById.get(r.category_id)?.name ?? 'Piece']));
+  const name = v.name || v.items.slice(0, 3).map((i) => typeName.get(i)).join(' + ').slice(0, 80);
+  const row = { name, notes: v.notes || null, occasion_id: occasionId, weather: v.weather ?? null, child_ids: childIds };
 
   let outfitId = id.success ? id.data : '';
   if (id.success) {
-    const { error } = await ctx.supabase.from('outfits').update({ name: v.name, notes: v.notes || null }).eq('id', id.data);
+    const { error } = await ctx.supabase.from('outfits').update(row).eq('id', id.data);
     if (error) return fail('We could not save that outfit. Try again.');
     await ctx.supabase.from('outfit_items').delete().eq('outfit_id', id.data);
   } else {
-    const { data, error } = await ctx.supabase.from('outfits').insert({ name: v.name, notes: v.notes || null }).select('id').single();
+    const { data, error } = await ctx.supabase.from('outfits').insert(row).select('id').single();
     if (error || !data) return fail(limitMessage(error) ?? 'We could not save that outfit. Try again.');
     outfitId = data.id as string;
   }
-  const { error: itemsError } = await ctx.supabase.from('outfit_items').insert(v.items.map((item_id, i) => ({ outfit_id: outfitId, item_id, sort_order: i })));
-  if (itemsError) return redirect(`/outfits/${outfitId}?error=${encodeURIComponent('The outfit was saved, but its items could not be. Choose them again.')}`);
+  const pos = new Map(formData.getAll('pos').map((p) => parsePos(String(p))).filter((p): p is NonNullable<typeof p> => Boolean(p)).map((p) => [p.id, p]));
+  const { error: itemsError } = await ctx.supabase.from('outfit_items').insert(v.items.map((item_id, i) => {
+    const p = pos.get(item_id);
+    return { outfit_id: outfitId, item_id, sort_order: i, pos_x: p?.x ?? null, pos_y: p?.y ?? null, pos_w: p?.w ?? null };
+  }));
+  if (itemsError) return redirect(`/outfits/${outfitId}?error=${encodeURIComponent('The outfit was saved, but its pieces could not be. Add them again.')}`);
   revalidatePath('/outfits');
-  return redirect('/outfits?ok=' + encodeURIComponent(`${v.name} saved.`));
+  return redirect('/outfits?ok=' + encodeURIComponent(`${name} saved.`));
+}
+
+/** Occasions: rename one, add one, move one up or down, or remove one (its outfits stay, untagged). */
+export async function editOccasion(formData: FormData) {
+  const ctx = await getContext();
+  const back = (error?: string): never => redirect(`/outfits?occasions=1${error ? `&error=${encodeURIComponent(error)}` : ''}`);
+  if (!ctx.plan.premium) return back('Occasions are part of Premium.');
+  const op = String(formData.get('op') ?? '');
+  const id = z.string().uuid().safeParse(formData.get('id'));
+  const name = z.string().trim().min(1, 'Give the occasion a name.').max(40, 'Use 40 characters or fewer.').safeParse(formData.get('name') ?? '');
+  const { data } = await ctx.supabase.from('outfit_occasions').select('id, name, sort_order').order('sort_order').order('created_at');
+  const list = (data ?? []) as { id: string; name: string; sort_order: number }[];
+  const clash = (n: string, not?: string) => list.some((o) => o.id !== not && o.name.trim().toLowerCase() === n.toLowerCase());
+  if (op === 'add') {
+    if (!name.success) return back(name.error.issues[0].message);
+    if (clash(name.data)) return back('You already have that occasion.');
+    await ctx.supabase.from('outfit_occasions').insert({ name: name.data, sort_order: list.length ? list[list.length - 1].sort_order + 1 : 0 });
+  } else if (!id.success || !list.some((o) => o.id === id.data)) {
+    return back('That occasion could not be found.');
+  } else if (op === 'rename') {
+    if (!name.success) return back(name.error.issues[0].message);
+    if (clash(name.data, id.data)) return back('You already have that occasion.');
+    await ctx.supabase.from('outfit_occasions').update({ name: name.data }).eq('id', id.data);
+  } else if (op === 'delete') {
+    await ctx.supabase.from('outfit_occasions').delete().eq('id', id.data);
+  } else if (op === 'up' || op === 'down') {
+    const i = list.findIndex((o) => o.id === id.data);
+    const j = op === 'up' ? i - 1 : i + 1;
+    if (j >= 0 && j < list.length) {
+      const order = list.map((o) => o.id);
+      [order[i], order[j]] = [order[j], order[i]];
+      await Promise.all(order.map((oid, k) => ctx.supabase.from('outfit_occasions').update({ sort_order: k }).eq('id', oid)));
+    }
+  }
+  revalidatePath('/outfits');
+  return back();
 }
 
 export async function deleteOutfit(formData: FormData) {
