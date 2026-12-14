@@ -97,15 +97,18 @@ export async function editOccasion(formData: FormData) {
   if (op === 'add') {
     if (!name.success) return back(name.error.issues[0].message);
     if (clash(name.data)) return back('You already have that occasion.');
-    await ctx.supabase.from('outfit_occasions').insert({ name: name.data, sort_order: list.length ? list[list.length - 1].sort_order + 1 : 0 });
+    const { error } = await ctx.supabase.from('outfit_occasions').insert({ name: name.data, sort_order: list.length ? list[list.length - 1].sort_order + 1 : 0 });
+    if (error) return back('We could not add that occasion. Try again.');
   } else if (!id.success || !list.some((o) => o.id === id.data)) {
     return back('That occasion could not be found.');
   } else if (op === 'rename') {
     if (!name.success) return back(name.error.issues[0].message);
     if (clash(name.data, id.data)) return back('You already have that occasion.');
-    await ctx.supabase.from('outfit_occasions').update({ name: name.data }).eq('id', id.data);
+    const { error } = await ctx.supabase.from('outfit_occasions').update({ name: name.data }).eq('id', id.data);
+    if (error) return back('We could not rename that occasion. Try again.');
   } else if (op === 'delete') {
-    await ctx.supabase.from('outfit_occasions').delete().eq('id', id.data);
+    const { error } = await ctx.supabase.from('outfit_occasions').delete().eq('id', id.data);
+    if (error) return back('We could not remove that occasion. Try again.');
   } else if (op === 'up' || op === 'down') {
     const i = list.findIndex((o) => o.id === id.data);
     const j = op === 'up' ? i - 1 : i + 1;
