@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { BoardPiece } from '@/components/outfit-board';
 import { Sheet } from '@/components/sheet';
 import { Initial } from '@/components/initial';
@@ -48,6 +48,7 @@ export function OutfitBuilder({ action, items, groups, occasions, kids, initial,
   const size = () => board.current?.getBoundingClientRect().width ?? 1;
   const update = (id: string, f: (p: Placed) => Placed) => setPieces((ps) => ps.map((p) => (p.id === id ? keepOnBoard(f(p)) : p)));
   const toTop = (id: string) => setPieces((ps) => [...ps.filter((p) => p.id !== id), ...ps.filter((p) => p.id === id)]);
+  const toBottom = (id: string) => setPieces((ps) => [...ps.filter((p) => p.id === id), ...ps.filter((p) => p.id !== id)]);
   const spread = () => { const [a, b] = [...pointers.current.values()]; return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0; };
   const onDown = (e: React.PointerEvent, id: string, mode: 'move' | 'size') => {
     e.stopPropagation();
@@ -56,7 +57,6 @@ export function OutfitBuilder({ action, items, groups, occasions, kids, initial,
     const p = pieces.find((x) => x.id === id);
     if (!p) return;
     setSel(id);
-    toTop(id);
     gesture.current = pointers.current.size >= 2
       ? { id, mode: 'pinch', start: p, px: e.clientX, py: e.clientY, dist: spread() }
       : { id, mode, start: p, px: e.clientX, py: e.clientY, dist: 0 };
@@ -156,27 +156,20 @@ export function OutfitBuilder({ action, items, groups, occasions, kids, initial,
           {pieces.map((p) => {
             const it = byId.get(p.id);
             if (!it) return null;
-            const on = sel === p.id;
             return (
-              <div key={p.id} className="absolute aspect-square" style={{ left: `${p.x * 100}%`, top: `${p.y * 100}%`, width: `${p.w * 100}%` }}>
-                <div onPointerDown={(e) => onDown(e, p.id, 'move')} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}
-                  className={`size-full cursor-grab touch-none active:cursor-grabbing ${on ? 'rounded-[14%] outline-2 outline-offset-4 outline-accent outline-dashed' : ''}`}>
-                  <BoardPiece item={it} />
-                </div>
-                {on && (
-                  <>
-                    <button type="button" onPointerDown={(e) => e.stopPropagation()} onClick={() => remove(p.id)} aria-label={`Take ${it.name} off`}
-                      className="absolute -right-3 -top-3 flex size-7 items-center justify-center rounded-full border border-line bg-surface text-sm shadow">×</button>
-                    <span onPointerDown={(e) => onDown(e, p.id, 'size')} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} aria-hidden="true"
-                      className="absolute -bottom-3 -right-3 size-6 cursor-nwse-resize touch-none rounded-full border-2 border-accent bg-surface shadow" />
-                  </>
-                )}
-              </div>
+              <PieceOnBoard key={p.id} at={p} item={it} on={sel === p.id}
+                onDown={(e, mode) => onDown(e, p.id, mode)} onMove={onMove} onUp={onUp} onRemove={() => remove(p.id)} />
             );
           })}
           {pieces.length > 1 && <button type="button" onPointerDown={(e) => e.stopPropagation()} onClick={tidy} className="absolute right-2.5 top-2.5 rounded-full bg-surface px-3 py-1 text-xs shadow">↺ Tidy up</button>}
         </div>
-        <p className="mt-1.5 text-xs text-muted">{selItem ? `${selItem.name}: drag to move, pull the corner dot (or pinch) to resize.` : 'Tap a piece to move or resize it.'}</p>
+        {selItem ? (
+          <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-muted">
+            <span className="min-w-0 flex-1">{selItem.name}: drag to move, pull the corner dot (or pinch) to resize.</span>
+            <button type="button" onClick={() => toTop(selItem.id)} disabled={pieces.at(-1)?.id === selItem.id} className="rounded-full border border-line bg-surface px-3 py-1.5 font-semibold text-ink disabled:opacity-40">↑ To front</button>
+            <button type="button" onClick={() => toBottom(selItem.id)} disabled={pieces[0]?.id === selItem.id} className="rounded-full border border-line bg-surface px-3 py-1.5 font-semibold text-ink disabled:opacity-40">↓ To back</button>
+          </div>
+        ) : <p className="mt-1.5 text-xs text-muted">Tap a piece to move, resize, or bring it to the front.</p>}
       </div>
 
       {/* The pieces in it, and + to add more. */}
@@ -184,7 +177,7 @@ export function OutfitBuilder({ action, items, groups, occasions, kids, initial,
         {pieces.map((p) => {
           const it = byId.get(p.id);
           return it ? (
-            <button key={p.id} type="button" onClick={() => { setSel(p.id); toTop(p.id); }} aria-label={`Select ${it.name}`}
+            <button key={p.id} type="button" onClick={() => setSel(p.id)} aria-label={`Select ${it.name}`}
               className={`size-16 shrink-0 rounded-xl border bg-surface p-1.5 ${sel === p.id ? 'border-accent ring-2 ring-accent' : 'border-line'}`}>
               <BoardPiece item={it} />
             </button>
@@ -202,7 +195,7 @@ export function OutfitBuilder({ action, items, groups, occasions, kids, initial,
         </p>
       )}
 
-      <label className={labelCls}>Name <span className="font-normal text-muted">· optional</span>
+      <label className={labelCls}><span>Name <span className="font-normal text-muted">· optional</span></span>
         <input className={inputCls} name="name" maxLength={80} defaultValue={initial?.name ?? ''} placeholder={autoName || 'Park day'} />
       </label>
 
@@ -245,7 +238,7 @@ export function OutfitBuilder({ action, items, groups, occasions, kids, initial,
         </fieldset>
       )}
 
-      <label className={labelCls}>Notes <span className="font-normal text-muted">· optional</span>
+      <label className={labelCls}><span>Notes <span className="font-normal text-muted">· optional</span></span>
         <input className={inputCls} name="notes" maxLength={500} defaultValue={initial?.notes ?? ''} />
       </label>
 
@@ -293,5 +286,74 @@ export function OutfitBuilder({ action, items, groups, occasions, kids, initial,
         </Sheet>
       )}
     </form>
+  );
+}
+
+/** Where a photo's visible part sits in its square tile (fractions), found once per photo; the whole tile when unknown. */
+type Box = { l: number; t: number; r: number; b: number };
+const FULL: Box = { l: 0, t: 0, r: 1, b: 1 };
+const boxes = new Map<string, Box>();
+function useContentBox(url: string | null, cutout: boolean): Box {
+  const [box, setBox] = useState<Box>(() => (url && boxes.get(url)) || FULL);
+  useEffect(() => {
+    if (!url || !cutout) return;
+    const known = boxes.get(url);
+    if (known) { setBox(known); return; }
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      try {
+        // Drawn into a small square the way the tile shows it (whole, centered), then the see-through edges trimmed.
+        const N = 96;
+        const c = document.createElement('canvas');
+        c.width = N; c.height = N;
+        const g = c.getContext('2d', { willReadFrequently: true });
+        if (!g) return;
+        const k = Math.min(N / img.width, N / img.height);
+        const w = img.width * k, h = img.height * k;
+        g.drawImage(img, (N - w) / 2, (N - h) / 2, w, h);
+        const d = g.getImageData(0, 0, N, N).data;
+        let l = N, t = N, r = -1, b = -1;
+        for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+          if (d[(y * N + x) * 4 + 3] > 24) { if (x < l) l = x; if (x > r) r = x; if (y < t) t = y; if (y > b) b = y; }
+        }
+        const found = r < 0 ? FULL : { l: l / N, t: t / N, r: (r + 1) / N, b: (b + 1) / N };
+        boxes.set(url, found);
+        setBox(found);
+      } catch {
+        // The photo could not be read (another site's rules): the whole tile.
+      }
+    };
+    img.src = url;
+  }, [url, cutout]);
+  return box;
+}
+
+/**
+ * A piece on the board. Only its visible part (a cutout's trimmed edges) takes taps and shows the selection, so a photo
+ * with a wide see-through border does not cover its neighbours.
+ */
+function PieceOnBoard({ at, item, on, onDown, onMove, onUp, onRemove }: {
+  at: Placed; item: PickItem; on: boolean;
+  onDown: (e: React.PointerEvent, mode: 'move' | 'size') => void;
+  onMove: (e: React.PointerEvent) => void; onUp: (e: React.PointerEvent) => void; onRemove: () => void;
+}) {
+  const box = useContentBox(item.photoUrl, item.cutout);
+  return (
+    <div className="pointer-events-none absolute aspect-square" style={{ left: `${at.x * 100}%`, top: `${at.y * 100}%`, width: `${at.w * 100}%` }}>
+      <BoardPiece item={item} />
+      <div onPointerDown={(e) => onDown(e, 'move')} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}
+        className={`pointer-events-auto absolute cursor-grab touch-none active:cursor-grabbing ${on ? 'rounded-lg outline-2 outline-offset-2 outline-accent outline-dashed' : ''}`}
+        style={{ left: `${box.l * 100}%`, top: `${box.t * 100}%`, width: `${(box.r - box.l) * 100}%`, height: `${(box.b - box.t) * 100}%` }}>
+        {on && (
+          <>
+            <button type="button" onPointerDown={(e) => e.stopPropagation()} onClick={onRemove} aria-label={`Take ${item.name} off`}
+              className="absolute -right-3.5 -top-3.5 flex size-7 items-center justify-center rounded-full border border-line bg-surface text-sm shadow">×</button>
+            <span onPointerDown={(e) => { e.stopPropagation(); onDown(e, 'size'); }} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} aria-hidden="true"
+              className="absolute -bottom-3.5 -right-3.5 size-7 cursor-nwse-resize touch-none rounded-full border-2 border-accent bg-surface shadow" />
+          </>
+        )}
+      </div>
+    </div>
   );
 }
