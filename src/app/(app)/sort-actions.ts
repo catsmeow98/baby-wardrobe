@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { getContext } from '@/lib/context';
 import { cleanTag, loadTags, saveTags, MAX_TAG_LENGTH } from '@/lib/tags';
 import type { SortPrompt, SortUndo } from '@/lib/sort-types';
-import { loadHousehold, initialOf } from '@/lib/household-data';
+import { loadHousehold } from '@/lib/household-data';
 import { loadSortPrompts, mergeUnpack } from '@/lib/sort-prompts';
 import { pickItems, type PickItem } from '@/lib/outfit-data';
 import { sizeName } from '@/lib/db';
@@ -133,7 +133,6 @@ export interface CleanupData {
   tags: string[];
   groups: { id: string; name: string }[];
   sizes: { order: number; name: string }[];
-  kids: { id: string; name: string; initial: string; tone: number }[];
   /** Free, one child: one quiet line that Premium hands pieces down. */
   premiumHint: boolean;
 }
@@ -153,7 +152,6 @@ export async function loadCleanup(): Promise<CleanupData | { error: string }> {
       tags: tags.map((t) => t.name),
       groups: ctx.groups.map((g) => ({ id: g.id, name: g.name })),
       sizes: ctx.sizes.map((z) => ({ order: z.sort_order, name: sizeName(z) })),
-      kids: ctx.children.map((c) => ({ id: c.id, name: c.name, initial: initialOf(c.name), tone: ctx.toneOf.get(c.id) ?? 0 })),
       premiumHint: !ctx.plan.premium && prompts.some((p) => p.kind === 'sort'),
     };
   } catch (e) {
