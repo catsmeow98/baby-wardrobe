@@ -2,83 +2,21 @@
 
 import { useMemo, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
-import { Sheet } from '@/components/sheet';
 import { BoardPiece } from '@/components/outfit-board';
 import { btnCls, btnGhostCls, inputCls } from '@/components/ui';
-import { applySort, snoozePieces, undoSort } from '@/app/(app)/sort-actions';
+import { applySort, undoSort } from '@/app/(app)/sort-actions';
 import type { SortChoice, SortPiece, SortPrompt, SortQuestion, SortUndo } from '@/lib/sort-types';
 
-const DONE_LABEL: Record<SortChoice, string> = { store: 'Stored', active: 'In use', donated: 'Donated', sold: 'Sold', later: 'Remind me later', keep: 'Kept stored' };
-
-/** Remind me later for a whole prompt: every piece in it, for 7 days. */
-function useRemind(prompt: SortPrompt) {
-  const router = useRouter();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string>();
-  const remind = async () => {
-    setBusy(true);
-    setError(undefined);
-    try {
-      const e = await snoozePieces(prompt.questions.flatMap((q) => q.pieces.map((p) => p.item.id)), prompt.kind);
-      if (e) setError(e); else router.refresh();
-    } catch {
-      setError('Could not reach the server. Try again.');
-    }
-    setBusy(false);
-  };
-  return { busy, error, remind };
-}
-
-/** A To do row on Home: Sort (or Take out) opens the panel; Remind me later hides it for 7 days. */
-export function SortTodo({ prompt, tags, icon }: { prompt: SortPrompt; tags: string[]; icon: ReactNode }) {
-  const [open, setOpen] = useState(false);
-  const r = useRemind(prompt);
-  return (
-    <li className="flex min-h-14 items-center gap-3 border-t border-line py-2 first:border-t-0">
-      <span aria-hidden="true" className={`flex size-9 shrink-0 items-center justify-center rounded-lg ${prompt.kind === 'unpack' ? 'bg-hi/40 text-hi-ink' : 'bg-accent-soft text-accent'}`}>{icon}</span>
-      <span className="flex min-w-0 flex-1 flex-col">
-        <b className="text-sm">{prompt.rowTitle}</b>
-        <span className="text-xs text-muted">{prompt.rowNote}</span>
-        {r.error && <span role="alert" className="text-xs text-bad">{r.error}</span>}
-      </span>
-      <span className="flex shrink-0 flex-col items-end gap-1">
-        <button type="button" className="text-sm font-semibold text-accent" onClick={() => setOpen(true)}>{prompt.kind === 'unpack' ? 'Take out' : 'Sort'}</button>
-        <button type="button" className="text-xs text-muted underline" disabled={r.busy} onClick={r.remind}>{r.busy ? 'Saving…' : 'Remind me later'}</button>
-      </span>
-      {open && <SortSheet prompt={prompt} tags={tags} onClose={() => setOpen(false)} />}
-    </li>
-  );
-}
-
-/** The same prompt as a compact card (Settings → Children). */
-export function SortCard({ prompt, tags }: { prompt: SortPrompt; tags: string[] }) {
-  const [open, setOpen] = useState(false);
-  const r = useRemind(prompt);
-  return (
-    <section role="status" className="flex items-center gap-3 rounded-xl border border-accent bg-accent-soft px-3.5 py-3">
-      <span aria-hidden="true" className="text-xl">📦</span>
-      <span className="flex min-w-0 flex-1 flex-col">
-        <b className="text-sm">{prompt.rowTitle}</b>
-        <span className="text-xs text-muted">{prompt.intro}</span>
-        {r.error && <span role="alert" className="text-xs text-bad">{r.error}</span>}
-      </span>
-      <span className="flex shrink-0 flex-col items-end gap-1">
-        <button type="button" className="rounded-lg bg-accent px-3 py-1.5 text-sm font-bold text-accent-ink" onClick={() => setOpen(true)}>{prompt.kind === 'unpack' ? 'Take out' : 'Sort them'}</button>
-        <button type="button" className="text-xs text-muted underline" disabled={r.busy} onClick={r.remind}>{r.busy ? 'Saving…' : 'Remind me later'}</button>
-      </span>
-      {open && <SortSheet prompt={prompt} tags={tags} onClose={() => setOpen(false)} />}
-    </section>
-  );
-}
+export const DONE_LABEL: Record<SortChoice, string> = { store: 'Stored', active: 'In use', donated: 'Donated', sold: 'Sold', later: 'Remind me later', keep: 'Kept stored' };
 
 interface Step { q: SortQuestion; choice: SortChoice }
 type Screen = { at: 'q'; i: number } | { at: 'pick'; i: number } | { at: 'tag' } | { at: 'done' };
 
-const Tick = ({ on }: { on: boolean }) => (
+export const Tick = ({ on }: { on: boolean }) => (
   <span aria-hidden="true" className={`flex size-[22px] shrink-0 items-center justify-center rounded-md text-sm font-extrabold ${on ? 'bg-accent text-accent-ink' : 'border-2 border-line'}`}>{on ? '✓' : ''}</span>
 );
 
-function PieceRow({ p, on, onToggle }: { p: SortPiece; on?: boolean; onToggle?: () => void }) {
+export function PieceRow({ p, on, onToggle }: { p: SortPiece; on?: boolean; onToggle?: () => void }) {
   const body = (
     <>
       {onToggle && <Tick on={Boolean(on)} />}
@@ -99,11 +37,11 @@ function PieceRow({ p, on, onToggle }: { p: SortPiece; on?: boolean; onToggle?: 
 }
 
 /**
- * The sorting panel: one question per group of pieces ("4 pieces will fit Georgie in March"), each answer can be split piece
+ * The sorting steps (inside Closet cleanup): one question per group of pieces ("4 pieces will fit Georgie in March"), each answer can be split piece
  * by piece (unticked pieces get their own question next), then a tag for what is stored (or tags to take off what comes out),
  * then a summary with Undo.
  */
-export function SortSheet({ prompt, tags, onClose }: { prompt: SortPrompt; tags: string[]; onClose: () => void }) {
+export function SortFlow({ prompt, tags, onExit, onDone }: { prompt: SortPrompt; tags: string[]; onExit: () => void; onDone: () => void }) {
   const router = useRouter();
   const [steps, setSteps] = useState<Step[]>(() => prompt.questions.map((q) => ({ q, choice: q.initial })));
   const [screen, setScreen] = useState<Screen>({ at: 'q', i: 0 });
@@ -182,16 +120,16 @@ export function SortSheet({ prompt, tags, onClose }: { prompt: SortPrompt; tags:
       return;
     }
     router.refresh();
-    onClose();
+    onDone();
   }
-  const finish = () => { router.refresh(); onClose(); };
+  const finish = () => { router.refresh(); onDone(); };
 
   const bar = (left: ReactNode, right: ReactNode) => (
     <div className="mt-auto flex shrink-0 gap-2 border-t border-line pt-3 pb-[calc(0.75rem+var(--safe-bottom))]">
       {left}{right}
     </div>
   );
-  const backBtn = history.length > 0 ? <button type="button" className={btnGhostCls} onClick={back}>Back</button> : null;
+  const backBtn = <button type="button" className={btnGhostCls} onClick={history.length > 0 ? back : onExit}>Back</button>;
   const err = error && <p role="alert" className="rounded-xl bg-bad-soft px-3 py-2 text-sm text-bad">{error}</p>;
 
   let content: ReactNode;
@@ -323,15 +261,13 @@ export function SortSheet({ prompt, tags, onClose }: { prompt: SortPrompt; tags:
   }
 
   return (
-    <Sheet label={prompt.rowTitle} onClose={screen.at === 'done' ? finish : onClose} portal bare panelCls="h-[88dvh]">
-      <div className="flex min-h-0 flex-1 flex-col gap-3 px-4 pt-1">
+    <div className="flex min-h-0 flex-1 flex-col gap-3">
       {screen.at !== 'done' && total > 1 && (
         <div className="flex shrink-0 gap-1" aria-label={`Step ${stepNo} of ${total}`}>
           {Array.from({ length: total }, (_, k) => <span key={k} className={`h-1 flex-1 rounded-full ${k < stepNo ? 'bg-accent' : 'bg-line'}`} />)}
         </div>
       )}
       {content}
-      </div>
-    </Sheet>
+    </div>
   );
 }

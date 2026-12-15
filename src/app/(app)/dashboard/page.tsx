@@ -25,9 +25,8 @@ import { NeedBadge } from '@/components/needs-cart';
 import { NavSelect } from '@/components/nav-select';
 import { Crown } from '@/components/premium';
 import { AddToCart } from '@/components/add-to-cart';
-import { SortTodo } from '@/components/sort-flow';
+import { SortTodo } from '@/components/closet-cleanup';
 import { loadSortPrompts } from '@/lib/sort-prompts';
-import { loadTags } from '@/lib/tags';
 import { initialOf, loadHousehold } from '@/lib/household-data';
 import { seasonShifts, shiftSignature } from '@/lib/season-shift';
 import { dismissSeasonShift } from '../survey/actions';
@@ -74,7 +73,6 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   const progress = h.progress.filter((p) => p.childId === child.id);
   // Sorting: pieces nobody wears now (store, donate or sell) and stored pieces that fit someone again (take them out).
   const sortPrompts = await loadSortPrompts(ctx, h);
-  const tagNames = sortPrompts.length ? (await loadTags(ctx, [])).tags.map((t) => t.name) : [];
   const noFit = items.filter((i) => KEPT_STATUSES.includes(i.status) && i.fitFrom === null && !i.fitOverride).length;
 
   // Now cards: one per child shown (every child for Everyone, else the picked one).
@@ -269,7 +267,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
                 action={<Link className="text-sm font-semibold text-accent" href={noGoals.length === 1 ? `/survey/start?child=${noGoals[0].id}` : '/survey?pick=1'}>Start</Link>} />
             )}
             {/* Hand-downs and stored pieces to unpack before a child's next size. Orders on the way are their own rows above. */}
-            {sortPrompts.map((pr) => <SortTodo key={pr.key} prompt={pr} tags={tagNames} icon={box} />)}
+            {sortPrompts.map((pr) => <SortTodo key={pr.key} prompt={pr} icon={box} />)}
             {noFit > 0 && (
               <TodoRow icon={ruler} tone="muted" title={`${noFit} item${noFit === 1 ? '' : 's'} with no size`}
                 note="They don't count toward goals yet"

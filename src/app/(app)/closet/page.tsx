@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { CleanupButton } from '@/components/closet-cleanup';
 import { getContext, toInventory } from '@/lib/context';
 import { NoChild } from '@/components/no-child';
 import { Pill } from '@/components/pill';
@@ -208,7 +209,8 @@ export default async function ClosetPage({ searchParams }: { searchParams: Promi
             {sp.deleted ? ` · ${sp.deleted} deleted` : ''}
           </p>
         </div>
-        <div className="flex shrink-0 gap-2">
+        <div className="flex shrink-0 items-center gap-2">
+          <CleanupButton />
           {filtered.length > 0 && <SelectToggle />}
           {!ctx.plan.premium && rows.length >= FREE_LIMITS.items
             ? <PremiumLock title="Add more items" what={`The free plan holds ${FREE_LIMITS.items} pieces. Premium has no limit, with room for packed-away bins and bags of hand-me-downs.`} className="flex h-10 items-center gap-1.5 rounded-[10px] border border-line bg-surface px-3.5 text-sm font-bold">+ Add <Crown /></PremiumLock>

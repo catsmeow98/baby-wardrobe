@@ -14,7 +14,7 @@ import { btnCls, btnGhostCls, inputCls, labelCls } from '@/components/ui';
 import { sizeName } from '@/lib/db';
 import { copySiblingGoals, createChild, deleteChild, updateChild } from '../children/actions';
 import { searchPlaces, type Place } from '@/lib/weather';
-import { SortCard } from '@/components/sort-flow';
+import { SortCard } from '@/components/closet-cleanup';
 import { loadSortPrompts } from '@/lib/sort-prompts';
 import { loadHousehold } from '@/lib/household-data';
 import { signOut } from '../../(auth)/actions';
@@ -76,7 +76,6 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   // Pieces nobody wears now (after a child moves up, or ahead for a younger one): sort them here as on Home.
   void outgrown;
   const sortPrompts = !section || section === 'children' ? (await loadSortPrompts(ctx, await loadHousehold(ctx))).filter((p) => p.kind === 'sort') : [];
-  const tagNames = tagInfo.tags.map((t) => t.name);
 
   // After copying a sibling's goals: sizes the new child will wear that those goals left empty.
   const gapKid = gap ? ctx.children.find((c) => c.id === gap) : undefined;
@@ -146,7 +145,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
 
       {gapKid && gapInfo && <GoalGapCard kids={[{ id: gapKid.id, name: gapKid.name }]} gap={gapInfo.gap} smallest={gapInfo.smallest} back={`/settings?s=children&gap=${gapKid.id}`} />}
 
-      {(!section || show('children')) && sortPrompts.map((pr) => <SortCard key={pr.key} prompt={pr} tags={tagNames} />)}
+      {(!section || show('children')) && sortPrompts.map((pr) => <SortCard key={pr.key} prompt={pr} />)}
 
       {show('plan') && <section id="plan" className="flex scroll-mt-4 flex-col gap-3">
         <h2 className="font-display text-lg font-bold">Plan</h2>

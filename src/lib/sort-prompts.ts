@@ -32,12 +32,13 @@ const LATER: SortOption = { value: 'later', label: 'Remind me later', sub: 'They
  * - unpack: stored pieces that fit a child now or within a month of their next size.
  * Pieces snoozed with Remind me later are left out until their date, so new pieces bring a prompt back sooner.
  */
-export async function loadSortPrompts(ctx: Ctx, h: Household): Promise<SortPrompt[]> {
+export async function loadSortPrompts(ctx: Ctx, h: Household, { includeSnoozed = false } = {}): Promise<SortPrompt[]> {
   const kids = ctx.kids;
   if (!kids.some((k) => k.from !== null)) return [];
   const { data: snoozeRows, error } = await ctx.supabase.from('item_snoozes').select('item_id, kind').gt('until', new Date().toISOString());
   if (error) console.error('Snoozes could not be read', error);
-  const snoozed = new Set(((snoozeRows ?? []) as { item_id: string; kind: string }[]).map((s) => `${s.kind}:${s.item_id}`));
+  // Closet cleanup shows everything; the reminders leave out what is waiting on Remind me later.
+  const snoozed = new Set(includeSnoozed ? [] : ((snoozeRows ?? []) as { item_id: string; kind: string }[]).map((s) => `${s.kind}:${s.item_id}`));
   const nameOf = (id: string) => ctx.children.find((c) => c.id === id)?.name ?? '';
   const startOf = (kidId: string, size: number) => h.spans.get(kidId)?.[size]?.start;
   const daysUntil = (iso: string | undefined) => (iso ? (new Date(`${iso}T00:00:00Z`).getTime() - Date.now()) / 86400000 : null);
@@ -176,4 +177,20 @@ export async function loadSortPrompts(ctx: Ctx, h: Household): Promise<SortPromp
     });
   }
   return prompts;
+}
+
+/** All the unpack prompts as one flow (a question per child or twins): "Unpack from storage" in Closet cleanup. */
+export function mergeUnpack(prompts: readonly SortPrompt[]): SortPrompt | null {
+  const list = prompts.filter((p) => p.kind === 'unpack');
+  if (!list.length) return null;
+  if (list.length === 1) return list[0];
+  return {
+    key: 'unpack',
+    kind: 'unpack',
+    rowTitle: 'Unpack from storage',
+    rowNote: list.map((p) => p.rowNote).join(' · '),
+    intro: list.map((p) => p.intro).join(' · '),
+    questions: list.flatMap((p) => p.questions.map((q) => ({ ...q, id: `${p.key}:${q.id}` }))),
+    childIds: [...new Set(list.flatMap((p) => p.childIds))],
+  };
 }

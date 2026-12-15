@@ -4,7 +4,11 @@ import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { getContext } from '@/lib/context';
 import { cleanTag, loadTags, saveTags, MAX_TAG_LENGTH } from '@/lib/tags';
-import type { SortUndo } from '@/lib/sort-types';
+import type { SortPrompt, SortUndo } from '@/lib/sort-types';
+import { loadHousehold, initialOf } from '@/lib/household-data';
+import { loadSortPrompts, mergeUnpack } from '@/lib/sort-prompts';
+import { pickItems, type PickItem } from '@/lib/outfit-data';
+import { sizeName } from '@/lib/db';
 
 const DAY = 86400000;
 const REMIND_DAYS = 7;
@@ -119,4 +123,52 @@ export async function undoSort(raw: unknown): Promise<string | undefined> {
     if (list.length) await ctx.supabase.from('item_snoozes').delete().eq('kind', k).in('item_id', list);
   }
   refresh();
+}
+
+export interface CleanupData {
+  outgrown: SortPrompt | null;
+  unpack: SortPrompt | null;
+  /** Everything still with the family, for "Anything else". */
+  items: PickItem[];
+  tags: string[];
+  groups: { id: string; name: string }[];
+  sizes: { order: number; name: string }[];
+  kids: { id: string; name: string; initial: string; tone: number }[];
+  /** Free, one child: one quiet line that Premium hands pieces down. */
+  premiumHint: boolean;
+}
+
+/** Everything Closet cleanup shows, loaded when it opens (pieces waiting on Remind me later included). */
+export async function loadCleanup(): Promise<CleanupData | { error: string }> {
+  try {
+    const ctx = await getContext();
+    const h = await loadHousehold(ctx);
+    const prompts = await loadSortPrompts(ctx, h, { includeSnoozed: true });
+    const kept = h.rows.filter((r) => ['active', 'stored', 'daycare'].includes(String(r.status ?? 'active')));
+    const [items, { tags }] = await Promise.all([pickItems(ctx, kept), loadTags(ctx, [])]);
+    return {
+      outgrown: prompts.find((p) => p.kind === 'sort') ?? null,
+      unpack: mergeUnpack(prompts),
+      items,
+      tags: tags.map((t) => t.name),
+      groups: ctx.groups.map((g) => ({ id: g.id, name: g.name })),
+      sizes: ctx.sizes.map((z) => ({ order: z.sort_order, name: sizeName(z) })),
+      kids: ctx.children.map((c) => ({ id: c.id, name: c.name, initial: initialOf(c.name), tone: ctx.toneOf.get(c.id) ?? 0 })),
+      premiumHint: !ctx.plan.premium && prompts.some((p) => p.kind === 'sort'),
+    };
+  } catch (e) {
+    console.error('Closet cleanup could not load', e);
+    return { error: 'Closet cleanup could not load. Try again.' };
+  }
+}
+
+/** Pieces waiting to be sorted (not on Remind me later), for the badge on the Closet's box. */
+export async function cleanupCount(): Promise<number> {
+  try {
+    const ctx = await getContext();
+    const prompts = await loadSortPrompts(ctx, await loadHousehold(ctx));
+    return prompts.reduce((t, p) => t + p.questions.reduce((u, q) => u + q.pieces.length, 0), 0);
+  } catch {
+    return 0;
+  }
 }
