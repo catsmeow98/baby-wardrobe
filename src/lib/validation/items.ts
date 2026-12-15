@@ -7,7 +7,8 @@ export const CONDITION_VALUES = ['new', 'like_new', 'good', 'worn', 'unusable'] 
 export const SEASON_VALUES = ['year_round', 'spring', 'summer', 'fall', 'winter'] as const;
 export const COLOR_VALUES = ['white', 'black', 'gray', 'cream', 'brown', 'red', 'pink', 'orange', 'yellow', 'green', 'blue', 'navy', 'purple', 'multicolor'] as const;
 export const GENDER_VALUES = ['boy', 'girl', 'neutral'] as const;
-export const STATUS_VALUES = ['active', 'stored', 'daycare', 'outgrown', 'donated', 'sold'] as const;
+// "Outgrown" is no longer a status (pieces still here are Stored; see migration 36).
+export const STATUS_VALUES = ['active', 'stored', 'daycare', 'donated', 'sold'] as const;
 
 export const itemSchema = z.object({
   name: z.string().trim().max(160, 'Use 160 characters or fewer for the name.').default(''),

@@ -1,0 +1,122 @@
+'use server';
+
+import { revalidatePath } from 'next/cache';
+import { z } from 'zod';
+import { getContext } from '@/lib/context';
+import { cleanTag, loadTags, saveTags, MAX_TAG_LENGTH } from '@/lib/tags';
+import type { SortUndo } from '@/lib/sort-types';
+
+const DAY = 86400000;
+const REMIND_DAYS = 7;
+const KEEP_DAYS = 61;
+const refresh = () => ['/dashboard', '/closet', '/goals', '/shopping', '/settings', '/outfits'].forEach((p) => revalidatePath(p));
+const ids = z.array(z.string().uuid()).min(1).max(500);
+const kind = z.enum(['sort', 'unpack']);
+
+/** Remind me later: these pieces leave the prompt for 7 days (saved to the account). */
+export async function snoozePieces(itemIds: unknown, k: unknown): Promise<string | undefined> {
+  const i = ids.safeParse(itemIds);
+  const kk = kind.safeParse(k);
+  if (!i.success || !kk.success) return 'Those pieces could not be found.';
+  const ctx = await getContext();
+  const until = new Date(Date.now() + REMIND_DAYS * DAY).toISOString();
+  const { error } = await ctx.supabase.from('item_snoozes').upsert(i.data.map((item_id) => ({ item_id, kind: kk.data, until })), { onConflict: 'item_id,kind' });
+  if (error) return 'We could not save that. Try again.';
+  refresh();
+}
+
+const input = z.object({
+  kind,
+  decisions: z.array(z.object({ id: z.string().uuid(), choice: z.enum(['store', 'active', 'donated', 'sold', 'later', 'keep']) })).min(1).max(500),
+  storeTag: z.string().max(80).optional(),
+  addTag: z.string().max(80).optional(),
+  removeTags: z.array(z.string().max(80)).max(50).default([]),
+});
+
+/**
+ * Saves a sorting: new statuses (Stored, Active, Donated, Sold), Remind me later and Keep them stored as snoozes, a tag on
+ * what was stored, and tags added or removed on what was taken out. Returns what changed, for Undo.
+ */
+export async function applySort(raw: unknown): Promise<{ error: string } | { undo: SortUndo }> {
+  const parsed = input.safeParse(raw);
+  if (!parsed.success) return { error: 'Something was missing. Try again.' };
+  const v = parsed.data;
+  const ctx = await getContext();
+  const allIds = [...new Set(v.decisions.map((d) => d.id))];
+  const { data: rows } = await ctx.supabase.from('inventory_items').select('id, status').eq('owner_id', ctx.user.id).in('id', allIds);
+  const before = new Map(((rows ?? []) as { id: string; status: string }[]).map((r) => [r.id, r.status]));
+  if (before.size !== allIds.length) return { error: 'Some of those pieces could not be found.' };
+  const undo: SortUndo = { statuses: [], tags: [], snoozed: [] };
+
+  const STATUS: Record<string, string> = { store: 'stored', active: 'active', donated: 'donated', sold: 'sold' };
+  for (const [choice, status] of Object.entries(STATUS)) {
+    const list = v.decisions.filter((d) => d.choice === choice && before.get(d.id) !== status).map((d) => d.id);
+    if (!list.length) continue;
+    const { error } = await ctx.supabase.from('inventory_items').update({ status }).in('id', list);
+    if (error) return { error: 'We could not update those pieces. Try again.' };
+    undo.statuses.push(...list.map((id) => ({ id, status: before.get(id)! })));
+  }
+
+  const snooze = (choice: string, days: number) => v.decisions.filter((d) => d.choice === choice).map((d) => ({ item_id: d.id, kind: v.kind, until: new Date(Date.now() + days * DAY).toISOString() }));
+  const snoozes = [...snooze('later', REMIND_DAYS), ...snooze('keep', KEEP_DAYS)];
+  if (snoozes.length) {
+    const { error } = await ctx.supabase.from('item_snoozes').upsert(snoozes, { onConflict: 'item_id,kind' });
+    if (error) console.error('Snoozes could not be saved', error);
+    else undo.snoozed.push(...snoozes.map((s) => ({ id: s.item_id, kind: v.kind })));
+  }
+
+  // Tags: one on what was stored; added to or taken off what came out.
+  const tag = (t?: string) => (t ? cleanTag(t).slice(0, MAX_TAG_LENGTH).trim() : '');
+  const storeTag = tag(v.storeTag);
+  const addTag = tag(v.addTag);
+  const remove = v.removeTags.map((t) => t.toLowerCase());
+  const stored = v.decisions.filter((d) => d.choice === 'store').map((d) => d.id);
+  const out = v.decisions.filter((d) => d.choice === 'active').map((d) => d.id);
+  if ((storeTag && stored.length) || ((addTag || remove.length) && out.length)) {
+    const { byItem } = await loadTags(ctx, [...stored, ...out]);
+    const entries: { item: string; tags: string[] }[] = [];
+    const has = (list: string[], t: string) => list.some((x) => x.toLowerCase() === t.toLowerCase());
+    if (storeTag) for (const id of stored) {
+      const now = byItem.get(id) ?? [];
+      if (!has(now, storeTag)) entries.push({ item: id, tags: [...now, storeTag] });
+    }
+    if (addTag || remove.length) for (const id of out) {
+      const now = byItem.get(id) ?? [];
+      const next = [...now.filter((x) => !remove.includes(x.toLowerCase())), ...(addTag && !has(now, addTag) ? [addTag] : [])];
+      if (next.length !== now.length || next.some((x, k) => x !== now[k])) entries.push({ item: id, tags: next });
+    }
+    if (entries.length) {
+      if (!(await saveTags(ctx, entries))) return { error: 'The pieces were updated, but their tags could not be saved.' };
+      undo.tags.push(...entries.map((e) => ({ item: e.item, tags: byItem.get(e.item) ?? [] })));
+    }
+  }
+  refresh();
+  return { undo };
+}
+
+const undoInput = z.object({
+  statuses: z.array(z.object({ id: z.string().uuid(), status: z.enum(['active', 'stored', 'daycare', 'outgrown', 'donated', 'sold']) })).max(500),
+  tags: z.array(z.object({ item: z.string().uuid(), tags: z.array(z.string().max(80)).max(20) })).max(500),
+  snoozed: z.array(z.object({ id: z.string().uuid(), kind })).max(500),
+});
+
+/** Puts a sorting back: earlier statuses and tags, and no snoozes from it. */
+export async function undoSort(raw: unknown): Promise<string | undefined> {
+  const parsed = undoInput.safeParse(raw);
+  if (!parsed.success) return 'That could not be undone.';
+  const u = parsed.data;
+  const ctx = await getContext();
+  // Old "outgrown" statuses come back as Stored.
+  const byStatus = new Map<string, string[]>();
+  for (const s of u.statuses) { const st = s.status === 'outgrown' ? 'stored' : s.status; byStatus.set(st, [...(byStatus.get(st) ?? []), s.id]); }
+  for (const [status, list] of byStatus) {
+    const { error } = await ctx.supabase.from('inventory_items').update({ status }).eq('owner_id', ctx.user.id).in('id', list);
+    if (error) return 'That could not be undone. Try again.';
+  }
+  if (u.tags.length && !(await saveTags(ctx, u.tags))) return 'The pieces were put back, but not their tags.';
+  for (const k of ['sort', 'unpack'] as const) {
+    const list = u.snoozed.filter((s) => s.kind === k).map((s) => s.id);
+    if (list.length) await ctx.supabase.from('item_snoozes').delete().eq('kind', k).in('item_id', list);
+  }
+  refresh();
+}

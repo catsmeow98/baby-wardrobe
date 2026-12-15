@@ -14,10 +14,12 @@ import { btnCls, btnGhostCls, inputCls, labelCls } from '@/components/ui';
 import { sizeName } from '@/lib/db';
 import { copySiblingGoals, createChild, deleteChild, updateChild } from '../children/actions';
 import { searchPlaces, type Place } from '@/lib/weather';
-import { activeItems, doneWith } from '@/lib/outgrown';
+import { SortCard } from '@/components/sort-flow';
+import { loadSortPrompts } from '@/lib/sort-prompts';
+import { loadHousehold } from '@/lib/household-data';
 import { signOut } from '../../(auth)/actions';
 import { CHILD_COLORS, Initial } from '@/components/initial';
-import { clearLocation, cleanupPhotos, deleteAccount, deleteTag, keepChild, markOutgrown, renameTag, saveLocation, savePhotoSettings } from './actions';
+import { clearLocation, cleanupPhotos, deleteAccount, deleteTag, keepChild, renameTag, saveLocation, savePhotoSettings } from './actions';
 import { loadTags } from '@/lib/tags';
 import { ChildFields } from '@/components/child-fields';
 import { gapFor } from '@/lib/goal-gap-data';
@@ -71,10 +73,10 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
   // After a size increase: active items whose fit range ends below the new current size.
-  const grown = outgrown && z.string().uuid().safeParse(outgrown).success ? ctx.children.find((c) => c.id === outgrown) : undefined;
-  const grownSize = grown?.current_size_id ? bySize.get(grown.current_size_id) : undefined;
-  let tooSmall = 0;
-  if (grown && grownSize) tooSmall = doneWith(ctx, grown.id, await activeItems(ctx)).length;
+  // Pieces nobody wears now (after a child moves up, or ahead for a younger one): sort them here as on Home.
+  void outgrown;
+  const sortPrompts = !section || section === 'children' ? (await loadSortPrompts(ctx, await loadHousehold(ctx))).filter((p) => p.kind === 'sort') : [];
+  const tagNames = tagInfo.tags.map((t) => t.name);
 
   // After copying a sibling's goals: sizes the new child will wear that those goals left empty.
   const gapKid = gap ? ctx.children.find((c) => c.id === gap) : undefined;
@@ -144,24 +146,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
 
       {gapKid && gapInfo && <GoalGapCard kids={[{ id: gapKid.id, name: gapKid.name }]} gap={gapInfo.gap} smallest={gapInfo.smallest} back={`/settings?s=children&gap=${gapKid.id}`} />}
 
-      {(!section || show('children')) && grown && grownSize && tooSmall > 0 && (
-        <section role="status" className="flex flex-col gap-3 rounded-xl border border-accent bg-accent-soft p-4">
-          <h2 className="font-display text-lg font-bold">{grown.name} moved up to {sizeName(grownSize)}</h2>
-          <p className="text-sm">
-            {tooSmall} active item{tooSmall === 1 ? '' : 's'} only fit{tooSmall === 1 ? 's' : ''} smaller sizes. Tidy {tooSmall === 1 ? 'it' : 'them'} now, or leave {tooSmall === 1 ? 'it' : 'them'} as is. You can change any item later.
-          </p>
-          <div className="flex flex-wrap gap-2">
-            {(['outgrown', 'stored'] as const).map((mode) => (
-              <form key={mode} action={markOutgrown}>
-                <input type="hidden" name="childId" value={grown.id} />
-                <input type="hidden" name="mode" value={mode} />
-                <button className={mode === 'outgrown' ? btnCls : btnGhostCls} type="submit">{mode === 'outgrown' ? 'Mark as outgrown' : 'Move to stored'}</button>
-              </form>
-            ))}
-            <a className={btnGhostCls} href="/settings?s=children">Leave as is</a>
-          </div>
-        </section>
-      )}
+      {(!section || show('children')) && sortPrompts.map((pr) => <SortCard key={pr.key} prompt={pr} tags={tagNames} />)}
 
       {show('plan') && <section id="plan" className="flex scroll-mt-4 flex-col gap-3">
         <h2 className="font-display text-lg font-bold">Plan</h2>

@@ -12,7 +12,7 @@ import { sizeName } from '@/lib/db';
 import { loadSizeMonths, nowSizeOf } from '@/lib/size-months';
 import { reminderFor, type ReminderRow } from '@/lib/goal-reminders';
 import { reviewedGoalReminder, snoozeGoalReminder } from '../reminder-actions';
-import { KEPT_STATUSES, SURVEY_SIZES, canWear, poolTotals, handDowns, sizeProgress, transition, type GoalProgress } from '@/lib/domain';
+import { KEPT_STATUSES, SURVEY_SIZES, poolTotals, sizeProgress, transition, type GoalProgress } from '@/lib/domain';
 import { forecastFor, loadMeasurements } from '@/lib/forecast-data';
 import { TypeIcon } from '@/components/item-icon';
 import { TripCard } from '@/components/trip-card';
@@ -25,7 +25,9 @@ import { NeedBadge } from '@/components/needs-cart';
 import { NavSelect } from '@/components/nav-select';
 import { Crown } from '@/components/premium';
 import { AddToCart } from '@/components/add-to-cart';
-import { HandDownRows, type HandDownGroup } from '@/components/hand-down';
+import { SortTodo } from '@/components/sort-flow';
+import { loadSortPrompts } from '@/lib/sort-prompts';
+import { loadTags } from '@/lib/tags';
 import { initialOf, loadHousehold } from '@/lib/household-data';
 import { seasonShifts, shiftSignature } from '@/lib/season-shift';
 import { dismissSeasonShift } from '../survey/actions';
@@ -70,39 +72,9 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   const noPhoto = rawItems.filter((r) => !r.needs_details && !pictured.has(r.id));
   const items = h.items;
   const progress = h.progress.filter((p) => p.childId === child.id);
-  // Hand-downs, when there is more than one child.
-  const hd: ReturnType<typeof handDowns> = ctx.kids.length > 1 ? handDowns(items, ctx.kids) : { store: new Map(), unpack: new Map() };
-  const nameOfKid = (id: string) => ctx.children.find((c) => c.id === id)?.name ?? '';
-  const sizesText = (list: readonly { fitTo: number | null }[]) => [...new Set<number>(list.map((i) => i.fitTo).filter((o): o is number => o !== null))].sort((a, b) => a - b).map((o) => ctx.sizeByOrder.get(o)?.label).filter(Boolean).join(', ');
-  // Each hand-down is for one child or several in the same size (twins): "Tessa and Nessa".
-  const namesOf = (key: string) => { const n = key.split(',').map(nameOfKid); return n.length <= 2 ? n.join(' and ') : `${n.slice(0, -1).join(', ')} and ${n[n.length - 1]}`; };
-  const pcs = (list: readonly { quantity: number }[]) => { const n = list.reduce((t, i) => t + i.quantity, 0); return `${n} piece${n === 1 ? '' : 's'}`; };
-  // Packing away and unpacking don't flip-flop: a piece is only suggested for packing away when the child grows into it more
-  // than two months from now, and stored pieces are only suggested for unpacking within a month of the child's next size.
-  const daysUntil = (iso: string | undefined) => (iso ? (new Date(`${iso}T00:00:00Z`).getTime() - Date.now()) / 86400000 : null);
-  const growsInAt = (kidId: string, i: { fitFrom: number | null }) => {
-    const r = ctx.sizesOf.get(kidId);
-    const size = Math.max(i.fitFrom ?? 0, (r?.to ?? r?.from ?? 0) + 1);
-    return daysUntil(h.spans.get(kidId)?.[size]?.start);
-  };
-  const PACK_AFTER_DAYS = 60;
-  const UNPACK_WITHIN_DAYS = 31; // a month: size dates come in whole months, and a month can be 31 days
-  for (const [key, list] of hd.store) {
-    const kept = list.filter((i) => key.split(',').every((id) => { const d = growsInAt(id, i); return d === null || d > PACK_AFTER_DAYS; }));
-    if (kept.length) hd.store.set(key, kept); else hd.store.delete(key);
-  }
-  const handDownGroups: HandDownGroup[] = [
-    ...[...hd.store.entries()].map(([key, list]) => ({
-      key: `store:${key}`, childId: key.split(','), mode: 'store' as const, ids: list.map((i) => i.id),
-      title: `${pcs(list)} nobody fits now are ahead for ${namesOf(key)}`,
-      note: `${sizesText(list)}. Pack away for ${namesOf(key)}? They stay in the closet as Stored and still count toward goals.`,
-    })),
-    ...[...hd.unpack.entries()].map(([key, list]) => ({
-      key: `unpack:${key}`, childId: key.split(','), mode: 'unpack' as const, ids: list.map((i) => i.id),
-      title: `${list.length === 1 && list[0].quantity === 1 ? '1 stored piece fits' : `${pcs(list).replace('piece', 'stored piece')} fit`} ${namesOf(key)} now`,
-      note: `${sizesText(list)}. Take them out so they show as in use?`,
-    })),
-  ];
+  // Sorting: pieces nobody wears now (store, donate or sell) and stored pieces that fit someone again (take them out).
+  const sortPrompts = await loadSortPrompts(ctx, h);
+  const tagNames = sortPrompts.length ? (await loadTags(ctx, [])).tags.map((t) => t.name) : [];
   const noFit = items.filter((i) => KEPT_STATUSES.includes(i.status) && i.fitFrom === null && !i.fitOverride).length;
 
   // Now cards: one per child shown (every child for Everyone, else the picked one).
@@ -148,25 +120,6 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   const cutoff = (() => { if (when[2] === null) return '9999-12-31'; const d = new Date(`${today}T00:00:00Z`); d.setUTCMonth(d.getUTCMonth() + when[2]); return d.toISOString().slice(0, 10); })();
   const allNeeds = bucket((p) => { const r = range(p.childId); return r.from !== null && p.size >= r.from && (h.spans.get(p.childId)?.[p.size]?.start ?? today) <= cutoff; }).all;
   const topNeeds = allNeeds.slice(0, 5);
-  // Unpack soon: stored pieces that fit a child's next size, so they come out before buying more.
-  const unpackEach = nowCards.flatMap(({ kid, t }) => {
-    const r = range(kid.id);
-    if (r.from === null) return [];
-    const next = (r.to ?? r.from) + 1;
-    // Only close to the move: within a month of the next size (no dates known: as before).
-    const d = daysUntil(h.spans.get(kid.id)?.[next]?.start ?? t?.next?.date);
-    if (d !== null && d > UNPACK_WITHIN_DAYS) return [];
-    const wears = ctx.kids.find((k) => k.id === kid.id)?.wears ?? 'any';
-    const list = items.filter((i) => i.status === 'stored' && i.fitFrom !== null && i.fitTo !== null && i.fitFrom <= next && next <= i.fitTo && canWear(wears, i.gender));
-    const n = list.reduce((s, i) => s + i.quantity, 0);
-    return n ? [{ kid, n, next, when: t?.next ? monthOf(t.next.date) : null, ids: list.map((i) => i.id).sort().join(',') }] : [];
-  });
-  // Children moving up to the same size with the same stored pieces (twins) share one row.
-  const unpackSoon: { kids: (typeof unpackEach)[number]['kid'][]; n: number; next: number; when: string | null; ids: string }[] = [];
-  for (const u of unpackEach) {
-    const same = unpackSoon.find((x) => x.next === u.next && x.ids === u.ids);
-    if (same) same.kids.push(u.kid); else unpackSoon.push({ kids: [u.kid], n: u.n, next: u.next, when: u.when, ids: u.ids });
-  }
   // Goal reminders (see lib/goal-reminders): for each child, the size after the one they wear now. Set its goals right after
   // moving up (with Remind me later), or look them over a month before the move.
   const [{ data: remRows }, { data: goalStamps }] = await Promise.all([
@@ -215,7 +168,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   const Initials = ({ kids: ks }: { kids: readonly { id: string; name: string }[] }) => (
     <span className={initialsCls}>{ks.map((k) => <Initial key={k.id} letter={initialOf(k.name)} name={k.name} tone={ctx.toneOf.get(k.id) ?? 0} size={ks.length > 1 ? undefined : 'md'} />)}</span>
   );
-  const todo = orders.length + trips.filter((x) => x.id !== justReceived?.id).length + (noPhoto.length ? 1 : 0) + (noFit ? 1 : 0) + (noGoals.length ? 1 : 0) + gapGroups.length + soon.length + handDownGroups.length + unpackSoon.length;
+  const todo = orders.length + trips.filter((x) => x.id !== justReceived?.id).length + (noPhoto.length ? 1 : 0) + (noFit ? 1 : 0) + (noGoals.length ? 1 : 0) + gapGroups.length + soon.length + sortPrompts.length;
 
   return (
     <>
@@ -316,12 +269,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
                 action={<Link className="text-sm font-semibold text-accent" href={noGoals.length === 1 ? `/survey/start?child=${noGoals[0].id}` : '/survey?pick=1'}>Start</Link>} />
             )}
             {/* Hand-downs and stored pieces to unpack before a child's next size. Orders on the way are their own rows above. */}
-            <HandDownRows groups={handDownGroups} icon={box} />
-            {unpackSoon.map(({ kids: ks, n, next, when }) => (
-              <TodoRow key={`unpack-${ks[0].id}-${next}`} icon={box} tone="accent" title={`Unpack soon: ${n} stored piece${n === 1 ? '' : 's'}`}
-                note={`Fit ${names(ks)}’s next size, ${ctx.sizeByOrder.get(next)?.label}${when ? `, around ${when}` : ''}`}
-                action={<Link className="text-sm font-semibold text-accent" href="/closet?status=stored&f=1">View</Link>} />
-            ))}
+            {sortPrompts.map((pr) => <SortTodo key={pr.key} prompt={pr} tags={tagNames} icon={box} />)}
             {noFit > 0 && (
               <TodoRow icon={ruler} tone="muted" title={`${noFit} item${noFit === 1 ? '' : 's'} with no size`}
                 note="They don't count toward goals yet"
