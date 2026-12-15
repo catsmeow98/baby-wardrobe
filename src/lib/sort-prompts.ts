@@ -46,12 +46,12 @@ export async function loadSortPrompts(ctx: Ctx, h: Household): Promise<SortPromp
   // When a child grows into a piece: the first size of it above what they wear now.
   const growsIn = (k: Kid, i: InventoryItem) => startOf(k.id, Math.max(i.fitFrom ?? 0, (k.to ?? k.from ?? 0) + 1));
 
-  // Sorting: in use, nobody fits it now, and someone has outgrown it or will grow into it.
+  // Sorting: in use, nobody fits it now, and someone has outgrown it (pieces only bought ahead stay as they are).
   const sortItems: { i: InventoryItem; next: Kid[] }[] = [];
   for (const i of h.items) {
     if (i.status !== 'active' || i.fitFrom === null || i.fitTo === null || snoozed.has(`sort:${i.id}`)) continue;
     const w = whoCanWear(i, kids);
-    if (w.now.length || (!w.past.length && !w.later.length)) continue;
+    if (w.now.length || !w.past.length) continue;
     // Next: whoever gets there first (twins together).
     const top = w.later.length ? Math.max(...w.later.map((k) => k.from ?? 0)) : null;
     const next = top === null ? [] : w.later.filter((k) => (k.from ?? 0) === top);
@@ -120,9 +120,10 @@ export async function loadSortPrompts(ctx: Ctx, h: Household): Promise<SortPromp
           tag: `${sizesOf(g.items)} · for ${who}`,
         });
       } else {
+        const solo = kids.length === 1 ? kids[0].name : null;
         questions.push({
           id: 'none',
-          title: `${pieces(n)} won’t fit anyone here`,
+          title: solo ? `${solo} has outgrown ${pieces(n)}` : `${pieces(n)} won’t fit anyone here`,
           pieces: g.items.map((i) => piece(i)),
           options: [
             { value: 'store', label: 'Store them', sub: 'For a future baby, a friend, or keepsakes' },
@@ -137,17 +138,16 @@ export async function loadSortPrompts(ctx: Ctx, h: Household): Promise<SortPromp
     }
     const n = count(sortItems.map((x) => x.i));
     const past = [...new Set(sortItems.flatMap((x) => whoCanWear(x.i, kids).past.map((k) => k.id)))];
-    const outgrew = past.length ? and(past.map(nameOf)) : '';
+    const outgrew = and(past.map(nameOf));
+    const younger = [...new Set(sortItems.flatMap((x) => x.next.map((k) => k.name)))];
     prompts.push({
       key: 'sort',
       kind: 'sort',
-      rowTitle: `Sort ${pieces(n)} nobody wears now`,
-      rowNote: outgrew ? `${outgrew} outgrew ${n === 1 ? 'it' : 'them'}${[...groups.keys()].some(Boolean) ? '; some fit a younger child later' : ''}` : 'Ahead for a younger child',
-      intro: past.length
-        ? past.map((id) => { const k = kids.find((x) => x.id === id)!; return `${k.name} wears ${label(k.from!)}${k.to !== null && k.to !== k.from ? `–${label(k.to)}` : ''} now`; }).join(' · ')
-        : 'Nobody wears these yet',
+      rowTitle: `Sort ${pieces(n)} ${outgrew} outgrew`,
+      rowNote: younger.length ? `${groups.has('') ? 'Some' : n === 1 ? 'It' : 'They'} will fit ${and(younger)} later` : 'Store, donate or sell them',
+      intro: past.map((id) => { const k = kids.find((x) => x.id === id)!; return `${k.name} wears ${label(k.from!)}${k.to !== null && k.to !== k.from ? `–${label(k.to)}` : ''} now`; }).join(' · '),
       questions,
-      childIds: past.length ? past : [...new Set(sortItems.flatMap((x) => x.next.map((k) => k.id)))],
+      childIds: past,
     });
   }
 
