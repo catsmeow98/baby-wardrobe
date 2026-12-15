@@ -7,6 +7,8 @@ import { createClient } from '@/lib/supabase/server';
 import { childSchema } from '@/lib/validation/children';
 import { safeNext } from '@/lib/auth/redirect';
 import { limitMessage } from '@/lib/plan';
+import { getContext } from '@/lib/context';
+import { MAX_AGE_MONTHS, ageMonths, lengthAt, sizeFor } from '@/lib/domain/forecast';
 
 const backToSettings = (error?: string): never => redirect(error ? `/settings?s=children&error=${encodeURIComponent(error)}` : '/settings?s=children');
 const back = backToSettings;
@@ -41,11 +43,23 @@ export async function createChild(formData: FormData) {
   }
 
   const supabase = await createClient();
+  // No size picked (the setup guide doesn't ask): start from the size their length fits, or, with no length, the size a
+  // typical child their age wears. Without it the survey and goals had no size to start from.
+  let sizeId = parsed.data.currentSizeId ?? null;
+  if (!sizeId && parsed.data.birthDate) {
+    const ref = parsed.data.growthReference ?? (parsed.data.wears === 'girl' ? 'girls' : parsed.data.wears === 'boy' ? 'boys' : null);
+    const age = ageMonths(parsed.data.birthDate, new Date().toISOString().slice(0, 10));
+    const typical = age >= 0 && age <= MAX_AGE_MONTHS
+      ? (ref === 'girls' || ref === 'boys' ? lengthAt(ref, age, 0) : (lengthAt('girls', age, 0) + lengthAt('boys', age, 0)) / 2)
+      : null;
+    const len = length ?? typical;
+    if (len !== null) sizeId = (await getContext()).sizeByOrder.get(sizeFor(len))?.id ?? null;
+  }
   // owner_id defaults to auth.uid() in the database, and row-level security rejects anything else.
   const { data: made, error } = await supabase.from('children').insert({
     name: parsed.data.name,
     birth_date: parsed.data.birthDate ?? null,
-    current_size_id: parsed.data.currentSizeId ?? null,
+    current_size_id: sizeId,
     // No chart picked: follow what they wear (girls or boys).
     growth_reference: parsed.data.growthReference ?? (parsed.data.wears === 'girl' ? 'girls' : parsed.data.wears === 'boy' ? 'boys' : null),
     wears: parsed.data.wears,
