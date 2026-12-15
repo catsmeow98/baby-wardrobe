@@ -253,6 +253,18 @@ function AnythingElse({ data, onCancel, onNext }: { data: CleanupData; onCancel:
           Filters{filterCount > 0 && <span className="flex size-5 items-center justify-center rounded-full bg-accent text-[11px] text-accent-ink">{filterCount}</span>}
         </button>
       </div>
+      <div className="-mx-4 flex shrink-0 gap-1.5 overflow-x-auto px-4 pb-0.5" role="group" aria-label="Status">
+        {[['', 'All'] as [string, string], ...STATUS_KEPT].map(([v, l]) => {
+          const on = v ? f.status.includes(v) : f.status.length === 0;
+          const n = v ? items.filter((i) => (i.status ?? 'active') === v).length : items.length;
+          return (
+            <button key={v || 'all'} type="button" aria-pressed={on} onClick={() => (v ? tick('status', v) : setF((x) => ({ ...x, status: [] })))}
+              className={`flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 text-sm ${on ? 'border-accent bg-accent text-accent-ink' : 'border-line bg-surface'}`}>
+              {l}<span className={`text-xs ${on ? 'opacity-80' : 'text-muted'}`}>{n}</span>
+            </button>
+          );
+        })}
+      </div>
       <div data-sheet-scroll className="min-h-0 flex-1 overflow-y-auto">
         {shown.length === 0 ? <p className="text-sm text-muted">Nothing here matches.</p> : (
           <ul className="grid grid-cols-3 gap-2">
