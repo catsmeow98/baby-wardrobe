@@ -199,9 +199,10 @@ export default async function ClosetPage({ searchParams }: { searchParams: Promi
 
   return (
     <>
-      <div className="flex items-center justify-between gap-3">
+      {/* Title on its own line; the count and the buttons share the line under it, so a long name never squeezes them. */}
+      <h1 className="font-display text-2xl font-bold [overflow-wrap:anywhere]">{many ? 'Closet' : `${ctx.active.name}’s closet`}</h1>
+      <div className="-mt-2 flex items-center justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="font-display text-2xl font-bold">{many ? 'Closet' : `${ctx.active.name}’s closet`}</h1>
           <p className="text-sm text-muted">
             {pieces} piece{pieces === 1 ? '' : 's'}
             {sp.added ? ` · ${sp.added} added` : ''}
