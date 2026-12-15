@@ -133,6 +133,8 @@ export interface CleanupData {
   tags: string[];
   groups: { id: string; name: string }[];
   sizes: { order: number; name: string }[];
+  /** Child names by id, for fit pills ("Next for Georgie"). */
+  kidNames: Record<string, string>;
   /** Free, one child: one quiet line that Premium hands pieces down. */
   premiumHint: boolean;
 }
@@ -152,6 +154,7 @@ export async function loadCleanup(): Promise<CleanupData | { error: string }> {
       tags: tags.map((t) => t.name),
       groups: ctx.groups.map((g) => ({ id: g.id, name: g.name })),
       sizes: ctx.sizes.map((z) => ({ order: z.sort_order, name: sizeName(z) })),
+      kidNames: Object.fromEntries(ctx.children.map((c) => [c.id, c.name])),
       premiumHint: !ctx.plan.premium && prompts.some((p) => p.kind === 'sort'),
     };
   } catch (e) {

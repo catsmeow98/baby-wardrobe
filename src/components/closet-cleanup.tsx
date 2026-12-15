@@ -205,6 +205,14 @@ function AnythingElse({ data, onCancel, onNext }: { data: CleanupData; onCancel:
     && (!f.color.length || f.color.includes(i.color ?? 'none'))
     && (!f.status.length || f.status.includes(i.status ?? 'active'))
     && (!f.gender.length || f.gender.includes(i.gender ?? 'none')));
+  // "Next for Georgie", "Fits Mia and Ava" (just "Fits" with one child).
+  const fitText = (hf: { kind: string; kids: string[] }) => {
+    const names = hf.kids.map((k) => data.kidNames[k]).filter(Boolean);
+    const who = names.length > 2 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names.join(' and ');
+    if ((hf.kind === 'between' || hf.kind === 'ahead') && who) return `Next for ${who}`;
+    if (hf.kind === 'fits' && who && Object.keys(data.kidNames).length > 1) return `Fits ${who}`;
+    return HF_LABEL[hf.kind] ?? 'Size unknown';
+  };
   const STATUS_KEPT = STATUSES.filter(([v]) => ['active', 'stored', 'daycare'].includes(v)) as [string, string][];
 
   function next() {
@@ -281,7 +289,7 @@ function AnythingElse({ data, onCancel, onNext }: { data: CleanupData; onCancel:
                     <span className="line-clamp-2 min-h-[2lh] font-bold leading-tight [overflow-wrap:anywhere]">{i.name}</span>
                     <span className="mt-auto flex flex-wrap gap-1 text-[10px] text-muted">
                       {i.sizeText && <span>{i.sizeText}</span>}
-                      {i.hf && <span className="rounded-full bg-bg px-1.5">{HF_LABEL[i.hf.kind] ?? 'Size unknown'}</span>}
+                      {i.hf && <span className="rounded-full bg-bg px-1.5">{fitText(i.hf)}</span>}
                       {i.status && i.status !== 'active' && <span className="rounded-full bg-bg px-1.5">{STATUSES.find(([v]) => v === i.status)?.[1]}</span>}
                     </span>
                   </button>
