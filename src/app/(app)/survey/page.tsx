@@ -72,7 +72,11 @@ export default async function SurveyPage({ searchParams }: { searchParams: Promi
     const v = sp[k];
     return v === undefined ? [] : Array.isArray(v) ? v : [v];
   };
-  const parsed = parseAnswers(get, getAll, defaultBirthMonth(child?.birth_date ?? child?.due_date ?? undefined), defaultSizes(ctx.currentSize));
+  // The size the child wears now: the size set on them, or worked out from their age and length (a child added in setup
+  // has no size set, only a birth date and a length).
+  const spans = child ? await loadSizeSpans(ctx) : null;
+  const nowSize = child && spans ? nowSizeOf(ctx, spans, child.id) ?? ctx.currentSize : ctx.currentSize;
+  const parsed = parseAnswers(get, getAll, defaultBirthMonth(child?.birth_date ?? child?.due_date ?? undefined), defaultSizes(nowSize));
   const answers = sibling ? copyAnswers(sibling, parsed) : parsed;
   // From Home's "Set goals for 9-12M": plan just that size.
   // Sizes a copied-from sibling never answered: they start from typical answers, and the survey says so.
@@ -86,7 +90,7 @@ export default async function SurveyPage({ searchParams }: { searchParams: Promi
       : typicalGroups(answers.sizes);
   }
   // Free plan: goals for the size the child wears now and the next one only.
-  const allowedSizes = !ctx.plan.premium && child ? freeSizes(nowSizeOf(ctx, await loadSizeSpans(ctx), child.id), SURVEY_SIZES) : undefined;
+  const allowedSizes = !ctx.plan.premium && child ? freeSizes(nowSize, SURVEY_SIZES) : undefined;
   if (allowedSizes) {
     const keep = answers.sizes.filter((x) => allowedSizes.includes(x));
     answers.sizes = keep.length ? keep : allowedSizes;
@@ -152,7 +156,7 @@ export default async function SurveyPage({ searchParams }: { searchParams: Promi
         options={options}
         gearOptions={gearOptions}
         windows={windows}
-        currentSize={ctx.currentSize}
+        currentSize={nowSize}
         allowedSizes={allowedSizes}
         monthClasses={ctx.settings.monthClasses}
         placeName={ctx.settings.placeName}
@@ -227,7 +231,7 @@ export default async function SurveyPage({ searchParams }: { searchParams: Promi
                 <label key={s} className="cursor-pointer">
                   <input type="checkbox" name="save" value={s} defaultChecked className="peer sr-only" />
                   <span className="inline-block rounded-full border border-line bg-surface px-3 py-1 text-sm peer-checked:border-accent peer-checked:bg-accent peer-checked:text-accent-ink peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-accent">
-                    {displaySize(s)}{s === ctx.currentSize ? ' (now)' : ''} · {(windows[s] ?? sizeWindow(answers.birthMonth, s)).short}
+                    {displaySize(s)}{s === nowSize ? ' (now)' : ''} · {(windows[s] ?? sizeWindow(answers.birthMonth, s)).short}
                   </span>
                 </label>
               ))}
