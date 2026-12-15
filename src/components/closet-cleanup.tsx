@@ -225,6 +225,7 @@ function AnythingElse({ data, onCancel, onNext }: { data: CleanupData; onCancel:
           { value: 'store', label: 'Store them', sub: 'Out of use for now; still counted toward goals they fit' },
           { value: 'donated', label: 'Donate', sub: 'Giving to family or friends too. Stays in the closet history' },
           { value: 'sold', label: 'Sell', sub: 'Stays in the closet history' },
+          { value: 'active', label: 'Unpack them', sub: 'Back in use, ready to wear' },
         ],
         initial: 'store',
         tag: `${sizesText.length && sizesText.length <= 2 ? `${sizesText.join(', ')} · ` : ''}stored`,

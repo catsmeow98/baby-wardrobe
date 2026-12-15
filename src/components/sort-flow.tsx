@@ -10,7 +10,7 @@ import type { SortChoice, SortPiece, SortPrompt, SortQuestion, SortUndo } from '
 export const DONE_LABEL: Record<SortChoice, string> = { store: 'Stored', active: 'In use', donated: 'Donated', sold: 'Sold', later: 'Remind me later', keep: 'Kept stored' };
 
 interface Step { q: SortQuestion; choice: SortChoice }
-type Screen = { at: 'q'; i: number } | { at: 'pick'; i: number } | { at: 'tag' } | { at: 'done' };
+type Screen = { at: 'q'; i: number } | { at: 'tag' } | { at: 'done' };
 
 export const Tick = ({ on }: { on: boolean }) => (
   <span aria-hidden="true" className={`flex size-[22px] shrink-0 items-center justify-center rounded-md text-sm font-extrabold ${on ? 'bg-accent text-accent-ink' : 'border-2 border-line'}`}>{on ? '✓' : ''}</span>
@@ -46,7 +46,8 @@ export function SortFlow({ prompt, tags, onExit, onDone }: { prompt: SortPrompt;
   const [steps, setSteps] = useState<Step[]>(() => prompt.questions.map((q) => ({ q, choice: q.initial })));
   const [screen, setScreen] = useState<Screen>({ at: 'q', i: 0 });
   const [history, setHistory] = useState<Screen[]>([]);
-  const [picked, setPicked] = useState<Set<string>>(new Set());
+  // Pieces unticked on the question showing: they get their own question next.
+  const [off, setOff] = useState<Set<string>>(new Set());
   const [storeTag, setStoreTag] = useState(prompt.questions.find((q) => q.tag)?.tag ?? '');
   const [noTag, setNoTag] = useState(false);
   const [addTag, setAddTag] = useState('');
@@ -65,29 +66,24 @@ export function SortFlow({ prompt, tags, onExit, onDone }: { prompt: SortPrompt;
   }, [out]);
   const needsTag = prompt.kind === 'sort' ? stored.length > 0 : out.length > 0;
   const total = steps.length + (needsTag ? 1 : 0);
-  const stepNo = screen.at === 'q' || screen.at === 'pick' ? screen.i + 1 : total;
+  const stepNo = screen.at === 'q' ? screen.i + 1 : total;
 
-  const go = (s: Screen) => { setHistory((h) => [...h, screen]); setError(undefined); setScreen(s); };
-  const back = () => { setHistory((h) => h.slice(0, -1)); setError(undefined); setScreen(history.at(-1) ?? { at: 'q', i: 0 }); };
+  const go = (s: Screen) => { setHistory((h) => [...h, screen]); setError(undefined); setOff(new Set()); setScreen(s); };
+  const back = () => { setHistory((h) => h.slice(0, -1)); setError(undefined); setOff(new Set()); setScreen(history.at(-1) ?? { at: 'q', i: 0 }); };
   const nextFrom = (i: number) => (i + 1 < steps.length ? go({ at: 'q', i: i + 1 }) : needsTag ? go({ at: 'tag' }) : save());
   const choose = (i: number, choice: SortChoice) => setSteps((ss) => ss.map((s, k) => (k === i ? { ...s, choice } : s)));
 
-  function openPick(i: number) {
-    setPicked(new Set(steps[i].q.pieces.map((p) => p.item.id)));
-    go({ at: 'pick', i });
-  }
-  // Unticked pieces leave this answer and get their own question right after it.
-  function donePick(i: number) {
+  // Next on a question: unticked pieces leave this answer and get their own question right after it.
+  function next(i: number) {
     const s = steps[i];
-    const keep = s.q.pieces.filter((p) => picked.has(p.item.id));
-    const rest = s.q.pieces.filter((p) => !picked.has(p.item.id));
-    if (!keep.length) { setError('Tick at least one piece, or go back and choose a different answer.'); return; }
+    const keep = s.q.pieces.filter((p) => !off.has(p.item.id));
+    const rest = s.q.pieces.filter((p) => off.has(p.item.id));
+    if (!keep.length) { setError('Tick at least one piece for this answer.'); return; }
     if (!rest.length) { nextFrom(i); return; }
     const other = s.q.options.find((o) => o.value !== s.choice)?.value ?? s.choice;
-    const restStep: Step = { q: { ...s.q, id: `${s.q.id}:rest${i}`, title: `${rest.length} other piece${rest.length === 1 ? '' : 's'}: what would you like to do?`, pieces: rest }, choice: other };
+    const restStep: Step = { q: { ...s.q, id: `${s.q.id}:rest${i}`, title: `${rest.length} other piece${rest.length === 1 ? '' : 's'}`, pieces: rest }, choice: other };
     setSteps((ss) => [...ss.slice(0, i), { ...s, q: { ...s.q, pieces: keep } }, restStep, ...ss.slice(i + 1)]);
-    setHistory((h) => [...h, screen]);
-    setScreen({ at: 'q', i: i + 1 });
+    go({ at: 'q', i: i + 1 });
   }
 
   async function save() {
@@ -140,10 +136,7 @@ export function SortFlow({ prompt, tags, onExit, onDone }: { prompt: SortPrompt;
         <div data-sheet-scroll className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto">
           {screen.i === 0 && <p className="text-xs text-muted">{prompt.intro}</p>}
           <h2 className="text-lg font-extrabold">{s.q.title}</h2>
-          <div className="flex gap-1.5 overflow-x-auto pb-1">
-            {s.q.pieces.map((p) => <span key={p.item.id} className="size-12 shrink-0 rounded-lg bg-bg p-1"><BoardPiece item={p.item} plain /></span>)}
-          </div>
-          <p className="text-sm">What would you like to do with {s.q.pieces.length === 1 ? 'it' : 'them'}?</p>
+          <p className="text-sm">What would you like to do with {s.q.pieces.length === 1 ? 'it' : s.q.pieces.length - off.size === s.q.pieces.length ? 'them' : 'the ticked pieces'}?</p>
           <div role="radiogroup" aria-label={s.q.title} className="flex flex-col gap-2">
             {s.q.options.map((o) => {
               const on = s.choice === o.value;
@@ -156,31 +149,22 @@ export function SortFlow({ prompt, tags, onExit, onDone }: { prompt: SortPrompt;
               );
             })}
           </div>
-          {s.q.pieces.length > 1 && s.choice !== 'later' && <button type="button" className="self-start text-sm font-bold text-accent" onClick={() => openPick(screen.i)}>Choose pieces one by one ›</button>}
+          {s.q.pieces.length > 1 ? (
+            <div>
+              <div className="flex items-baseline justify-between pb-1 text-sm">
+                <b>{s.q.pieces.length - off.size} of {s.q.pieces.length} ticked</b>
+                <span className="flex gap-3 font-bold text-accent">
+                  <button type="button" onClick={() => setOff(new Set())}>All</button>
+                  <button type="button" onClick={() => setOff(new Set(s.q.pieces.map((p) => p.item.id)))}>None</button>
+                </span>
+              </div>
+              {s.q.pieces.map((p) => <PieceRow key={p.item.id} p={p} on={!off.has(p.item.id)} onToggle={() => setOff((x) => { const n = new Set(x); if (n.has(p.item.id)) n.delete(p.item.id); else n.add(p.item.id); return n; })} />)}
+              {off.size > 0 && off.size < s.q.pieces.length && <p className="mt-2 rounded-xl border border-dashed border-line px-3 py-2 text-xs text-muted">The {off.size} unticked piece{off.size === 1 ? '' : 's'} get{off.size === 1 ? 's' : ''} {off.size === 1 ? 'its' : 'their'} own question next.</p>}
+            </div>
+          ) : <div>{s.q.pieces.map((p) => <PieceRow key={p.item.id} p={p} />)}</div>}
           {err}
         </div>
-        {bar(backBtn, <button type="button" className={`${btnCls} flex-1`} disabled={busy} onClick={() => nextFrom(screen.i)}>{busy ? 'Saving…' : screen.i + 1 < steps.length || needsTag ? 'Next' : 'Save'}</button>)}
-      </>
-    );
-  } else if (screen.at === 'pick') {
-    const s = steps[screen.i];
-    const label = s.q.options.find((o) => o.value === s.choice)?.label ?? '';
-    content = (
-      <>
-        <div data-sheet-scroll className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto">
-          <h2 className="text-lg font-extrabold">{label}: which pieces?</h2>
-          <div className="flex items-baseline justify-between text-sm">
-            <b>{picked.size} of {s.q.pieces.length}</b>
-            <span className="flex gap-3 font-bold text-accent">
-              <button type="button" onClick={() => setPicked(new Set(s.q.pieces.map((p) => p.item.id)))}>All</button>
-              <button type="button" onClick={() => setPicked(new Set())}>None</button>
-            </span>
-          </div>
-          <div>{s.q.pieces.map((p) => <PieceRow key={p.item.id} p={p} on={picked.has(p.item.id)} onToggle={() => setPicked((x) => { const n = new Set(x); if (n.has(p.item.id)) n.delete(p.item.id); else n.add(p.item.id); return n; })} />)}</div>
-          {picked.size < s.q.pieces.length && picked.size > 0 && <p className="rounded-xl border border-dashed border-line px-3 py-2 text-xs text-muted">The {s.q.pieces.length - picked.size} unticked piece{s.q.pieces.length - picked.size === 1 ? '' : 's'} get{s.q.pieces.length - picked.size === 1 ? 's' : ''} their own question next.</p>}
-          {err}
-        </div>
-        {bar(backBtn, <button type="button" className={`${btnCls} flex-1`} onClick={() => donePick(screen.i)}>Next</button>)}
+        {bar(backBtn, <button type="button" className={`${btnCls} flex-1`} disabled={busy} onClick={() => next(screen.i)}>{busy ? 'Saving…' : off.size || screen.i + 1 < steps.length || needsTag ? 'Next' : 'Save'}</button>)}
       </>
     );
   } else if (screen.at === 'tag') {
@@ -248,7 +232,7 @@ export function SortFlow({ prompt, tags, onExit, onDone }: { prompt: SortPrompt;
         <div className="rounded-xl border border-line bg-surface px-3.5">
           {[...counts.entries()].map(([c, n]) => (
             <div key={c} className="flex justify-between gap-3 border-t border-line py-2.5 text-sm first:border-t-0">
-              <span>{c === 'active' && prompt.kind === 'unpack' ? 'Taken out' : c === 'active' ? 'Kept in use' : DONE_LABEL[c]}</span>
+              <span>{c === 'active' && (prompt.kind === 'unpack' || prompt.key === 'pick') ? 'Unpacked' : c === 'active' ? 'Kept in use' : DONE_LABEL[c]}</span>
               <b className="text-right">{n}{c === 'store' && !noTag && storeTag.trim() ? ` · tagged “${storeTag.trim()}”` : ''}</b>
             </div>
           ))}
