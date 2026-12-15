@@ -60,7 +60,11 @@ export function EditField({ itemId, fields, title, auto = false, label, value, a
         <Sheet label={title} onClose={close}>
           <form ref={form} action={save} className="flex flex-col gap-3" onChange={() => { dirty.current = true; }} onInput={() => { dirty.current = true; }}
             // Choices (pills, swatches) save as soon as one is tapped.
-            onClick={(e) => { if (auto && e.target instanceof Element && e.target.closest('[role="radio"]')) setTimeout(() => form.current?.requestSubmit(), 0); }}>
+            onClick={(e) => {
+              // Buttons that change a hidden field (a tag's ×, a suggested tag) fire no change event: count them as edits.
+              if (e.target instanceof Element && e.target.closest('button')) dirty.current = true;
+              if (auto && e.target instanceof Element && e.target.closest('[role="radio"]')) setTimeout(() => form.current?.requestSubmit(), 0);
+            }}>
             <h2 className="text-lg font-extrabold">{title}</h2>
             <input type="hidden" name="id" value={itemId} />
             <input type="hidden" name="fields" value={fields} />
