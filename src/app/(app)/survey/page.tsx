@@ -7,6 +7,8 @@ import { FormMessage } from '@/components/form-message';
 import { ReviewExit } from '@/components/review-exit';
 import { GoalReview } from '@/components/goal-review';
 import { SurveyWizard } from '@/components/survey-wizard';
+import { Initial } from '@/components/initial';
+import { initialOf } from '@/lib/household-data';
 import { btnCls, btnGhostCls } from '@/components/ui';
 import { CATEGORY_NAMES, OUTFIT_OCCASIONS, SURVEY_SIZES, allTogether, typicalGroups, copyAnswers, answersToParams, defaultSizes, displaySize, normalizeGroups, parseAnswers, sizeWindow } from '@/lib/domain';
 import { sizeStepId } from '@/lib/survey-flow';
@@ -37,7 +39,7 @@ export default async function SurveyPage({ searchParams }: { searchParams: Promi
         <p className="text-sm text-muted">The survey sets one child&apos;s goals. Pick who it&apos;s for; you can run it again for the others.</p>
         <div className="flex flex-col gap-2">
           {ctx.children.map((c) => (
-            <Link key={c.id} href={`/survey/start?child=${c.id}`} className="flex min-h-12 items-center justify-between rounded-xl border border-line px-4 font-bold hover:border-accent">
+            <Link key={c.id} href={`/survey/start?child=${c.id}${first(sp.back) ? `&back=${encodeURIComponent(first(sp.back)!)}` : ''}`} className="flex min-h-12 items-center justify-between rounded-xl border border-line px-4 font-bold hover:border-accent">
               {c.name}<span className="text-accent" aria-hidden="true">›</span>
             </Link>
           ))}
@@ -113,7 +115,11 @@ export default async function SurveyPage({ searchParams }: { searchParams: Promi
 
   // Several children: say whose goals these are, with a way to switch.
   const whose = ctx.everyone && child ? (
-    <p className="text-sm text-muted">Goals for <b className="text-ink">{child.name}</b> · <Link className="text-accent underline" href="/survey?pick=1">Someone else</Link></p>
+    <p className="flex items-center gap-2 rounded-xl border border-line bg-surface px-3 py-2 text-sm">
+      <Initial letter={initialOf(child.name)} name={child.name} tone={ctx.toneOf.get(child.id) ?? 0} />
+      <span className="min-w-0">Goals for <b className="text-ink">{child.name}</b></span>
+      <Link className="ml-auto shrink-0 text-accent underline" href={`/survey?pick=1${first(sp.back) ? `&back=${encodeURIComponent(first(sp.back)!)}` : ''}`}>Someone else</Link>
+    </p>
   ) : null;
   if (first(sp.view) !== 'results') {
     return (

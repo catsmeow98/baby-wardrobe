@@ -50,6 +50,12 @@ export default async function WelcomePage({ searchParams }: { searchParams: Prom
   const step = parseStep(sp.step);
   const ctx = await getContext();
   const facts = await loadSetupFacts(ctx);
+  // Several children: goals are set one child at a time, so the goals step lists each child with their own survey.
+  const goalsByChild = new Map<string, number>();
+  if (step === 'goals' && ctx.children.length > 1) {
+    const { data } = await ctx.supabase.from('wardrobe_goals').select('child_id').in('child_id', ctx.children.map((c) => c.id)).gt('target_quantity', 0);
+    for (const g of (data ?? []) as { child_id: string }[]) goalsByChild.set(g.child_id, (goalsByChild.get(g.child_id) ?? 0) + 1);
+  }
   const state = setupState(facts);
   // Every child already has a length (the child form asks for one): the measurement step is skipped both ways.
   const { data: measured } = ctx.children.length
@@ -273,9 +279,31 @@ export default async function WelcomePage({ searchParams }: { searchParams: Prom
           <h1 className="font-display text-2xl font-bold">How many of everything?</h1>
           <Why step="goals" />
           {sp.saved === '1' && <p role="status" className="rounded-lg bg-accent-soft p-3 text-sm">Goals saved. You can go on to the next step.</p>}
-          {facts.goals > 0 && sp.saved !== '1' && <p className="text-sm text-muted">You already have {facts.goals} goals. Retaking the survey updates the sizes you tick.</p>}
+          {facts.goals > 0 && sp.saved !== '1' && ctx.children.length <= 1 && <p className="text-sm text-muted">You already have {facts.goals} goals. Retaking the survey updates the sizes you tick.</p>}
           {ctx.children.length === 0 ? (
             <p className="rounded-xl border border-dashed border-line p-4 text-sm text-muted">Add a child first. <Link className="underline" href={stepPath('child')}>Add a child</Link></p>
+          ) : ctx.children.length > 1 ? (
+            <div className="flex flex-col gap-2">
+              <p className="text-sm text-muted">Each child has their own goals. Take the survey once for each; you can copy one child&apos;s answers to the next.</p>
+              <ul className="flex flex-col rounded-xl border border-line bg-surface px-3">
+                {ctx.children.map((c) => {
+                  const n = goalsByChild.get(c.id) ?? 0;
+                  return (
+                    <li key={c.id} className="flex min-h-14 items-center gap-3 border-t border-line py-2 first:border-t-0">
+                      <Initial letter={initialOf(c.name)} name={c.name} tone={ctx.toneOf.get(c.id) ?? 0} />
+                      <span className="flex min-w-0 flex-1 flex-col">
+                        <b className="truncate text-sm">{c.name}</b>
+                        <span className={`text-xs ${n ? 'text-accent' : 'text-muted'}`}>{n ? `✓ ${n} goal${n === 1 ? '' : 's'} set` : 'No goals yet'}</span>
+                      </span>
+                      <Link href={`/survey/start?child=${c.id}&back=${GOALS_BACK}`} className={n ? 'shrink-0 text-sm font-semibold text-accent underline' : 'shrink-0 rounded-lg bg-accent px-3 py-1.5 text-sm font-bold text-accent-ink'}>
+                        {n ? 'Retake' : `Set ${c.name}’s goals`}
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+              <p className="text-xs text-muted">Each survey takes a few minutes. When you save, you come straight back here.</p>
+            </div>
           ) : (
             <div className="flex flex-col gap-2">
               <Link href={`/survey?back=${GOALS_BACK}`} className={btnCls}>{facts.goals > 0 ? 'Retake the goal survey' : 'Open the goal survey'}</Link>
