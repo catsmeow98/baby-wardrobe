@@ -22,6 +22,9 @@ import { loadTags } from '@/lib/tags';
 import { ChildFields } from '@/components/child-fields';
 import { gapFor } from '@/lib/goal-gap-data';
 import { GoalGapCard } from '@/components/goal-gap-card';
+import { inApp } from '@/lib/in-app';
+import { stripeConfigured } from '@/lib/stripe';
+import { openBillingPortal, startCheckout } from './billing-actions';
 
 export const metadata: Metadata = { title: 'Account' };
 
@@ -39,8 +42,8 @@ const INDEX: readonly (readonly [string, string, string])[] = [
   ['/settings?s=delete', 'Delete account', 'Remove everything for good'],
 ];
 
-export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ s?: string; error?: string; ok?: string; next?: string; outgrown?: string; place?: string; added?: string; add?: string; moved?: string; gap?: string }> }) {
-  const { s: rawSection, error, ok, next, outgrown, place, added, add, moved, gap } = await searchParams;
+export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ s?: string; error?: string; ok?: string; next?: string; outgrown?: string; place?: string; added?: string; add?: string; moved?: string; gap?: string; paid?: string; billing?: string }> }) {
+  const { s: rawSection, error, ok, next, outgrown, place, added, add, moved, gap, paid, billing } = await searchParams;
   const SECTIONS = ['plan', 'children', 'photos', 'location', 'tags', 'data', 'delete'] as const;
   const section = (SECTIONS as readonly string[]).includes(rawSection ?? '') ? rawSection! : null;
   const show = (k: string) => section === k;
@@ -143,7 +146,13 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
       {gapKid && gapInfo && <GoalGapCard kids={[{ id: gapKid.id, name: gapKid.name }]} gap={gapInfo.gap} smallest={gapInfo.smallest} back={`/settings?s=children&gap=${gapKid.id}`} />}
 
 
-      {show('plan') && <section id="plan" className="flex scroll-mt-4 flex-col gap-3">
+      {show('plan') && await (async () => {
+        const { data: billingRow } = await ctx.supabase.from('account_plans').select('paid_until, stripe_subscription_id').eq('user_id', ctx.user.id).maybeSingle();
+        const app = await inApp();
+        const canPay = stripeConfigured();
+        const subscribed = ctx.plan.tier === 'premium' && Boolean(billingRow?.stripe_subscription_id);
+        const paidThrough = subscribed && billingRow?.paid_until ? new Date(billingRow.paid_until as string).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }) : null;
+        return <section id="plan" className="flex scroll-mt-4 flex-col gap-3">
         <h2 className="font-display text-lg font-bold">Plan</h2>
         <div className="flex flex-col gap-2 rounded-xl border border-line bg-surface p-4">
           <p className="flex items-center gap-2 text-lg font-bold">
@@ -166,7 +175,30 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
                 <div className="rounded-xl border border-line p-3"><b className="text-lg">${PRICE.month}</b><span className="text-sm text-muted"> a month</span></div>
                 <div className="rounded-xl border-2 border-accent p-3"><b className="text-lg">${PRICE.year}</b><span className="text-sm text-muted"> a year</span><span className="block text-xs text-accent">Two months free</span></div>
               </div>
-              <p className="text-sm text-muted">Paying online opens soon. Until then, your trial and everything you add are kept.</p>
+              {!canPay ? <p className="text-sm text-muted">Paying online opens soon. Until then, your trial and everything you add are kept.</p>
+                : app ? <p className="text-sm text-muted">Subscribing isn’t available in the app yet. Sign in on the website to subscribe; Premium then turns on here too.</p>
+                : (
+                  <>
+                    <form action={startCheckout} className="grid grid-cols-2 gap-2">
+                      <button name="period" value="month" className={btnGhostCls}>Subscribe monthly</button>
+                      <button name="period" value="year" className={btnCls}>Subscribe yearly</button>
+                    </form>
+                    <p className="text-xs text-muted">
+                      You’ll see the price and confirm on Stripe’s secure checkout; nothing is charged before that.
+                      {ctx.plan.tier === 'trial' && (ctx.plan.trialDaysLeft ?? 0) >= 2 ? ' Your trial days carry over, so the first charge comes when the trial ends.' : ''}
+                      {' '}It renews each month or year until you cancel, which you can do anytime here.
+                    </p>
+                  </>
+                )}
+            </div>
+          )}
+          {paid && ctx.plan.tier !== 'premium' && <p role="status" className="rounded-lg bg-accent-soft p-3 text-sm text-accent">Thanks! Premium turns on as soon as Stripe confirms, usually within a minute. Refresh to check.</p>}
+          {billing === 'error' && <p role="alert" className="rounded-lg bg-warn-soft p-3 text-sm text-warn">We couldn’t reach the payment page. Nothing was charged. Try again in a moment.</p>}
+          {subscribed && (
+            <div className="flex flex-col gap-2 border-t border-line pt-3">
+              {paidThrough && <p className="text-sm text-muted">Paid through {paidThrough}.</p>}
+              {app ? <p className="text-sm text-muted">To change or cancel your subscription, sign in on the website.</p>
+                : canPay && <form action={openBillingPortal}><button className={btnGhostCls}>Manage subscription</button></form>}
             </div>
           )}
         </div>
@@ -174,7 +206,8 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           // Several children from Premium: the person picks which one stays editable.
           <KeepChildForm kids={ctx.allChildren} keptId={keptId} back="plan" />
         )}
-      </section>}
+      </section>;
+      })()}
 
       {show('children') && <section id="children" className="flex scroll-mt-4 flex-col gap-3">
         <div>

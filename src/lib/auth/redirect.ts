@@ -12,4 +12,4 @@ export function safeNext(next: string | null | undefined, fallback = '/dashboard
 export const PUBLIC_PATHS = ['/', '/app', '/login', '/signup', '/forgot-password', '/calculator', '/size-timeline'];
 
 export const isPublicPath = (pathname: string): boolean =>
-  PUBLIC_PATHS.includes(pathname) || pathname.startsWith('/auth/');
+  PUBLIC_PATHS.includes(pathname) || pathname.startsWith('/auth/') || pathname === '/api/stripe/webhook';
