@@ -10,7 +10,7 @@ import type { SortChoice, SortPiece, SortPrompt, SortQuestion, SortUndo } from '
 export const DONE_LABEL: Record<SortChoice, string> = { store: 'Stored', active: 'In use', donated: 'Donated', sold: 'Sold', later: 'Remind me later', keep: 'Kept stored' };
 
 interface Step { q: SortQuestion; choice: SortChoice }
-type Screen = { at: 'q'; i: number } | { at: 'tag' } | { at: 'done' };
+type Screen = { at: 'q'; i: number } | { at: 'pick'; i: number } | { at: 'tag' } | { at: 'done' };
 
 export const Tick = ({ on }: { on: boolean }) => (
   <span aria-hidden="true" className={`flex size-[22px] shrink-0 items-center justify-center rounded-md text-sm font-extrabold ${on ? 'bg-accent text-accent-ink' : 'border-2 border-line'}`}>{on ? '✓' : ''}</span>
@@ -66,19 +66,24 @@ export function SortFlow({ prompt, tags, onExit, onDone }: { prompt: SortPrompt;
   }, [out]);
   const needsTag = prompt.kind === 'sort' ? stored.length > 0 : out.length > 0;
   const total = steps.length + (needsTag ? 1 : 0);
-  const stepNo = screen.at === 'q' ? screen.i + 1 : total;
+  const stepNo = screen.at === 'q' || screen.at === 'pick' ? screen.i + 1 : total;
+  const [q, setQ] = useState('');
 
-  const go = (s: Screen) => { setHistory((h) => [...h, screen]); setError(undefined); setOff(new Set()); setScreen(s); };
+  const go = (s: Screen) => { setHistory((h) => [...h, screen]); setError(undefined); setOff(new Set()); setQ(''); setScreen(s); };
   const back = () => { setHistory((h) => h.slice(0, -1)); setError(undefined); setOff(new Set()); setScreen(history.at(-1) ?? { at: 'q', i: 0 }); };
   const nextFrom = (i: number) => (i + 1 < steps.length ? go({ at: 'q', i: i + 1 }) : needsTag ? go({ at: 'tag' }) : save());
   const choose = (i: number, choice: SortChoice) => setSteps((ss) => ss.map((s, k) => (k === i ? { ...s, choice } : s)));
 
-  // Next on a question: unticked pieces leave this answer and get their own question right after it.
-  function next(i: number) {
+  // Step 1 answers what to do; step 2 picks which pieces (a group of one, Remind me later and pieces already picked in
+  // Anything else skip picking).
+  const picks = (st: Step) => st.q.pieces.length > 1 && st.choice !== 'later' && prompt.key !== 'pick';
+  const answered = (i: number) => (picks(steps[i]) ? go({ at: 'pick', i }) : nextFrom(i));
+  // Next after picking: unticked pieces leave this answer and get their own question right after it.
+  function picked(i: number) {
     const s = steps[i];
     const keep = s.q.pieces.filter((p) => !off.has(p.item.id));
     const rest = s.q.pieces.filter((p) => off.has(p.item.id));
-    if (!keep.length) { setError('Tick at least one piece for this answer.'); return; }
+    if (!keep.length) { setError('Tick at least one piece, or go back and choose a different answer.'); return; }
     if (!rest.length) { nextFrom(i); return; }
     const other = s.q.options.find((o) => o.value !== s.choice)?.value ?? s.choice;
     const restStep: Step = { q: { ...s.q, id: `${s.q.id}:rest${i}`, title: `${rest.length} other piece${rest.length === 1 ? '' : 's'}`, pieces: rest }, choice: other };
@@ -131,12 +136,17 @@ export function SortFlow({ prompt, tags, onExit, onDone }: { prompt: SortPrompt;
   let content: ReactNode;
   if (screen.at === 'q') {
     const s = steps[screen.i];
+    const more = s.q.pieces.length - 8;
     content = (
       <>
         <div data-sheet-scroll className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto">
           {screen.i === 0 && <p className="text-xs text-muted">{prompt.intro}</p>}
           <h2 className="text-lg font-extrabold">{s.q.title}</h2>
-          <p className="text-sm">What would you like to do with {s.q.pieces.length === 1 ? 'it' : s.q.pieces.length - off.size === s.q.pieces.length ? 'them' : 'the ticked pieces'}?</p>
+          <div className="flex gap-1.5">
+            {s.q.pieces.slice(0, more > 0 ? 7 : 8).map((p) => <span key={p.item.id} className="size-10 shrink-0 rounded-lg bg-bg p-1"><BoardPiece item={p.item} plain /></span>)}
+            {more > 0 && <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-bg text-xs font-bold text-muted">+{more + 1}</span>}
+          </div>
+          <p className="text-sm">What would you like to do with {s.q.pieces.length === 1 ? 'it' : 'them'}?</p>
           <div role="radiogroup" aria-label={s.q.title} className="flex flex-col gap-2">
             {s.q.options.map((o) => {
               const on = s.choice === o.value;
@@ -149,22 +159,61 @@ export function SortFlow({ prompt, tags, onExit, onDone }: { prompt: SortPrompt;
               );
             })}
           </div>
-          {s.q.pieces.length > 1 ? (
-            <div>
-              <div className="flex items-baseline justify-between pb-1 text-sm">
-                <b>{s.q.pieces.length - off.size} of {s.q.pieces.length} ticked</b>
-                <span className="flex gap-3 font-bold text-accent">
-                  <button type="button" onClick={() => setOff(new Set())}>All</button>
-                  <button type="button" onClick={() => setOff(new Set(s.q.pieces.map((p) => p.item.id)))}>None</button>
-                </span>
-              </div>
-              {s.q.pieces.map((p) => <PieceRow key={p.item.id} p={p} on={!off.has(p.item.id)} onToggle={() => setOff((x) => { const n = new Set(x); if (n.has(p.item.id)) n.delete(p.item.id); else n.add(p.item.id); return n; })} />)}
-              {off.size > 0 && off.size < s.q.pieces.length && <p className="mt-2 rounded-xl border border-dashed border-line px-3 py-2 text-xs text-muted">The {off.size} unticked piece{off.size === 1 ? '' : 's'} get{off.size === 1 ? 's' : ''} {off.size === 1 ? 'its' : 'their'} own question next.</p>}
-            </div>
-          ) : <div>{s.q.pieces.map((p) => <PieceRow key={p.item.id} p={p} />)}</div>}
+          {picks(s) && <p className="text-xs text-muted">Next, pick which pieces. All are picked to start.</p>}
           {err}
         </div>
-        {bar(backBtn, <button type="button" className={`${btnCls} flex-1`} disabled={busy} onClick={() => next(screen.i)}>{busy ? 'Saving…' : off.size || screen.i + 1 < steps.length || needsTag ? 'Next' : 'Save'}</button>)}
+        {bar(backBtn, <button type="button" className={`${btnCls} flex-1`} disabled={busy} onClick={() => answered(screen.i)}>{busy ? 'Saving…' : picks(s) ? 'Pick pieces' : screen.i + 1 < steps.length || needsTag ? 'Next' : 'Save'}</button>)}
+      </>
+    );
+  } else if (screen.at === 'pick') {
+    const s = steps[screen.i];
+    const label = s.q.options.find((o) => o.value === s.choice)?.label ?? '';
+    const needle = q.trim().toLowerCase();
+    const shown = s.q.pieces.filter((p) => !needle || p.item.name.toLowerCase().includes(needle) || p.item.typeName.toLowerCase().includes(needle) || p.tags.some((t) => t.toLowerCase().includes(needle)));
+    const toggle = (id: string) => setOff((x) => { const n = new Set(x); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+    const on = s.q.pieces.length - off.size;
+    content = (
+      <>
+        <div className="flex shrink-0 flex-col gap-0.5 rounded-xl border border-accent bg-accent-soft px-3.5 py-2.5">
+          <span className="text-xs text-muted">Picking pieces to</span>
+          <b className="text-[15px] text-accent">{label}</b>
+          <span className="text-xs text-muted">{s.q.title}</span>
+        </div>
+        {s.q.pieces.length > 9 && <input className={`${inputCls} shrink-0`} type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search these pieces" aria-label="Search these pieces" />}
+        <div className="flex shrink-0 items-baseline justify-between text-sm">
+          <b>{on} of {s.q.pieces.length} picked</b>
+          <span className="flex gap-3 font-bold text-accent">
+            <button type="button" onClick={() => setOff(new Set())}>All</button>
+            <button type="button" onClick={() => setOff(new Set(s.q.pieces.map((p) => p.item.id)))}>None</button>
+          </span>
+        </div>
+        <div data-sheet-scroll className="min-h-0 flex-1 overflow-y-auto">
+          <ul className="grid grid-cols-3 gap-2">
+            {shown.map((p) => {
+              const sel = !off.has(p.item.id);
+              return (
+                <li key={p.item.id} className="flex">
+                  <button type="button" role="checkbox" aria-checked={sel} onClick={() => toggle(p.item.id)}
+                    className={`flex h-full w-full flex-col gap-1 rounded-xl p-1.5 text-left text-xs ${sel ? 'border-2 border-accent bg-accent-soft' : 'border border-line bg-surface'}`}>
+                    <span className="relative block aspect-square rounded-lg bg-bg p-1.5">
+                      <BoardPiece item={p.item} plain />
+                      <span className="absolute right-1 top-1 rounded-md bg-surface"><Tick on={sel} /></span>
+                    </span>
+                    <span className="line-clamp-2 min-h-[2lh] font-bold leading-tight [overflow-wrap:anywhere]">{p.item.name}</span>
+                    <span className="mt-auto flex flex-wrap gap-1 text-[10px] text-muted">
+                      {p.item.sizeText && <span>{p.item.sizeText}</span>}
+                      {p.note && <span className="rounded-full bg-bg px-1.5 text-accent">{p.note}</span>}
+                      {p.tags.slice(0, 2).map((t) => <span key={t} className="rounded-full bg-bg px-1.5">{t}</span>)}
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          {off.size > 0 && on > 0 && <p className="mt-3 rounded-xl border border-dashed border-line px-3 py-2 text-xs text-muted">The {off.size} unpicked piece{off.size === 1 ? '' : 's'} get{off.size === 1 ? 's' : ''} {off.size === 1 ? 'its' : 'their'} own question next.</p>}
+          {err}
+        </div>
+        {bar(backBtn, <button type="button" className={`${btnCls} flex-1`} disabled={busy || on === 0} onClick={() => picked(screen.i)}>{on === 0 ? 'Pick at least one' : `${label} · ${on}`}</button>)}
       </>
     );
   } else if (screen.at === 'tag') {
