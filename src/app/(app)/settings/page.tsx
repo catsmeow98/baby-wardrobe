@@ -8,6 +8,7 @@ import { Crown, PremiumLock } from '@/components/premium';
 import { PlanTable } from '@/components/plan-table';
 import { DataDownload } from '@/components/data-download';
 import { FREE_LIMITS, PLAN_TAGLINE, PRICE, canEditChild } from '@/lib/plan';
+import { KeepChildForm } from '@/components/keep-child';
 import { todayIso } from '@/lib/forecast-data';
 import { safeNext } from '@/lib/auth/redirect';
 import { btnCls, btnGhostCls, inputCls, labelCls } from '@/components/ui';
@@ -16,7 +17,7 @@ import { copySiblingGoals, createChild, deleteChild, updateChild } from '../chil
 import { searchPlaces, type Place } from '@/lib/weather';
 import { signOut } from '../../(auth)/actions';
 import { CHILD_COLORS, Initial } from '@/components/initial';
-import { clearLocation, cleanupPhotos, deleteAccount, deleteTag, keepChild, renameTag, saveLocation, savePhotoSettings } from './actions';
+import { clearLocation, cleanupPhotos, deleteAccount, deleteTag, renameTag, saveLocation, savePhotoSettings } from './actions';
 import { loadTags } from '@/lib/tags';
 import { ChildFields } from '@/components/child-fields';
 import { gapFor } from '@/lib/goal-gap-data';
@@ -45,6 +46,8 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   const show = (k: string) => section === k;
   const dest = safeNext(next, '');
   const ctx = await getContext();
+  // The child whose goals stay editable on the free plan.
+  const keptId = ctx.children.find((c) => canEditChild(ctx.plan, ctx.children.map((x) => x.id), c.id))?.id ?? '';
   const bySize = new Map(ctx.sizes.map((s) => [s.id, s]));
   // Each child's latest height, for the children list.
   const latest = new Map<string, { on: string; inches: number }>();
@@ -169,18 +172,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         </div>
         {!ctx.plan.premium && ctx.children.length > 1 && (
           // Several children from Premium: the person picks which one stays editable.
-          <form action={keepChild} className="flex flex-col gap-2 rounded-xl border border-line bg-surface p-4">
-            <b>Child you can keep editing</b>
-            <span className="text-sm text-muted">The free plan edits one child. The others stay, and you can still see them.</span>
-            <div className="flex flex-wrap gap-2">
-              {ctx.children.map((c) => (
-                <label key={c.id} className="flex cursor-pointer items-center gap-2 rounded-full border border-line px-3 py-1.5 text-sm has-[:checked]:border-accent has-[:checked]:bg-accent-soft">
-                  <input type="radio" name="childId" value={c.id} defaultChecked={canEditChild(ctx.plan, ctx.children.map((x) => x.id), c.id)} className="accent-accent" />{c.name}
-                </label>
-              ))}
-            </div>
-            <div><button className={btnGhostCls} type="submit">Save</button></div>
-          </form>
+          <KeepChildForm kids={ctx.children} keptId={keptId} back="plan" />
         )}
       </section>}
 
@@ -189,6 +181,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           <h2 className="font-display text-xl font-bold">Children</h2>
           <p className="text-sm text-muted">Each child has their own closet, goals, and shopping list.</p>
         </div>
+        {!ctx.plan.premium && ctx.children.length > 1 && <KeepChildForm kids={ctx.children} keptId={keptId} back="children" />}
         {ctx.sizes.length === 0 && (
           <p role="alert" className="rounded-lg bg-warn-soft p-3 text-sm text-warn">
             The size list is empty, so sizes cannot be chosen. In Supabase, run the file 20260101000002_seed_defaults.sql once.

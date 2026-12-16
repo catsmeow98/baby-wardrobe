@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { getContext } from '@/lib/context';
+import { canEditChild } from '@/lib/plan';
+import { Crown, UpgradeLine } from '@/components/premium';
 import { FocusShell } from '@/components/focus-shell';
 import { SectionProgress } from '@/components/section-progress';
 import { FormMessage } from '@/components/form-message';
@@ -40,10 +42,24 @@ export default async function SurveyPage({ searchParams }: { searchParams: Promi
         <div className="flex flex-col gap-2">
           {ctx.children.map((c) => (
             <Link key={c.id} href={`/survey/start?child=${c.id}${first(sp.back) ? `&back=${encodeURIComponent(first(sp.back)!)}` : ''}`} className="flex min-h-12 items-center justify-between rounded-xl border border-line px-4 font-bold hover:border-accent">
-              {c.name}<span className="text-accent" aria-hidden="true">›</span>
+              {c.name}{canEditChild(ctx.plan, ctx.children.map((x) => x.id), c.id) ? <span className="text-accent" aria-hidden="true">›</span> : <span className="flex items-center gap-1 text-xs font-normal text-muted">View only <Crown /></span>}
             </Link>
           ))}
         </div>
+      </section>
+    );
+  }
+  // Free plan with several children: only the kept child's goals can change, so the survey is for them alone.
+  if (child && !canEditChild(ctx.plan, ctx.children.map((c) => c.id), child.id)) {
+    return (
+      <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-4">
+        <h1 className="flex items-center gap-2 font-display text-2xl font-bold">{child.name}&apos;s goals are view only <Crown /></h1>
+        <p className="text-sm text-muted">On the free plan, one child&apos;s goals can change. You can still see {child.name}&apos;s goals on the Goals page.</p>
+        <div className="flex flex-wrap gap-2">
+          <Link className={btnCls} href="/settings?s=plan#plan">Choose which child</Link>
+          <Link className={btnGhostCls} href="/survey?pick=1">Someone else</Link>
+        </div>
+        <UpgradeLine what="Premium edits every child's goals." />
       </section>
     );
   }

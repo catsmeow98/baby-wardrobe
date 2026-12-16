@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { gapFor } from '@/lib/goal-gap-data';
 import { GoalGapCard } from '@/components/goal-gap-card';
 import Link from 'next/link';
+import { KeepChildForm } from '@/components/keep-child';
 import type { ReactNode } from 'react';
 import { getContext } from '@/lib/context';
 import { NoChild } from '@/components/no-child';
@@ -216,6 +217,11 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
       )}
 
       {justReceived && <TripCard trip={justReceived} typeName={typeName} sizeName={sizeOf} back="/dashboard" prompt laterHref="/dashboard" />}
+
+      {/* Premium (or the trial) ended with several children: ask once whose goals stay editable; Settings can change it. */}
+      {!ctx.plan.premium && ctx.children.length > 1 && !ctx.plan.keptChildId && (
+        <KeepChildForm prompt back="/dashboard" kids={ctx.children} keptId={ctx.children[0].id} />
+      )}
 
       {todo > 0 && (
         <section className={`${cardCls} px-4 pb-1 pt-3`}>

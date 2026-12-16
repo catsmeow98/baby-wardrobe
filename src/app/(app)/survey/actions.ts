@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { CATEGORY_NAMES, answersToParams, defaultSizes, parseAnswers, type CatKey } from '@/lib/domain';
 import { getContext } from '@/lib/context';
+import { canEditChild } from '@/lib/plan';
 import { freeSizes, loadSizeSpans, nowSizeOf } from '@/lib/size-months';
 import { SURVEY_SIZES } from '@/lib/domain';
 import { safeBackAny, withParams } from '@/lib/back';
@@ -24,11 +25,15 @@ export async function applySurvey(formData: FormData) {
   const ctx = await getContext();
   if (!ctx.active) return stop('Add a child first.');
   const child = ctx.active;
+  if (!canEditChild(ctx.plan, ctx.children.map((c) => c.id), child.id)) return stop(`On the free plan only one child's goals can change. Pick which in Settings → Plan, or upgrade.`);
 
   const p = new URLSearchParams(q);
-  const answers = parseAnswers((k) => p.get(k), (k) => p.getAll(k), defaultBirthMonth(child.birth_date), defaultSizes(ctx.currentSize));
+  // The size they wear now: set on them, or worked out from age and length (as the survey page does).
+  const spans = await loadSizeSpans(ctx);
+  const nowSize = nowSizeOf(ctx, spans, child.id) ?? ctx.currentSize;
+  const answers = parseAnswers((k) => p.get(k), (k) => p.getAll(k), defaultBirthMonth(child.birth_date), defaultSizes(nowSize));
   // Free plan: only the current size and the next one can be saved.
-  const allowed = ctx.plan.premium ? null : freeSizes(nowSizeOf(ctx, await loadSizeSpans(ctx), child.id), SURVEY_SIZES);
+  const allowed = ctx.plan.premium ? null : freeSizes(nowSize, SURVEY_SIZES);
   const chosen = [...new Set(formData.getAll('save').map(Number))].filter((n) => answers.sizes.includes(n) && (!allowed || allowed.includes(n))).sort((a, b) => a - b);
   if (chosen.length === 0) return stop('Tick at least one size to save.');
   const { results } = await surveyAll(ctx, answers);
@@ -67,9 +72,9 @@ export async function applySurvey(formData: FormData) {
   // so Home can ask to update goals if a new measurement moves a size into different weather. A failure here never blocks
   // saving goals.
   const rememberedParams = answersToParams(answers);
-  const spans = (await loadSizeSpans(ctx)).get(child.id) ?? {};
+  const childSpans = spans.get(child.id) ?? {};
   const months = savedMonths(child.survey_answers);
-  for (const n of chosen) if (spans[n]) months.set(n, spanKey(spans[n]));
+  for (const n of chosen) if (childSpans[n]) months.set(n, spanKey(childSpans[n]));
   for (const [n, k] of months) rememberedParams.append('mo', `${n}:${k}`);
   const remembered = rememberedParams.toString();
   if (remembered.length <= 8000) await ctx.supabase.from('children').update({ survey_answers: remembered }).eq('id', child.id);

@@ -127,6 +127,13 @@ export async function keepChild(formData: FormData) {
   if (!id.success) return fail('Choose a child.', 'plan');
   const ctx = await getContext();
   const { error } = await ctx.supabase.rpc('keep_child', { p_child: id.data });
+  const msg = `${ctx.children.find((c) => c.id === id.data)?.name ?? 'That child'}'s goals stay editable.`;
+  // Picked on Home or in Settings → Children: go back there.
+  const back = formData.get('back');
+  if (back === '/dashboard' || back === 'children') {
+    const to = back === '/dashboard' ? '/dashboard' : '/settings?s=children';
+    return redirect(`${to}${to.includes('?') ? '&' : '?'}${error ? 'error' : 'ok'}=${encodeURIComponent(error ? 'That could not be saved. Try again.' : msg)}`);
+  }
   if (error) return fail('That could not be saved. Try again.', 'plan');
-  return done(`${ctx.children.find((c) => c.id === id.data)?.name ?? 'That child'} stays editable.`, 'plan');
+  return done(msg, 'plan');
 }
