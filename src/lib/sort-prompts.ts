@@ -183,18 +183,4 @@ export async function loadSortPrompts(ctx: Ctx, h: Household, { includeSnoozed =
   return prompts;
 }
 
-/** All the unpack prompts as one flow (a question per child or twins): "Unpack from storage" in Closet cleanup. */
-export function mergeUnpack(prompts: readonly SortPrompt[]): SortPrompt | null {
-  const list = prompts.filter((p) => p.kind === 'unpack');
-  if (!list.length) return null;
-  if (list.length === 1) return list[0];
-  return {
-    key: 'unpack',
-    kind: 'unpack',
-    rowTitle: 'Unpack from storage',
-    rowNote: list.map((p) => p.rowNote).join(' · '),
-    intro: list.map((p) => p.intro).join(' · '),
-    questions: list.flatMap((p) => p.questions.map((q) => ({ ...q, id: `${p.key}:${q.id}` }))),
-    childIds: [...new Set(list.flatMap((p) => p.childIds))],
-  };
-}
+export { mergeUnpack } from '@/lib/sort-helpers';

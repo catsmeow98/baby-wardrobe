@@ -10,6 +10,7 @@ import { sizeName } from '@/lib/db';
 import type { ItemRow } from '@/lib/db';
 import { safeBack, withParams } from '@/lib/back';
 import { limitMessage } from '@/lib/plan';
+import { fitInRoom } from '@/lib/receive';
 import { closetRoom } from '@/lib/orders-data';
 
 /** Returns to the shopping list with the filters the person had, plus a message. */
@@ -259,11 +260,11 @@ export async function receiveCart(lines: unknown, name?: unknown): Promise<{ sav
   const trip = crypto.randomUUID();
   const saved: string[] = [];
   // Free plan: what fits goes in the closet, the rest is received to add later.
-  let room = await closetRoom(ctx);
+  const lines = parsed.data.filter((l) => known.has(l.sizeId) && ctx.catById.has(l.categoryId));
+  const fits = fitInRoom(lines.map((l) => l.qty), await closetRoom(ctx));
   let parkedN = 0;
   let nowN = 0;
-  for (const l of parsed.data) {
-    if (!known.has(l.sizeId) || !ctx.catById.has(l.categoryId)) continue;
+  for (const [n, l] of lines.entries()) {
     const { data, error } = await ctx.supabase
       .from('shopping_items')
       .insert({ child_id: forIds(ctx, l.childIds)[0] ?? ctx.active.id, for_child_ids: forIds(ctx, l.childIds).length ? forIds(ctx, l.childIds) : null, category_id: l.categoryId, size_id: l.sizeId, quantity_needed: l.qty, notes: 'Bought in store' })
@@ -271,12 +272,12 @@ export async function receiveCart(lines: unknown, name?: unknown): Promise<{ sav
       .single();
     if (error || !data) break;
     const { error: e2 } = await ctx.supabase.rpc('order_shopping_item', { p_shopping_item: data.id, p_quantity: l.qty });
-    const now = room === null ? l.qty : Math.min(l.qty, room);
+    const now = fits[n];
     const later = l.qty - now;
     let e3 = e2;
     if (!e3 && now > 0) ({ error: e3 } = await ctx.supabase.rpc('receive_shopping_item', { p_shopping_item: data.id, p_quantity: now, p_trip: trip }));
     if (!e3 && later > 0) ({ error: e3 } = await ctx.supabase.rpc('park_shopping_item', { p_shopping_item: data.id, p_quantity: later }));
-    if (!e3) { if (room !== null) room -= now; parkedN += later; nowN += now; }
+    if (!e3) { parkedN += later; nowN += now; }
     if (e3) {
       await ctx.supabase.from('shopping_items').delete().eq('id', data.id);
       break;

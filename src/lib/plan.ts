@@ -55,11 +55,19 @@ export function planFrom(row: PlanRow | null, now = Date.now()): Plan {
   };
 }
 
+/**
+ * The one child shown on free when there are several: the kept child, else the first one added. null when every child
+ * shows (Premium, or only one child). The others are hidden, not deleted, and come back with Premium.
+ */
+export function keptChildOf(plan: Plan, childIds: readonly string[]): string | null {
+  if (plan.premium || childIds.length < 2) return null;
+  return plan.keptChildId && childIds.includes(plan.keptChildId) ? plan.keptChildId : childIds[0];
+}
+
 /** Whether a child can be edited: always with Premium; on free, only the kept child (else the first one added). */
 export function canEditChild(plan: Plan, childIds: readonly string[], childId: string): boolean {
-  if (plan.premium) return true;
-  const kept = plan.keptChildId && childIds.includes(plan.keptChildId) ? plan.keptChildId : childIds[0];
-  return childId === kept;
+  const kept = keptChildOf(plan, childIds);
+  return kept === null || childId === kept;
 }
 
 /** A free limit hit in the database comes back as its own message ("Free accounts hold 100 closet items…"). */

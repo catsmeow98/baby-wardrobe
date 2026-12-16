@@ -6,6 +6,7 @@ import { ItemIcon } from '@/components/item-icon';
 import { Sheet } from '@/components/sheet';
 import { btnCls, btnGhostCls } from '@/components/ui';
 import { receiveOrder } from '@/app/(app)/shopping/actions';
+import { fitInRoom } from '@/lib/receive';
 
 export interface ReceiveLine { item: string; typeName: string; sizeLabel: string; icon: string; outstanding: number }
 
@@ -28,9 +29,8 @@ export function ReceiveOrder({ orderId, name, lines, returnTo, wide = false, roo
   const [nowQty, setNowQty] = useState<Record<string, number>>({});
   const tight = room !== null && total > room;
   const split = later || tight;
-  const fit: Record<string, number> = {};
-  let left = room ?? Number.POSITIVE_INFINITY;
-  for (const l of lines) { const n = Math.min(q(l), left); fit[l.item] = n; left -= n; }
+  const fits = fitInRoom(lines.map(q), room);
+  const fit: Record<string, number> = Object.fromEntries(lines.map((l, n) => [l.item, fits[n]]));
   const nowOf = (l: ReceiveLine) => (split ? Math.min(q(l), nowQty[l.item] ?? fit[l.item]) : q(l));
   const totalNow = lines.reduce((t, l) => t + nowOf(l), 0);
   const over = room !== null && totalNow > room;

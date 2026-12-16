@@ -1,4 +1,4 @@
-import { planFrom, type PlanRow } from '@/lib/plan';
+import { keptChildOf, planFrom, type PlanRow } from '@/lib/plan';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
@@ -30,8 +30,7 @@ export async function getContext() {
   const allChildren = (childRows ?? []) as ChildRow[];
   // Free plan with several children (after Premium or the trial ended): only the kept child shows anywhere in the app.
   // The others are hidden, not deleted, and come back with Premium; Settings lists them all (allChildren).
-  const keptId = plan.premium || allChildren.length < 2 ? null
-    : plan.keptChildId && allChildren.some((c) => c.id === plan.keptChildId) ? plan.keptChildId : allChildren[0].id;
+  const keptId = keptChildOf(plan, allChildren.map((c) => c.id));
   const children = keptId ? allChildren.filter((c) => c.id === keptId) : allChildren;
   const sizes = (sizeData ?? []) as SizeRow[];
   // The person's own renames, moves and hides are applied on top of the shared built-ins here, once, for every page.

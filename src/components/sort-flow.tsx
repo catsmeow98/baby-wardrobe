@@ -7,6 +7,7 @@ import { GroupBySelect, GroupedGrid, useGroupBy, type GroupKeys } from '@/compon
 import { btnCls, btnGhostCls, inputCls } from '@/components/ui';
 import { applySort, undoSort } from '@/app/(app)/sort-actions';
 import type { SortChoice, SortPiece, SortPrompt, SortQuestion, SortUndo } from '@/lib/sort-types';
+import { suggestTag } from '@/lib/sort-helpers';
 
 export const DONE_LABEL: Record<SortChoice, string> = { store: 'Stored', active: 'In use', donated: 'Donated', sold: 'Sold', later: 'Remind me later', keep: 'Kept stored' };
 
@@ -25,17 +26,6 @@ const PIECE_KEYS: GroupKeys<SortPiece> = {
   who: (p) => p.who ?? '',
   tags: (p) => p.tags,
 };
-
-/**
- * A tag for a stored batch, from the sizes of the pieces actually in it (not the whole question): "0-3M · stored",
- * "0-3M, 3-6M · for Georgie", or "0-3M–6-9M · stored" for a wider spread. The part after " · " comes from the question.
- */
-function suggestTag(pieces: readonly SortPiece[], questionTag?: string): string {
-  const tail = questionTag?.includes(' · ') ? questionTag.slice(questionTag.indexOf(' · ') + 3) : 'stored';
-  const sizes = [...new Map(pieces.filter((p) => p.sizeLabel && p.sizeOrder != null).map((p) => [p.sizeOrder!, p.sizeLabel!])).entries()].sort((a, b) => a[0] - b[0]).map(([, l]) => l);
-  const head = sizes.length === 0 ? '' : sizes.length <= 2 ? sizes.join(', ') : `${sizes[0]}–${sizes[sizes.length - 1]}`;
-  return head ? `${head} · ${tail}` : tail;
-}
 
 type Screen = { at: 'q'; i: number } | { at: 'pick'; i: number } | { at: 'storeTag'; i: number } | { at: 'tag' } | { at: 'done' };
 
