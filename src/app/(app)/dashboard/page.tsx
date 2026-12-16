@@ -19,7 +19,7 @@ import { TripCard } from '@/components/trip-card';
 import { loadTrips } from '@/lib/trips-data';
 import { ReceiveOrder } from '@/components/receive-order';
 import { LocalTime } from '@/components/local-time';
-import { loadOpenOrders } from '@/lib/orders-data';
+import { closetRoom, loadOpenOrders, loadParked } from '@/lib/orders-data';
 import { iconForType } from '@/lib/item-icons';
 import { NeedBadge } from '@/components/needs-cart';
 import { NavSelect } from '@/components/nav-select';
@@ -59,7 +59,10 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   const ctx = await getContext();
   if (!ctx.active) return <><SetupBanner ctx={ctx} /><NoChild /></>;
   const child = ctx.active;
-  const [trips, orders, months] = await Promise.all([loadTrips(ctx, ctx.children.map((c) => c.id)), loadOpenOrders(ctx, ctx.children.map((c) => c.id)), loadSizeMonths(ctx)]);
+  const [trips, orders, months, parked, room] = await Promise.all([loadTrips(ctx, ctx.children.map((c) => c.id)), loadOpenOrders(ctx, ctx.children.map((c) => c.id)), loadSizeMonths(ctx), loadParked(ctx), closetRoom(ctx)]);
+  // Received pieces waiting to go in the closet: a To do only when there is room for them (never a nag about the limit).
+  const parkedN = parked.reduce((t, p) => t + p.parked, 0);
+  const parkedTodo = parkedN > 0 && room !== 0;
   // Just received an order from here: offer photos for it (Later leaves it in To do).
   const justReceived = sp.trip ? trips.find((t) => t.id === sp.trip) : undefined;
   const typeName = (id: string) => ctx.catById.get(id)?.name ?? 'Item';
@@ -166,7 +169,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   const Initials = ({ kids: ks }: { kids: readonly { id: string; name: string }[] }) => (
     <span className={initialsCls}>{ks.map((k) => <Initial key={k.id} letter={initialOf(k.name)} name={k.name} tone={ctx.toneOf.get(k.id) ?? 0} size={ks.length > 1 ? undefined : 'md'} />)}</span>
   );
-  const todo = orders.length + trips.filter((x) => x.id !== justReceived?.id).length + (noPhoto.length ? 1 : 0) + (noFit ? 1 : 0) + (noGoals.length ? 1 : 0) + gapGroups.length + soon.length + sortPrompts.length;
+  const todo = orders.length + trips.filter((x) => x.id !== justReceived?.id).length + (noPhoto.length ? 1 : 0) + (noFit ? 1 : 0) + (noGoals.length ? 1 : 0) + gapGroups.length + soon.length + sortPrompts.length + (parkedTodo ? 1 : 0);
 
   return (
     <>
@@ -221,7 +224,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
             {orders.map((o) => (
               <TodoRow key={o.id} icon={box} tone="warn" title={o.name}
                 note={<>Ordered <LocalTime iso={o.orderedAt} /> · {o.outstanding} piece{o.outstanding === 1 ? '' : 's'} on the way</>}
-                action={<ReceiveOrder orderId={o.id} name={o.name} returnTo="/dashboard"
+                action={<ReceiveOrder orderId={o.id} name={o.name} returnTo="/dashboard" room={room}
                   lines={o.lines.filter((l) => l.ordered > l.received && ['ordered', 'partially_received'].includes(l.status)).map((l) => {
                     const z = ctx.sizeById.get(l.sizeId);
                     return { item: l.item, typeName: typeName(l.categoryId), sizeLabel: z ? sizeName(z) : '', icon: iconForType(ctx.catById.get(l.categoryId)), outstanding: l.ordered - l.received };
@@ -267,6 +270,11 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
                 action={<Link className="text-sm font-semibold text-accent" href={noGoals.length === 1 ? `/survey/start?child=${noGoals[0].id}` : '/survey?pick=1'}>Start</Link>} />
             )}
             {/* Hand-downs and stored pieces to unpack before a child's next size. Orders on the way are their own rows above. */}
+            {parkedTodo && (
+              <TodoRow icon={box} tone="accent" title={`${parkedN} received piece${parkedN === 1 ? '' : 's'} to add`}
+                note="They arrived but aren't in the closet yet"
+                action={<Link href="/shopping?tab=orders#parked" className="text-sm font-semibold text-accent">Add</Link>} />
+            )}
             {sortPrompts.map((pr) => <SortTodo key={pr.key} prompt={pr} icon={box} />)}
             {noFit > 0 && (
               <TodoRow icon={ruler} tone="muted" title={`${noFit} item${noFit === 1 ? '' : 's'} with no size`}

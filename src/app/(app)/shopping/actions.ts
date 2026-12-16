@@ -9,6 +9,8 @@ import { signedUrls } from '@/lib/photos';
 import { sizeName } from '@/lib/db';
 import type { ItemRow } from '@/lib/db';
 import { safeBack, withParams } from '@/lib/back';
+import { limitMessage } from '@/lib/plan';
+import { closetRoom } from '@/lib/orders-data';
 
 /** Returns to the shopping list with the filters the person had, plus a message. */
 const backFor = (formData: FormData) => (error?: string, ok?: string): never =>
@@ -18,7 +20,7 @@ const uuid = z.string().uuid();
 const qtyOf = (v: FormDataEntryValue | null) => z.coerce.number().int().min(1).max(999).safeParse(v);
 
 /** The database raises plain-language messages (code 22023) for rule breaks; anything else stays generic. */
-const message = (e: { code?: string; message?: string }, fallback: string) => (e.code === '22023' && e.message ? e.message : fallback);
+const message = (e: { code?: string; message?: string; hint?: string }, fallback: string) => limitMessage(e) ?? (e.code === '22023' && e.message ? e.message : fallback);
 
 export async function orderFromGap(formData: FormData) {
   const back = backFor(formData);
@@ -170,9 +172,10 @@ export async function placeOrder(name: unknown, lines: unknown): Promise<{ ok: b
 /** Receives some or all of an order as one trip, named after the order ("- part N" when it comes in parts). */
 export async function receiveOrder(orderId: unknown, lines: unknown): Promise<{ trip?: string; name?: string; error?: string }> {
   const id = uuid.safeParse(orderId);
-  const ls = z.array(z.object({ item: uuid, qty: z.number().int().min(0).max(999) })).min(1).max(100).safeParse(lines);
+  // qty: into the closet now; park: received, added later (no room on the free plan, or no time for photos now).
+  const ls = z.array(z.object({ item: uuid, qty: z.number().int().min(0).max(999), park: z.number().int().min(0).max(999).default(0) })).min(1).max(100).safeParse(lines);
   if (!id.success || !ls.success) return { error: 'Choose what arrived.' };
-  const wanted = ls.data.filter((l) => l.qty > 0);
+  const wanted = ls.data.filter((l) => l.qty > 0 || l.park > 0);
   if (!wanted.length) return { error: 'Choose what arrived.' };
   const ctx = await getContext();
   const trip = crypto.randomUUID();
@@ -247,7 +250,7 @@ export async function closetPieces(categoryId: unknown, sizeId: unknown): Promis
  * trip, so the pieces are in the closet (as placeholders) and can get photos and details together. Returns the lines saved
  * and the trip.
  */
-export async function receiveCart(lines: unknown, name?: unknown): Promise<{ saved: string[]; trip: string | null; error?: string }> {
+export async function receiveCart(lines: unknown, name?: unknown): Promise<{ saved: string[]; trip: string | null; error?: string; parked?: string }> {
   const parsed = z.array(cartLineSchema).min(1).max(100).safeParse(lines);
   if (!parsed.success) return { saved: [], trip: null, error: 'The cart could not be read. Try again.' };
   const ctx = await getContext();
@@ -255,6 +258,10 @@ export async function receiveCart(lines: unknown, name?: unknown): Promise<{ sav
   const known = new Set(ctx.sizes.map((s) => s.id));
   const trip = crypto.randomUUID();
   const saved: string[] = [];
+  // Free plan: what fits goes in the closet, the rest is received to add later.
+  let room = await closetRoom(ctx);
+  let parkedN = 0;
+  let nowN = 0;
   for (const l of parsed.data) {
     if (!known.has(l.sizeId) || !ctx.catById.has(l.categoryId)) continue;
     const { data, error } = await ctx.supabase
@@ -264,7 +271,12 @@ export async function receiveCart(lines: unknown, name?: unknown): Promise<{ sav
       .single();
     if (error || !data) break;
     const { error: e2 } = await ctx.supabase.rpc('order_shopping_item', { p_shopping_item: data.id, p_quantity: l.qty });
-    const { error: e3 } = e2 ? { error: e2 } : await ctx.supabase.rpc('receive_shopping_item', { p_shopping_item: data.id, p_quantity: l.qty, p_trip: trip });
+    const now = room === null ? l.qty : Math.min(l.qty, room);
+    const later = l.qty - now;
+    let e3 = e2;
+    if (!e3 && now > 0) ({ error: e3 } = await ctx.supabase.rpc('receive_shopping_item', { p_shopping_item: data.id, p_quantity: now, p_trip: trip }));
+    if (!e3 && later > 0) ({ error: e3 } = await ctx.supabase.rpc('park_shopping_item', { p_shopping_item: data.id, p_quantity: later }));
+    if (!e3) { if (room !== null) room -= now; parkedN += later; nowN += now; }
     if (e3) {
       await ctx.supabase.from('shopping_items').delete().eq('id', data.id);
       break;
@@ -275,10 +287,11 @@ export async function receiveCart(lines: unknown, name?: unknown): Promise<{ sav
   const tripName = orderNameSchema.safeParse(name);
   if (saved.length && tripName.success) await ctx.supabase.from('shopping_receipts').update({ trip_name: tripName.data }).eq('trip_id', trip);
   if (saved.length) refresh();
-  const done = saved.length ? trip : null;
+  const done = nowN ? trip : null; // nothing went in the closet: no trip to add photos for
+  const parkedNote = parkedN ? `${parkedN} piece${parkedN === 1 ? '' : 's'} didn't fit in the closet on the free plan. They're under Orders → Received, not in closet, ready to add when there's room.` : undefined;
   return saved.length === parsed.data.length
-    ? { saved, trip: done }
-    : { saved, trip: done, error: `${saved.length} of ${parsed.data.length} cart lines were saved. The rest are still in the cart; try again.` };
+    ? { saved, trip: done, parked: parkedNote }
+    : { saved, trip: done, parked: parkedNote, error: `${saved.length} of ${parsed.data.length} cart lines were saved. The rest are still in the cart; try again.` };
 }
 
 /**
@@ -329,4 +342,27 @@ export async function editOrder(orderId: unknown, name: unknown, lines: unknown)
   if (error) return { error: message(error, 'We could not save those changes.') };
   refresh();
   return {};
+}
+
+/**
+ * Adds pieces that were received earlier ("Received, add later") to the closet as one trip, so they can get photos and
+ * details together. The free limit applies as for any piece.
+ */
+export async function addParked(lines: unknown): Promise<{ trip?: string; error?: string }> {
+  const ls = z.array(z.object({ item: uuid, qty: z.number().int().min(1).max(999) })).min(1).max(100).safeParse(lines);
+  if (!ls.success) return { error: 'Choose what to add.' };
+  const ctx = await getContext();
+  const trip = crypto.randomUUID();
+  let added = 0;
+  for (const l of ls.data) {
+    const { error } = await ctx.supabase.rpc('add_parked_item', { p_shopping_item: l.item, p_quantity: l.qty, p_trip: trip });
+    if (error) {
+      if (added) refresh();
+      return { trip: added ? trip : undefined, error: message(error, 'We could not add those pieces. Try again.') };
+    }
+    added++;
+  }
+  await ctx.supabase.from('shopping_receipts').update({ trip_name: 'Added from received' }).eq('trip_id', trip);
+  refresh();
+  return { trip };
 }

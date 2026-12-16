@@ -67,7 +67,11 @@ export function GroupPick() {
  * how many are in the cart. A bar at the bottom shows the cart; Check out opens it, where everything can be marked bought
  * and received, or ordered. The cart is kept on this device only, one per child.
  */
-export function NeedsCart({ childId, legacyIds = [], list, types, sizeLabels, monthsBy = {}, nowBy, filters, allSizes, currentSize, mode = 'shop', initialChip = '', onlyChild }: {
+export function NeedsCart({ childId, legacyIds = [], list, types, sizeLabels, monthsBy = {}, nowBy, filters, allSizes, currentSize, mode = 'shop', initialChip = '', onlyChild, room = null, parkedBy = {} }: {
+  /** Free plan: pieces of room left in the closet (null = no limit). */
+  room?: number | null;
+  /** Pieces received but not in the closet yet, by "categoryId|sizeId". */
+  parkedBy?: Record<string, number>;
   /** Whose cart: the household's (the account id). */
   childId: string;
   /** Older per-child carts on this device, merged into this one the first time. */
@@ -211,7 +215,9 @@ export function NeedsCart({ childId, legacyIds = [], list, types, sizeLabels, mo
       if (res.saved.length) setCart((c) => res.saved.reduce((acc, k) => setInCart(acc, k, 0), c));
       if (res.error) setMessage({ text: res.error, bad: true });
       else { setShowCart(false); setTripName(''); }
-      if (res.trip) router.push(`/shopping?trip=${res.trip}`);
+      const ok = res.parked ? `&ok=${encodeURIComponent(res.parked)}` : '';
+      if (res.trip) router.push(`/shopping?trip=${res.trip}${ok}`);
+      else if (res.parked) router.push(`/shopping?tab=orders${ok}`);
       else router.refresh();
     } catch {
       setMessage({ text: 'Could not reach the server. Your cart is still here; try again when you have signal.', bad: true });
@@ -351,7 +357,7 @@ export function NeedsCart({ childId, legacyIds = [], list, types, sizeLabels, mo
                       <span className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-muted">
                         <NeedBadge need={goals ? g.need : rest} split={goals || rest === g.need ? g.split : undefined} shared={g.shared} hasGoal={g.tracked !== false && g.goal > 0} />
                         <span>
-                          {/* Goals: "Have 2 of 4"; Shop: "Have 2". */}{goals && goalTotal(g) > 0 ? `Have ${Math.min(g.owned, goalTotal(g))} of ${goalTotal(g)}` : `Have ${goals ? g.owned : Math.min(g.owned, g.goal)}`}{g.incoming ? ` · ${g.incoming} coming` : ''}
+                          {/* Goals: "Have 2 of 4"; Shop: "Have 2". */}{goals && goalTotal(g) > 0 ? `Have ${Math.min(g.owned, goalTotal(g))} of ${goalTotal(g)}` : `Have ${goals ? g.owned : Math.min(g.owned, g.goal)}`}{g.incoming ? ` · ${g.incoming} coming` : ''}{parkedBy[`${g.categoryId}|${g.sizeId}`] ? ` · ${parkedBy[`${g.categoryId}|${g.sizeId}`]} received, not in closet` : ''}
                           {!goals && got > 0 && rest < g.need ? ` · ${got} in cart` : ''}
                         </span>
                       </span>
@@ -665,6 +671,9 @@ export function NeedsCart({ childId, legacyIds = [], list, types, sizeLabels, mo
               <label className="flex flex-col gap-1 text-sm font-medium">Name (optional)
                 <input className={inputCls} value={tripName} maxLength={80} placeholder={defaultOrderName()} onChange={(e) => setTripName(e.target.value)} />
               </label>
+              {room !== null && pieces > room && (
+                <p className="rounded-xl bg-hi/30 px-3 py-2 text-sm">Room for {room} of {pieces} pieces on the free plan. {room ? `${room} go in the closet now; the` : 'The'} rest are received and wait under Orders → Received, not in closet, until there&apos;s room. <span className="text-muted">Premium has no limit.</span></p>
+              )}
               <button type="button" className={btnCls} disabled={saving} onClick={received}>{saving ? 'Saving…' : 'Bought & received'}</button>
               <p className="text-xs text-muted">Puts these in your closet now as one shopping trip, then offers to add photos and details.</p>
               <button type="button" className={btnGhostCls} disabled={saving} onClick={bought}>Mark ordered (not here yet)</button>

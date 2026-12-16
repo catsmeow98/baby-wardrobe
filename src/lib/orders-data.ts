@@ -1,3 +1,4 @@
+import { FREE_LIMITS } from '@/lib/plan';
 import type { Ctx } from '@/lib/context';
 
 export interface OrderLine { item: string; categoryId: string; sizeId: string; ordered: number; received: number; status: string; /** Who it is for: every child listed, or just childId. */ childId: string; forIds: string[] }
@@ -24,4 +25,27 @@ export async function loadOpenOrders(ctx: Ctx, childIds: string[]): Promise<Orde
       return { id: o.id, name: o.name, orderedAt: o.ordered_at, lines, outstanding };
     })
     .filter((o) => o.outstanding > 0);
+}
+
+/** Pieces received but not in the closet yet ("Received, add later"), one line per shopping-list line. */
+export interface ParkedLine { item: string; categoryId: string; sizeId: string; parked: number }
+
+export async function loadParked(ctx: Ctx): Promise<ParkedLine[]> {
+  const { data, error } = await ctx.supabase
+    .from('shopping_items')
+    .select('id, category_id, size_id, quantity_parked')
+    .eq('owner_id', ctx.user.id)
+    .gt('quantity_parked', 0)
+    .order('updated_at');
+  if (error) return []; // before migration 38, or a hiccup: nothing parked
+  return ((data ?? []) as { id: string; category_id: string; size_id: string; quantity_parked: number }[])
+    .map((r) => ({ item: r.id, categoryId: r.category_id, sizeId: r.size_id, parked: r.quantity_parked }));
+}
+
+/** Room left in the closet on the free plan, in pieces (null = Premium, no limit). */
+export async function closetRoom(ctx: Ctx): Promise<number | null> {
+  if (ctx.plan.premium) return null;
+  const { data } = await ctx.supabase.from('inventory_items').select('quantity').eq('owner_id', ctx.user.id);
+  const pieces = ((data ?? []) as { quantity: number | null }[]).reduce((t, r) => t + (r.quantity ?? 1), 0);
+  return Math.max(0, FREE_LIMITS.items - pieces);
 }
