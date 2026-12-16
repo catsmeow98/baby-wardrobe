@@ -14,7 +14,7 @@ export interface ParkedRow { item: string; typeName: string; sizeLabel: string; 
  * Received, not in closet: pieces marked received but added later (no room on the free plan, or no time for photos then).
  * Choose how many of each go in now; they go in as one trip, then the page offers photos for it.
  */
-export function ParkedList({ rows, room, returnTo }: { rows: ParkedRow[]; room: number | null; returnTo: string }) {
+export function ParkedList({ rows, room, returnTo, inCard = false }: { rows: ParkedRow[]; room: number | null; returnTo: string; /** Inside an order's card: no frame of its own. */ inCard?: boolean }) {
   const router = useRouter();
   const [qty, setQty] = useState<Record<string, number>>({});
   const [saving, setSaving] = useState(false);
@@ -48,9 +48,9 @@ export function ParkedList({ rows, room, returnTo }: { rows: ParkedRow[]; room: 
   }
 
   return (
-    <section id="parked" className="flex flex-col gap-2 rounded-xl border border-line bg-surface p-4">
+    <section className={inCard ? 'flex flex-col gap-2 rounded-lg bg-bg p-3' : 'flex flex-col gap-2 rounded-xl border border-line bg-surface p-4'}>
       <div className="flex flex-col">
-        <b>Received, not in closet · {all}</b>
+        <b className="text-sm">Received, not in closet · {all}</b>
         <span className="text-xs text-muted">These arrived but aren&apos;t in the closet yet, so they don&apos;t count toward goals. Add them when you&apos;re ready.</span>
       </div>
       <ul className="flex flex-col">

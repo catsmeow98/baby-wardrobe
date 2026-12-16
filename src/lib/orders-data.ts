@@ -27,19 +27,22 @@ export async function loadOpenOrders(ctx: Ctx, childIds: string[]): Promise<Orde
     .filter((o) => o.outstanding > 0);
 }
 
-/** Pieces received but not in the closet yet ("Received, add later"), one line per shopping-list line. */
-export interface ParkedLine { item: string; categoryId: string; sizeId: string; parked: number }
+/** Pieces received but not in the closet yet ("Received, add later"), one line per shopping-list line, with its order. */
+export interface ParkedLine { item: string; categoryId: string; sizeId: string; parked: number; orderId: string | null; orderName: string | null; orderedAt: string | null }
 
 export async function loadParked(ctx: Ctx): Promise<ParkedLine[]> {
   const { data, error } = await ctx.supabase
     .from('shopping_items')
-    .select('id, category_id, size_id, quantity_parked')
+    .select('id, category_id, size_id, quantity_parked, order_id, updated_at, order:shopping_orders(name, ordered_at)')
     .eq('owner_id', ctx.user.id)
     .gt('quantity_parked', 0)
     .order('updated_at');
   if (error) return []; // before migration 38, or a hiccup: nothing parked
-  return ((data ?? []) as { id: string; category_id: string; size_id: string; quantity_parked: number }[])
-    .map((r) => ({ item: r.id, categoryId: r.category_id, sizeId: r.size_id, parked: r.quantity_parked }));
+  type Row = { id: string; category_id: string; size_id: string; quantity_parked: number; order_id: string | null; order: { name: string; ordered_at: string } | { name: string; ordered_at: string }[] | null };
+  return ((data ?? []) as unknown as Row[]).map((r) => {
+    const o = Array.isArray(r.order) ? r.order[0] : r.order;
+    return { item: r.id, categoryId: r.category_id, sizeId: r.size_id, parked: r.quantity_parked, orderId: r.order_id, orderName: o?.name ?? null, orderedAt: o?.ordered_at ?? null };
+  });
 }
 
 /** Room left in the closet on the free plan, in pieces (null = Premium, no limit). */

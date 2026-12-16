@@ -59,7 +59,18 @@ export default async function ShoppingPage({ searchParams }: { searchParams: Pro
 
   // One shopping list for the household: the shared closet against every child's goals (see householdProgress).
   const [h, orders, months, parked, room] = await Promise.all([loadHousehold(ctx), loadOpenOrders(ctx, ctx.children.map((c) => c.id)), loadSizeMonths(ctx), loadParked(ctx), closetRoom(ctx)]);
-  const parkedTotal = parked.reduce((t, p) => t + p.parked, 0);
+  // Received, not in closet, kept with its own order: open orders show it in their card; orders that have all arrived
+  // (and in-store buys, which have no order) get a card of their own.
+  const openIds = new Set(orders.map((o) => o.id));
+  const parkedOf = (orderId: string) => parked.filter((p) => p.orderId === orderId);
+  const parkedOnly = [...parked.filter((p) => !p.orderId || !openIds.has(p.orderId)).reduce((m, p) => {
+    const key = p.orderId ?? 'store';
+    const g = m.get(key) ?? { key, name: p.orderName ?? 'Bought in store', at: p.orderedAt, rows: [] as typeof parked };
+    g.rows.push(p);
+    return m.set(key, g);
+  }, new Map<string, { key: string; name: string; at: string | null; rows: typeof parked }>()).values()];
+  const firstParked = parkedOnly[0]?.key;
+  const parkedRow = (p: (typeof parked)[number]) => ({ item: p.item, typeName: typeName(p.categoryId), sizeLabel: sizeOf(p.sizeId), icon: iconForType(ctx.catById.get(p.categoryId)), parked: p.parked });
   const parkedBy = Object.fromEntries(parked.reduce((m, p) => m.set(`${p.categoryId}|${p.sizeId}`, (m.get(`${p.categoryId}|${p.sizeId}`) ?? 0) + p.parked), new Map<string, number>()));
   const shopRowsT = h.shopRows;
   // Just received (a Receive, or Bought & received in the cart): offer to add photos for that trip.
@@ -131,7 +142,7 @@ export default async function ShoppingPage({ searchParams }: { searchParams: Pro
   const tabs: { key: string; label: React.ReactNode; href: string; on: boolean }[] = [
     { key: 'shop', label: `Shop${needCount ? ` · ${needCount}` : ''}`, href: needHref({ mode: '', all: false }), on: tab === 'need' && mode === 'shop' },
     { key: 'goals', label: 'Goals', href: needHref({ mode: 'goals' }), on: tab === 'need' && mode === 'goals' },
-    { key: 'orders', label: `Orders${orders.length + (parkedTotal ? 1 : 0) ? ` · ${orders.length + (parkedTotal ? 1 : 0)}` : ''}`, href: '/shopping?tab=orders', on: tab === 'orders' },
+    { key: 'orders', label: `Orders${orders.length + parkedOnly.length ? ` · ${orders.length + parkedOnly.length}` : ''}`, href: '/shopping?tab=orders', on: tab === 'orders' },
     { key: 'history', label: ctx.plan.premium ? 'History' : <span className="inline-flex items-center gap-1">History <Crown /></span>, href: '/shopping?tab=history', on: tab === 'history' },
   ];
   const allSizes = ctx.sizes.map((z) => ({ sizeId: z.id, label: sizeName(z) }));
@@ -337,11 +348,17 @@ export default async function ShoppingPage({ searchParams }: { searchParams: Pro
           </ul>
         </PremiumPreview>
       )}
-      {tab === 'orders' && parked.length > 0 && (
-        <ParkedList room={room} returnTo={here}
-          rows={parked.map((p) => ({ item: p.item, typeName: typeName(p.categoryId), sizeLabel: sizeOf(p.sizeId), icon: iconForType(ctx.catById.get(p.categoryId)), parked: p.parked }))} />
-      )}
-      {tab === 'orders' && (orders.length === 0 ? (parked.length > 0 ? null :
+      {tab === 'orders' && parkedOnly.map((g) => (
+        // Orders that have all arrived but still have pieces waiting to go in the closet, and in-store buys likewise.
+        <section key={g.key} id={g.key === firstParked ? 'parked' : undefined} className="flex flex-col gap-2 rounded-xl border border-line bg-surface p-4">
+          <span className="flex min-w-0 flex-col">
+            <b className="truncate">{g.name}</b>
+            <span className="text-xs text-muted">{g.at ? <>Ordered <LocalTime iso={g.at} /> · </> : ''}all arrived</span>
+          </span>
+          <ParkedList inCard room={room} returnTo={here} rows={g.rows.map(parkedRow)} />
+        </section>
+      ))}
+      {tab === 'orders' && (orders.length === 0 ? (parkedOnly.length > 0 ? null :
         <p className="rounded-xl border border-dashed border-line p-6 text-center text-muted">Nothing on order. Put things in the cart on Need, then Check out and Mark ordered.</p>
       ) : orders.map((o) => {
         const total = o.lines.reduce((t, l) => t + l.ordered, 0);
@@ -367,6 +384,7 @@ export default async function ShoppingPage({ searchParams }: { searchParams: Pro
                 );
               })}
             </p>
+            {parkedOf(o.id).length > 0 && <ParkedList inCard room={room} returnTo={here} rows={parkedOf(o.id).map(parkedRow)} />}
             <ReceiveOrder orderId={o.id} name={o.name} returnTo={here} wide room={room}
               lines={o.lines.filter((l) => l.ordered > l.received && ['ordered', 'partially_received'].includes(l.status)).map((l) => ({
                 item: l.item, typeName: typeName(l.categoryId), sizeLabel: sizeOf(l.sizeId), icon: iconForType(ctx.catById.get(l.categoryId)), outstanding: l.ordered - l.received,
