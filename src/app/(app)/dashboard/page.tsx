@@ -219,8 +219,8 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
       {justReceived && <TripCard trip={justReceived} typeName={typeName} sizeName={sizeOf} back="/dashboard" prompt laterHref="/dashboard" />}
 
       {/* Premium (or the trial) ended with several children: ask once whose goals stay editable; Settings can change it. */}
-      {!ctx.plan.premium && ctx.children.length > 1 && !ctx.plan.keptChildId && (
-        <KeepChildForm prompt back="/dashboard" kids={ctx.children} keptId={ctx.children[0].id} />
+      {!ctx.plan.premium && ctx.allChildren.length > 1 && !ctx.plan.keptChildId && (
+        <KeepChildForm prompt back="/dashboard" kids={ctx.allChildren} keptId={ctx.allChildren[0].id} />
       )}
 
       {todo > 0 && (

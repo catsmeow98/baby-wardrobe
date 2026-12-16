@@ -47,12 +47,12 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   const dest = safeNext(next, '');
   const ctx = await getContext();
   // The child whose goals stay editable on the free plan.
-  const keptId = ctx.children.find((c) => canEditChild(ctx.plan, ctx.children.map((x) => x.id), c.id))?.id ?? '';
+  const keptId = ctx.allChildren.find((c) => canEditChild(ctx.plan, ctx.allChildren.map((x) => x.id), c.id))?.id ?? '';
   const bySize = new Map(ctx.sizes.map((s) => [s.id, s]));
   // Each child's latest height, for the children list.
   const latest = new Map<string, { on: string; inches: number }>();
-  if (ctx.children.length) {
-    const { data: ms } = await ctx.supabase.from('measurements').select('child_id, measured_on, length_in').in('child_id', ctx.children.map((c) => c.id)).order('measured_on', { ascending: false });
+  if (ctx.allChildren.length) {
+    const { data: ms } = await ctx.supabase.from('measurements').select('child_id, measured_on, length_in').in('child_id', ctx.allChildren.map((c) => c.id)).order('measured_on', { ascending: false });
     for (const m of (ms ?? []) as { child_id: string; measured_on: string; length_in: number | string }[]) if (!latest.has(m.child_id)) latest.set(m.child_id, { on: m.measured_on, inches: Number(m.length_in) });
   }
   const niceDate = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
@@ -75,7 +75,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   // After a size increase: active items whose fit range ends below the new current size.
 
   // After copying a sibling's goals: sizes the new child will wear that those goals left empty.
-  const gapKid = gap ? ctx.children.find((c) => c.id === gap) : undefined;
+  const gapKid = gap ? ctx.allChildren.find((c) => c.id === gap) : undefined;
   const gapInfo = gapKid ? await gapFor(ctx, gapKid.id) : null;
 
   return (
@@ -114,9 +114,9 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
 
       {(() => {
         // Just added a child: set up their goals now.
-        const kid = added ? ctx.children.find((c) => c.id === added) : undefined;
+        const kid = added ? ctx.allChildren.find((c) => c.id === added) : undefined;
         if (!kid) return null;
-        const sibs = ctx.children.filter((c) => c.id !== kid.id);
+        const sibs = ctx.allChildren.filter((c) => c.id !== kid.id);
         return (
           <section className="flex flex-col gap-3 rounded-xl border border-hi bg-hi/25 p-4">
             <h2 className="font-display text-lg font-bold">{kid.name} is added. Set up their goals?</h2>
@@ -170,9 +170,9 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
             </div>
           )}
         </div>
-        {!ctx.plan.premium && ctx.children.length > 1 && (
+        {!ctx.plan.premium && ctx.allChildren.length > 1 && (
           // Several children from Premium: the person picks which one stays editable.
-          <KeepChildForm kids={ctx.children} keptId={keptId} back="plan" />
+          <KeepChildForm kids={ctx.allChildren} keptId={keptId} back="plan" />
         )}
       </section>}
 
@@ -181,21 +181,22 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           <h2 className="font-display text-xl font-bold">Children</h2>
           <p className="text-sm text-muted">Each child has their own closet, goals, and shopping list.</p>
         </div>
-        {!ctx.plan.premium && ctx.children.length > 1 && <KeepChildForm kids={ctx.children} keptId={keptId} back="children" />}
+        {!ctx.plan.premium && ctx.allChildren.length > 1 && <KeepChildForm kids={ctx.allChildren} keptId={keptId} back="children" />}
         {ctx.sizes.length === 0 && (
           <p role="alert" className="rounded-lg bg-warn-soft p-3 text-sm text-warn">
             The size list is empty, so sizes cannot be chosen. In Supabase, run the file 20260101000002_seed_defaults.sql once.
           </p>
         )}
 
-        {ctx.children.length > 0 ? (
+        {ctx.allChildren.length > 0 ? (
           <ul className="flex flex-col gap-3">
-            {ctx.children.map((c) => {
+            {ctx.allChildren.map((c) => {
               const size = c.current_size_id ? bySize.get(c.current_size_id) : undefined;
               const sizeTo = c.current_size_to_id ? bySize.get(c.current_size_to_id) : undefined;
               return (
                 <li key={c.id} className="relative flex flex-col gap-3 rounded-xl border border-line bg-surface p-4">
-                  <p className="flex items-center gap-2 pr-16 font-bold"><Initial letter={c.name.charAt(0).toUpperCase()} name={c.name} tone={ctx.toneOf.get(c.id)} size="md" />{c.name}</p>
+                  <p className="flex items-center gap-2 pr-16 font-bold"><Initial letter={c.name.charAt(0).toUpperCase()} name={c.name} tone={ctx.toneOf.get(c.id)} size="md" />{c.name}
+                    {!ctx.children.some((x) => x.id === c.id) && <span className="flex items-center gap-1 rounded-full bg-line px-2 py-0.5 text-xs font-normal text-muted">Hidden on the free plan <Crown /></span>}</p>
                   {(() => {
                     const m = latest.get(c.id);
                     const rows: [string, string][] = [
@@ -235,16 +236,16 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
 
         {/* Adding a child opens over the page: the essentials first, the rest under More details. */}
         <div>
-          {!ctx.plan.premium && ctx.children.length >= FREE_LIMITS.children ? (
+          {!ctx.plan.premium && ctx.allChildren.length >= FREE_LIMITS.children ? (
             <PremiumLock title="Add a child" what="Add brothers and sisters to one shared closet. Kids in the same size at the same time can share a shopping list, and outgrown clothes count toward a younger child."
               className={`${btnGhostCls} inline-flex items-center gap-1.5`}>+ Add a child <Crown /></PremiumLock>
           ) : (
-          <PopupSheet label="Add a child" button="+ Add a child" buttonClass={btnCls} defaultOpen={Boolean(dest) || add === '1' || ctx.children.length === 0}>
+          <PopupSheet label="Add a child" button="+ Add a child" buttonClass={btnCls} defaultOpen={Boolean(dest) || add === '1' || ctx.allChildren.length === 0}>
             <form action={createChild} className="flex flex-col gap-4">
               <input type="hidden" name="next" value={dest} />
               {dest && <p className="text-sm text-muted">After you add them, you will go straight back to your suggestions.</p>}
               {error && add === '1' && <p role="alert" className="text-sm text-bad">{error}</p>}
-              <ChildFields sizes={ctx.sizes.map((z) => ({ id: z.id, name: sizeName(z) }))} defaultColor={CHILD_COLORS[ctx.children.length % CHILD_COLORS.length][0]} today={todayIso()} />
+              <ChildFields sizes={ctx.sizes.map((z) => ({ id: z.id, name: sizeName(z) }))} defaultColor={CHILD_COLORS[ctx.allChildren.length % CHILD_COLORS.length][0]} today={todayIso()} />
               {/* Always in reach, above the phone's own buttons. */}
               <div className="sticky bottom-[calc(-2rem-var(--safe-bottom))] -mx-4 -mb-[calc(2rem+var(--safe-bottom))] border-t border-line bg-bg px-4 pb-[calc(2.75rem+var(--safe-bottom))] pt-3"><button className={`${btnCls} w-full justify-center`} type="submit">Add child</button></div>
             </form>
@@ -270,20 +271,20 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
       {show('location') && <section id="location" className="flex scroll-mt-4 flex-col gap-3 rounded-xl border border-line bg-surface p-4">
         <h2 className="font-display text-lg font-bold">Location</h2>
         {/* The review after a move is Premium (with the cold-weather swaps). */}
-        {moved === '1' && ctx.plan.premium && ctx.children.length > 0 && ctx.settings.placeName && (() => {
+        {moved === '1' && ctx.plan.premium && ctx.allChildren.length > 0 && ctx.settings.placeName && (() => {
           // Each child's survey opens on seasonal clothes, suggested again for the new weather; saving goes to the next child.
           const start = (i: number): string => {
-            const next = i + 1 < ctx.children.length ? start(i + 1) : '/settings?s=location';
-            return `/survey/start?child=${ctx.children[i].id}&reseason=1&back=${encodeURIComponent(next)}`;
+            const next = i + 1 < ctx.allChildren.length ? start(i + 1) : '/settings?s=location';
+            return `/survey/start?child=${ctx.allChildren[i].id}&reseason=1&back=${encodeURIComponent(next)}`;
           };
           return (
             <PopupSheet label="Update seasonal clothes?" button="Update seasonal clothes" buttonClass={btnGhostCls} defaultOpen>
               <p className="text-sm">The weather in {ctx.settings.placeName} changes which months are cold or warm, so seasonal clothes and cold-weather swaps may change. The swaps update on their own. Review each child&apos;s seasonal clothes, suggested again for the new weather:</p>
               <ol className="flex flex-col gap-1 text-sm">
-                {ctx.children.map((c, i) => <li key={c.id} className="flex items-center gap-2"><span className="text-muted">{i + 1}.</span><Initial letter={c.name.slice(0, 1).toUpperCase()} name={c.name} tone={ctx.toneOf.get(c.id)} size="md" />{c.name}</li>)}
+                {ctx.allChildren.map((c, i) => <li key={c.id} className="flex items-center gap-2"><span className="text-muted">{i + 1}.</span><Initial letter={c.name.slice(0, 1).toUpperCase()} name={c.name} tone={ctx.toneOf.get(c.id)} size="md" />{c.name}</li>)}
               </ol>
               <p className="text-xs text-muted">Each one ends on its suggested goals; saving them moves on to the next child.</p>
-              <Link className={`${btnCls} justify-center`} href={start(0)}>Start with {ctx.children[0].name}</Link>
+              <Link className={`${btnCls} justify-center`} href={start(0)}>Start with {ctx.allChildren[0].name}</Link>
             </PopupSheet>
           );
         })()}

@@ -27,7 +27,12 @@ export async function getContext() {
     supabase.rpc('my_plan'),
   ]);
   const plan = planFrom((planRow as PlanRow | null) ?? null);
-  const children = (childRows ?? []) as ChildRow[];
+  const allChildren = (childRows ?? []) as ChildRow[];
+  // Free plan with several children (after Premium or the trial ended): only the kept child shows anywhere in the app.
+  // The others are hidden, not deleted, and come back with Premium; Settings lists them all (allChildren).
+  const keptId = plan.premium || allChildren.length < 2 ? null
+    : plan.keptChildId && allChildren.some((c) => c.id === plan.keptChildId) ? plan.keptChildId : allChildren[0].id;
+  const children = keptId ? allChildren.filter((c) => c.id === keptId) : allChildren;
   const sizes = (sizeData ?? []) as SizeRow[];
   // The person's own renames, moves and hides are applied on top of the shared built-ins here, once, for every page.
   const gPref = new Map(((groupPrefData ?? []) as { group_id: string; name: string | null; hidden: boolean }[]).map((p) => [p.group_id, p]));
@@ -74,7 +79,7 @@ export async function getContext() {
   const wearers = children.map((c) => ({ id: c.id, wears: (c.wears ?? 'any') as 'any' | 'girl' | 'boy' }));
   // Each child's color for their initials: the one picked, else by the order they were added (see Initial).
   const COLORS = ['sage', 'peach', 'sky', 'lilac', 'butter', 'rose', 'mint', 'coral', 'teal', 'plum', 'sand', 'slate'];
-  const toneOf = new Map(children.map((c, n) => [c.id, c.color && COLORS.includes(c.color) ? c.color : COLORS[n % COLORS.length]]));
+  const toneOf = new Map(allChildren.map((c, n) => [c.id, c.color && COLORS.includes(c.color) ? c.color : COLORS[n % COLORS.length]]));
   const kids = children.map((c) => ({ id: c.id, name: c.name, from: sizesOf.get(c.id)?.from ?? null, to: sizesOf.get(c.id)?.to ?? null, wears: (c.wears ?? 'any') as 'any' | 'girl' | 'boy' }));
 
   // Account settings. Without a row (or before migration 11 is run) the defaults apply: remove backgrounds, no location.
@@ -86,7 +91,7 @@ export async function getContext() {
     setupDismissedAt: s?.setup_dismissed_at ?? null,
   };
 
-  return { supabase, user, plan, settings, children, active, sizes, categories, allCategories, groups, allGroups, orderOf, sizeById, sizeByOrder, catById, currentSize, currentSizeTo, sizesOf, wearers, kids, everyone, toneOf };
+  return { supabase, user, plan, settings, children, allChildren, active, sizes, categories, allCategories, groups, allGroups, orderOf, sizeById, sizeByOrder, catById, currentSize, currentSizeTo, sizesOf, wearers, kids, everyone, toneOf };
 }
 export interface Settings {
   /** Remove the background from photos as they are added. */
