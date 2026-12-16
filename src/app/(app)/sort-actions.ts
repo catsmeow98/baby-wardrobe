@@ -31,7 +31,7 @@ export async function snoozePieces(itemIds: unknown, k: unknown): Promise<string
 
 const input = z.object({
   kind,
-  decisions: z.array(z.object({ id: z.string().uuid(), choice: z.enum(['store', 'active', 'donated', 'sold', 'later', 'keep']) })).min(1).max(500),
+  decisions: z.array(z.object({ id: z.string().uuid(), choice: z.enum(['store', 'active', 'donated', 'sold', 'later', 'keep']), tag: z.string().max(80).optional() })).min(1).max(500),
   storeTag: z.string().max(80).optional(),
   addTag: z.string().max(80).optional(),
   removeTags: z.array(z.string().max(80)).max(50).default([]),
@@ -71,18 +71,20 @@ export async function applySort(raw: unknown): Promise<{ error: string } | { und
 
   // Tags: one on what was stored; added to or taken off what came out.
   const tag = (t?: string) => (t ? cleanTag(t).slice(0, MAX_TAG_LENGTH).trim() : '');
-  const storeTag = tag(v.storeTag);
   const addTag = tag(v.addTag);
   const remove = v.removeTags.map((t) => t.toLowerCase());
   const stored = v.decisions.filter((d) => d.choice === 'store').map((d) => d.id);
   const out = v.decisions.filter((d) => d.choice === 'active').map((d) => d.id);
-  if ((storeTag && stored.length) || ((addTag || remove.length) && out.length)) {
+  // Each stored batch may carry its own tag (one box, then another); storeTag is the older single tag.
+  const tagOf = new Map(v.decisions.filter((d) => d.choice === 'store').map((d) => [d.id, tag(d.tag ?? v.storeTag)]));
+  if ([...tagOf.values()].some(Boolean) || ((addTag || remove.length) && out.length)) {
     const { byItem } = await loadTags(ctx, [...stored, ...out]);
     const entries: { item: string; tags: string[] }[] = [];
     const has = (list: string[], t: string) => list.some((x) => x.toLowerCase() === t.toLowerCase());
-    if (storeTag) for (const id of stored) {
+    for (const id of stored) {
+      const t = tagOf.get(id);
       const now = byItem.get(id) ?? [];
-      if (!has(now, storeTag)) entries.push({ item: id, tags: [...now, storeTag] });
+      if (t && !has(now, t)) entries.push({ item: id, tags: [...now, t] });
     }
     if (addTag || remove.length) for (const id of out) {
       const now = byItem.get(id) ?? [];

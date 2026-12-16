@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
 import { Sheet } from '@/components/sheet';
 import { BoardPiece } from '@/components/outfit-board';
@@ -111,12 +112,21 @@ export function CleanupSheet({ onClose }: { onClose: () => void }) {
   const [data, setData] = useState<CleanupData>();
   const [error, setError] = useState<string>();
   const [screen, setScreen] = useState<Screen>({ at: 'overview' });
+  const [leaving, setLeaving] = useState(false);
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => {
+    setMounted(true);
+    // The page behind doesn't scroll while this is open.
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => { document.body.style.overflow = prev; };
+  }, []);
   const load = useCallback(() => {
     setError(undefined);
     loadCleanup().then((d) => { if ('error' in d) setError(d.error); else setData(d); }).catch(() => setError('Could not reach the server. Try again.'));
   }, []);
   useEffect(load, [load]);
-  const back = () => { setScreen({ at: 'overview' }); load(); };
+  const back = () => { setLeaving(false); setScreen({ at: 'overview' }); load(); };
 
   let body: ReactNode;
   if (!data) {
@@ -151,10 +161,29 @@ export function CleanupSheet({ onClose }: { onClose: () => void }) {
       </>
     );
   }
-  return (
-    <Sheet label="Closet cleanup" onClose={onClose} portal bare panelCls="h-[88dvh]">
-      <div className="flex min-h-0 flex-1 flex-col gap-3 px-4 pt-1">{body}</div>
-    </Sheet>
+  // Full screen, with no swipe to close: a sorting session is too easy to lose to a stray swipe. Close asks first while
+  // a section is under way (nothing is saved until its last step).
+  const close = () => (screen.at === 'overview' ? onClose() : setLeaving(true));
+  if (!mounted) return null;
+  return createPortal(
+    <div role="dialog" aria-modal="true" aria-label="Closet cleanup" className="fixed inset-0 z-[60] flex flex-col bg-bg pt-[var(--safe-top)]">
+      <div className="flex shrink-0 items-center justify-between gap-3 border-b border-line px-4 py-2.5">
+        <b className="text-sm">Closet cleanup</b>
+        <button type="button" onClick={close} className="flex size-9 items-center justify-center rounded-full border border-line bg-surface text-lg leading-none" aria-label="Close Closet cleanup">×</button>
+      </div>
+      {leaving && (
+        <div role="alertdialog" aria-label="Stop sorting?" className="flex shrink-0 flex-col gap-2 border-b border-line bg-hi/30 px-4 py-3 text-sm">
+          <b>Stop sorting?</b>
+          <span className="text-muted">Nothing in this section is saved until its last step.</span>
+          <span className="flex gap-2">
+            <button type="button" className={btnGhostCls} onClick={() => setLeaving(false)}>Keep going</button>
+            <button type="button" className="rounded-lg bg-bad-soft px-3 py-1.5 font-bold text-bad" onClick={onClose}>Stop</button>
+          </span>
+        </div>
+      )}
+      <div className="mx-auto flex min-h-0 w-full max-w-xl flex-1 flex-col gap-3 px-4 pt-3">{body}</div>
+    </div>,
+    document.body,
   );
 }
 
