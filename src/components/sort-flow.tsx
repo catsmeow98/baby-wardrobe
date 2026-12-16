@@ -317,7 +317,7 @@ export function SortFlow({ prompt, tags, onExit, onDone }: { prompt: SortPrompt;
           </label>
           {err}
         </div>
-        {bar(backBtn, <button type="button" className={`${btnCls} flex-1`} disabled={busy} onClick={save}>{busy ? 'Saving…' : `Take out ${out.length}`}</button>)}
+        {bar(backBtn, <button type="button" className={`${btnCls} flex-1`} disabled={busy} onClick={() => save()}>{busy ? 'Saving…' : `Take out ${out.length}`}</button>)}
       </>
     );
   } else {
