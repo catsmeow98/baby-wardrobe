@@ -2,6 +2,8 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { Crown, PremiumLock } from '@/components/premium';
+import { FREE_LIMITS } from '@/lib/plan';
 
 const SETTINGS_PATHS = ['/settings', '/children', '/categories', '/brands'];
 
@@ -25,7 +27,7 @@ export function SettingsLink({ accountName, compact = false }: { accountName: st
  * The top of every page. Home keeps the app's name with the account button; elsewhere on a phone the name row goes (the
  * page's own title is enough) and the account button becomes a gear in the title row's corner. Larger screens keep the row.
  */
-export function AppHeader({ accountName }: { accountName: string }) {
+export function AppHeader({ accountName, closetFull = false }: { accountName: string; closetFull?: boolean }) {
   const path = usePathname();
   const home = path === '/dashboard';
   return (
@@ -33,7 +35,9 @@ export function AppHeader({ accountName }: { accountName: string }) {
       <header className={`${home ? 'flex' : 'hidden md:flex'} items-center justify-between gap-3 pt-3`}>
         <Link href="/dashboard" className="font-display text-xl font-bold">One Size Ahead</Link>
         <span className="flex items-center gap-2">
-          {home && <Link href="/closet/bulk?back=%2Fdashboard" className="flex h-10 items-center rounded-full bg-accent px-4 text-sm font-bold text-accent-ink">+ Add items</Link>}
+          {home && (closetFull
+            ? <PremiumLock title="Add more items" what={`The free plan holds ${FREE_LIMITS.items} pieces. Premium has no limit, with room for packed-away bins and bags of hand-me-downs.`} className="flex h-10 items-center gap-1.5 rounded-full border border-line bg-surface px-4 text-sm font-bold">+ Add items <Crown /></PremiumLock>
+            : <Link href="/closet/bulk?back=%2Fdashboard" className="flex h-10 items-center rounded-full bg-accent px-4 text-sm font-bold text-accent-ink">+ Add items</Link>)}
           <SettingsLink accountName={accountName} compact={home} />
         </span>
       </header>
