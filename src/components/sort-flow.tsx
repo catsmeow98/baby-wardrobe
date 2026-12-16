@@ -9,7 +9,7 @@ import type { SortChoice, SortPiece, SortPrompt, SortQuestion, SortUndo } from '
 
 export const DONE_LABEL: Record<SortChoice, string> = { store: 'Stored', active: 'In use', donated: 'Donated', sold: 'Sold', later: 'Remind me later', keep: 'Kept stored' };
 
-interface Step { q: SortQuestion; choice: SortChoice }
+interface Step { q: SortQuestion; choice: SortChoice; /** Apply to every piece, skipping the picking step. */ all?: boolean }
 type Screen = { at: 'q'; i: number } | { at: 'pick'; i: number } | { at: 'tag' } | { at: 'done' };
 
 export const Tick = ({ on }: { on: boolean }) => (
@@ -76,8 +76,10 @@ export function SortFlow({ prompt, tags, onExit, onDone }: { prompt: SortPrompt;
 
   // Step 1 answers what to do; step 2 picks which pieces (a group of one, Remind me later and pieces already picked in
   // Anything else skip picking).
-  const picks = (st: Step) => st.q.pieces.length > 1 && st.choice !== 'later' && prompt.key !== 'pick';
+  const canPick = (st: Step) => st.q.pieces.length > 1 && st.choice !== 'later' && prompt.key !== 'pick';
+  const picks = (st: Step) => canPick(st) && !st.all;
   const answered = (i: number) => (picks(steps[i]) ? go({ at: 'pick', i }) : nextFrom(i));
+  const setAll = (i: number, all: boolean) => setSteps((ss) => ss.map((x, k) => (k === i ? { ...x, all } : x)));
   // Next after picking: unticked pieces leave this answer and get their own question right after it.
   function picked(i: number) {
     const s = steps[i];
@@ -159,7 +161,20 @@ export function SortFlow({ prompt, tags, onExit, onDone }: { prompt: SortPrompt;
               );
             })}
           </div>
-          {picks(s) && <p className="text-xs text-muted">Next, pick which pieces. All are picked to start.</p>}
+          {canPick(s) && (
+            <div className="flex flex-col gap-1.5">
+              <span className="text-sm font-bold">Which pieces?</span>
+              <div role="radiogroup" aria-label="Which pieces" className="grid grid-cols-2 gap-1 rounded-full border border-line bg-surface p-1">
+                {[[false, 'Select pieces'], [true, `All ${s.q.pieces.length}`]].map(([all, l]) => {
+                  const sel = Boolean(s.all) === all;
+                  return (
+                    <button key={String(all)} type="button" role="radio" aria-checked={sel} onClick={() => setAll(screen.i, all as boolean)}
+                      className={`h-9 rounded-full text-sm font-bold ${sel ? 'bg-accent text-accent-ink' : 'text-ink'}`}>{l as string}</button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
           {err}
         </div>
         {bar(backBtn, <button type="button" className={`${btnCls} flex-1`} disabled={busy} onClick={() => answered(screen.i)}>{busy ? 'Saving…' : picks(s) ? 'Pick pieces' : screen.i + 1 < steps.length || needsTag ? 'Next' : 'Save'}</button>)}
