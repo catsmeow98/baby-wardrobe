@@ -17,7 +17,7 @@ export function OrderMenu({ orderId, name, lines, types, sizes, back }: {
   orderId: string;
   name: string;
   lines: OrderEditLine[];
-  types: { id: string; name: string; icon: string }[];
+  types: { id: string; name: string; icon: string; group?: string }[];
   sizes: { sizeId: string; label: string }[];
   back: string;
 }) {
@@ -126,7 +126,10 @@ export function OrderMenu({ orderId, name, lines, types, sizes, back }: {
           <div className="flex flex-wrap items-end gap-2 border-t border-line pt-3">
             <select className={`${inputCls} min-w-0 flex-1`} value={cat} onChange={(e) => setCat(e.target.value)} aria-label="Item type to add">
               <option value="">Add an item…</option>
-              {[...types].sort((a, b) => a.name.localeCompare(b.name)).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+              {/* Under their group headings, in the closet's order (types arrive sorted by group, then type). */}
+              {[...types.reduce((m, t) => m.set(t.group ?? 'Other', [...(m.get(t.group ?? 'Other') ?? []), t]), new Map<string, typeof types>()).entries()].map(([g, list]) => (
+                <optgroup key={g} label={g}>{list.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</optgroup>
+              ))}
             </select>
             <select className={`${inputCls} w-28`} value={size} onChange={(e) => setSize(e.target.value)} aria-label="Size to add">
               <option value="">Size…</option>

@@ -17,6 +17,7 @@ import { ReceiveOrder } from '@/components/receive-order';
 import { LocalTime } from '@/components/local-time';
 import { closetRoom, loadOpenOrders, loadParked } from '@/lib/orders-data';
 import { ParkedList } from '@/components/parked-list';
+import { OrderTitle } from '@/components/order-title';
 import { loadHistory } from '@/lib/history-data';
 import { loadSizeMonths } from '@/lib/size-months';
 import { ShowMoreList } from '@/components/show-more-list';
@@ -146,7 +147,7 @@ export default async function ShoppingPage({ searchParams }: { searchParams: Pro
     { key: 'history', label: ctx.plan.premium ? 'History' : <span className="inline-flex items-center gap-1">History <Crown /></span>, href: '/shopping?tab=history', on: tab === 'history' },
   ];
   const allSizes = ctx.sizes.map((z) => ({ sizeId: z.id, label: sizeName(z) }));
-  const types = ctx.categories.map((c) => ({ id: c.id, name: c.name, icon: iconForType(c) }));
+  const types = ctx.categories.map((c) => ({ id: c.id, name: c.name, icon: iconForType(c), group: c.grp }));
   // Goals mode: the picked child's goals, or with Everyone, every child's (each row marked with their initial), from each
   // child's own size up. With Show all, every item type in those sizes (or the current and next size when there are none).
   const goalKids = kidF ? [kidF] : ctx.everyone ? ctx.children : [child];
@@ -352,7 +353,7 @@ export default async function ShoppingPage({ searchParams }: { searchParams: Pro
         // Orders that have all arrived but still have pieces waiting to go in the closet, and in-store buys likewise.
         <section key={g.key} id={g.key === firstParked ? 'parked' : undefined} className="flex flex-col gap-2 rounded-xl border border-line bg-surface p-4">
           <span className="flex min-w-0 flex-col">
-            <b className="truncate">{g.name}</b>
+            {g.key !== 'store' ? <OrderTitle orderId={g.key} name={g.name} back={here}><b className="[overflow-wrap:anywhere]">{g.name}</b></OrderTitle> : <b>{g.name}</b>}
             <span className="text-xs text-muted">{g.at ? <>Ordered <LocalTime iso={g.at} /> · </> : ''}all arrived</span>
           </span>
           <ParkedList inCard room={room} returnTo={here} rows={g.rows.map(parkedRow)} />

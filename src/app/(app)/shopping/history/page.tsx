@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { OrderTitle } from '@/components/order-title';
 import { getContext } from '@/lib/context';
 import { NoChild } from '@/components/no-child';
 import { LocalTime } from '@/components/local-time';
@@ -72,7 +73,9 @@ export default async function HistoryEntryPage({ searchParams }: { searchParams:
     <>
       <Link href="/shopping" className="text-sm text-accent underline">← Shopping</Link>
       <div>
-        <h1 className="font-display text-2xl font-bold">{entry.name ?? (entry.kind === 'store' ? 'In store' : 'Shopping')}</h1>
+        {orderId && entry.kind === 'order'
+          ? <OrderTitle orderId={orderId} name={entry.name ?? 'Order'} back={here}><h1 className="font-display text-2xl font-bold [overflow-wrap:anywhere]">{entry.name ?? 'Order'}</h1></OrderTitle>
+          : <h1 className="font-display text-2xl font-bold">{entry.name ?? (entry.kind === 'store' ? 'In store' : 'Shopping')}</h1>}
         <p className="text-muted">{entry.kind === 'order' ? 'Order' : 'Bought in store'} · <LocalTime iso={entry.at} />{entry.returned && <> · <b className="text-bad">Returned</b></>}</p>
       </div>
       <FormMessage error={sp.error} message={sp.ok} />
