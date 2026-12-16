@@ -72,7 +72,8 @@ export function SortFlow({ prompt, tags, onExit, onDone }: { prompt: SortPrompt;
   const router = useRouter();
   const [steps, setSteps] = useState<Step[]>(() => prompt.questions.map((q) => ({ q, choice: q.initial })));
   const [screen, setScreen] = useState<Screen>({ at: 'q', i: 0 });
-  const [history, setHistory] = useState<Screen[]>([]);
+  // Each step back restores the screen as it was, with the questions and ticks it had (a split undone, picks kept).
+  const [history, setHistory] = useState<{ screen: Screen; steps: Step[]; off: Set<string> }[]>([]);
   // Pieces unticked on the question showing: they get their own question next.
   const [off, setOff] = useState<Set<string>>(new Set());
   // The tag being typed for the batch on screen, and whether it is left untagged.
@@ -98,8 +99,13 @@ export function SortFlow({ prompt, tags, onExit, onDone }: { prompt: SortPrompt;
   const [q, setQ] = useState('');
   const [groupBy, setGroupBy] = useGroupBy('sort-pick', 'size');
 
-  const go = (s: Screen) => { setHistory((h) => [...h, screen]); setError(undefined); setOff(new Set()); setQ(''); setScreen(s); };
-  const back = () => { setHistory((h) => h.slice(0, -1)); setError(undefined); setOff(new Set()); setScreen(history.at(-1) ?? { at: 'q', i: 0 }); };
+  const go = (s: Screen) => { setHistory((h) => [...h, { screen, steps, off }]); setError(undefined); setOff(new Set()); setQ(''); setScreen(s); };
+  const back = () => {
+    const last = history.at(-1);
+    setHistory((h) => h.slice(0, -1));
+    setError(undefined);
+    if (last) { setSteps(last.steps); setOff(last.off); setScreen(last.screen); } else setScreen({ at: 'q', i: 0 });
+  };
   const nextFrom = (i: number) => (i + 1 < steps.length ? go({ at: 'q', i: i + 1 }) : needsTag ? go({ at: 'tag' }) : save());
   // A stored batch asks for its tag before moving on, so the next batch can go in a different box.
   const batchDone = (i: number) => {
