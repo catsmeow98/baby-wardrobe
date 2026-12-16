@@ -148,7 +148,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
             {ctx.plan.tier !== 'free' && <Crown />}
           </p>
           <p className="text-sm text-muted">
-            {ctx.plan.tier === 'trial' ? `${ctx.plan.trialDaysLeft} day${ctx.plan.trialDaysLeft === 1 ? '' : 's'} left. After that, the free plan: one child and ${FREE_LIMITS.items} closet items. Nothing is deleted.`
+            {ctx.plan.tier === 'trial' ? `${ctx.plan.trialDaysLeft} day${ctx.plan.trialDaysLeft === 1 ? '' : 's'} left. After that, the free plan: one child and ${FREE_LIMITS.items} closet pieces. Nothing is deleted.`
               : ctx.plan.tier === 'free' ? `${PLAN_TAGLINE.free}, with up to ${FREE_LIMITS.items} closet pieces.`
               : 'Everything is on.'}
           </p>
