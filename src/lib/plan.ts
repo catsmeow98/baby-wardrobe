@@ -15,6 +15,11 @@ export interface Plan {
 }
 
 export const FREE_LIMITS = { children: 1, items: 100, outfits: 0 } as const;
+/** Statuses that count toward the free closet limit: pieces still with the family (Donated and Sold are history). */
+export const COUNTED_STATUSES = ['active', 'stored', 'daycare', 'outgrown'] as const;
+/** Pieces toward the free limit, from rows with quantity and status. */
+export const countedPieces = (rows: readonly { quantity?: number | null; status?: string | null }[]) =>
+  rows.reduce((t, r) => t + ((COUNTED_STATUSES as readonly string[]).includes(r.status ?? 'active') ? (r.quantity ?? 1) : 0), 0);
 export const PRICE = { month: 5, year: 50 } as const;
 
 /** Each plan's one-line summary. */

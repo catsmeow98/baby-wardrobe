@@ -1,4 +1,4 @@
-import { FREE_LIMITS } from '@/lib/plan';
+import { FREE_LIMITS, countedPieces } from '@/lib/plan';
 import type { Ctx } from '@/lib/context';
 
 export interface OrderLine { item: string; categoryId: string; sizeId: string; ordered: number; received: number; status: string; /** Who it is for: every child listed, or just childId. */ childId: string; forIds: string[] }
@@ -45,7 +45,7 @@ export async function loadParked(ctx: Ctx): Promise<ParkedLine[]> {
 /** Room left in the closet on the free plan, in pieces (null = Premium, no limit). */
 export async function closetRoom(ctx: Ctx): Promise<number | null> {
   if (ctx.plan.premium) return null;
-  const { data } = await ctx.supabase.from('inventory_items').select('quantity').eq('owner_id', ctx.user.id);
-  const pieces = ((data ?? []) as { quantity: number | null }[]).reduce((t, r) => t + (r.quantity ?? 1), 0);
+  const { data } = await ctx.supabase.from('inventory_items').select('quantity, status').eq('owner_id', ctx.user.id);
+  const pieces = countedPieces((data ?? []) as { quantity: number | null; status: string | null }[]);
   return Math.max(0, FREE_LIMITS.items - pieces);
 }

@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { getContext } from '@/lib/context';
+import { limitMessage } from '@/lib/plan';
 import { cleanTag, loadTags, saveTags, MAX_TAG_LENGTH } from '@/lib/tags';
 import type { SortPrompt, SortUndo } from '@/lib/sort-types';
 import { loadHousehold } from '@/lib/household-data';
@@ -57,7 +58,7 @@ export async function applySort(raw: unknown): Promise<{ error: string } | { und
     const list = v.decisions.filter((d) => d.choice === choice && before.get(d.id) !== status).map((d) => d.id);
     if (!list.length) continue;
     const { error } = await ctx.supabase.from('inventory_items').update({ status }).in('id', list);
-    if (error) return { error: 'We could not update those pieces. Try again.' };
+    if (error) return { error: limitMessage(error) ?? 'We could not update those pieces. Try again.' };
     undo.statuses.push(...list.map((id) => ({ id, status: before.get(id)! })));
   }
 
@@ -117,7 +118,7 @@ export async function undoSort(raw: unknown): Promise<string | undefined> {
   for (const s of u.statuses) { const st = s.status === 'outgrown' ? 'stored' : s.status; byStatus.set(st, [...(byStatus.get(st) ?? []), s.id]); }
   for (const [status, list] of byStatus) {
     const { error } = await ctx.supabase.from('inventory_items').update({ status }).eq('owner_id', ctx.user.id).in('id', list);
-    if (error) return 'That could not be undone. Try again.';
+    if (error) return limitMessage(error) ?? 'That could not be undone. Try again.';
   }
   if (u.tags.length && !(await saveTags(ctx, u.tags))) return 'The pieces were put back, but not their tags.';
   for (const k of ['sort', 'unpack'] as const) {

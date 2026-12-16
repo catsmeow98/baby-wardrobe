@@ -17,7 +17,7 @@ import { currentUrl } from '@/lib/back';
 import { canWear, cardTitle, filterItems, fitStateFor, householdFit, parseTagRange, type FitState, type HouseholdFit } from '@/lib/domain';
 import { Initial, initialsCls } from '@/components/initial';
 import { Crown, PremiumLock } from '@/components/premium';
-import { FREE_LIMITS } from '@/lib/plan';
+import { FREE_LIMITS, countedPieces } from '@/lib/plan';
 import { initialOf } from '@/lib/household-data';
 import { tagFitText } from '@/lib/fit-text';
 import { ClosetGrid } from '@/components/closet-grid';
@@ -213,7 +213,7 @@ export default async function ClosetPage({ searchParams }: { searchParams: Promi
         <div className="flex shrink-0 items-center gap-2">
           <CleanupButton />
           {filtered.length > 0 && <SelectToggle />}
-          {!ctx.plan.premium && rows.reduce((t, r) => t + (r.quantity ?? 1), 0) >= FREE_LIMITS.items
+          {!ctx.plan.premium && countedPieces(rows) >= FREE_LIMITS.items
             ? <PremiumLock title="Add more items" what={`The free plan holds ${FREE_LIMITS.items} pieces. Premium has no limit, with room for packed-away bins and bags of hand-me-downs.`} className="flex h-10 items-center gap-1.5 rounded-[10px] border border-line bg-surface px-3.5 text-sm font-bold">+ Add <Crown /></PremiumLock>
             : <Link className="flex h-10 items-center rounded-[10px] bg-accent px-3.5 text-sm font-bold text-accent-ink" href={`/closet/bulk?back=${bk}`}>+ Add</Link>}
         </div>

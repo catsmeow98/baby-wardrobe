@@ -2,7 +2,7 @@ import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { Nav } from './nav';
 import { AppHeader } from '@/components/settings-link';
-import { FREE_LIMITS } from '@/lib/plan';
+import { FREE_LIMITS, countedPieces } from '@/lib/plan';
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   // The middleware already redirects signed-out visitors. This is the second check, close to the data.
@@ -18,8 +18,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const { data: premium } = await supabase.rpc('has_premium', { p_user: user.id });
   let closetFull = false;
   if (premium === false) {
-    const { data: qty } = await supabase.from('inventory_items').select('quantity').eq('owner_id', user.id);
-    closetFull = ((qty ?? []) as { quantity: number | null }[]).reduce((t, r) => t + (r.quantity ?? 1), 0) >= FREE_LIMITS.items;
+    const { data: qty } = await supabase.from('inventory_items').select('quantity, status').eq('owner_id', user.id);
+    closetFull = countedPieces((qty ?? []) as { quantity: number | null; status: string | null }[]) >= FREE_LIMITS.items;
   }
 
   return (

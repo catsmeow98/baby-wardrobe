@@ -3,7 +3,7 @@ import type { Metadata } from 'next';
 import { getContext } from '@/lib/context';
 import { NoChild } from '@/components/no-child';
 import { Crown, UpgradeLine } from '@/components/premium';
-import { FREE_LIMITS } from '@/lib/plan';
+import { FREE_LIMITS, countedPieces } from '@/lib/plan';
 import { BulkBuilder, SharedDetails, type BulkSeed } from '@/components/bulk-builder';
 import { labelCls } from '@/components/ui';
 import { GENDERS, STATUSES } from '@/lib/db';
@@ -71,9 +71,9 @@ export default async function BulkPage({ searchParams }: { searchParams: Promise
 
   // Free plan at its item limit: say so here too (Home and trips link straight to this page).
   if (!ctx.plan.premium) {
-    // Pieces, as the Closet counts them (an item ×3 is 3), every status included.
-    const { data: qty } = await ctx.supabase.from('inventory_items').select('quantity').eq('owner_id', ctx.user.id);
-    const count = ((qty ?? []) as { quantity: number | null }[]).reduce((t, r) => t + (r.quantity ?? 1), 0);
+    // Pieces still with the family (an item ×3 is 3); Donated and Sold don't count.
+    const { data: qty } = await ctx.supabase.from('inventory_items').select('quantity, status').eq('owner_id', ctx.user.id);
+    const count = countedPieces((qty ?? []) as { quantity: number | null; status: string | null }[]);
     if (count >= FREE_LIMITS.items) {
       return (
         <>

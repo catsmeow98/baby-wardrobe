@@ -150,7 +150,7 @@ export async function editItem(formData: FormData): Promise<string | undefined> 
   const row = await itemRow(ctx, parsed.data, (m) => { problem = m; throw new Error(m); }).catch(() => null);
   if (!row) return problem ?? 'We could not save that. Try again.';
   const { error } = await ctx.supabase.from('inventory_items').update(row).eq('id', id.data);
-  if (error) return 'We could not save that. Check the sizes and try again.';
+  if (error) return limitMessage(error) ?? 'We could not save that. Check the sizes and try again.';
   if (fields.includes('tags') && !(await saveTags(ctx, [{ item: id.data, tags: parseTags(formData.get('tags')) }]))) return 'The tags could not be saved. Try again.';
   ['/closet', path, '/dashboard', '/shopping', '/goals'].forEach((p) => revalidatePath(p));
 }
@@ -173,7 +173,7 @@ export async function saveItem(formData: FormData) {
   const tags = parseTags(formData.get('tags'));
   if (id.success) {
     const { error } = await ctx.supabase.from('inventory_items').update(row).eq('id', id.data);
-    if (error) return fail(path, 'We could not save that item. Check the sizes and try again.');
+    if (error) return fail(path, limitMessage(error) ?? 'We could not save that item. Check the sizes and try again.');
     if (!(await saveTags(ctx, [{ item: id.data, tags }]))) return fail(path, 'The item was saved, but its tags could not be. Try again.');
     ['/closet', '/dashboard', '/shopping', '/goals'].forEach((p) => revalidatePath(p));
     return redirect(backTo);
@@ -429,7 +429,7 @@ export async function bulkUpdate(formData: FormData) {
     patch = { color: value === 'none' ? null : (z.enum(COLOR_VALUES).safeParse(value).data ?? stop('Choose a color.')) };
   }
   const { error } = await ctx.supabase.from('inventory_items').update(patch).in('id', ids.data);
-  if (error) return stop('Those items could not be changed. Try again.');
+  if (error) return stop(limitMessage(error) ?? 'Those items could not be changed. Try again.');
   return done('updated');
 }
 
@@ -521,7 +521,7 @@ export async function handDown(itemIds: unknown, mode: unknown, childId: unknown
   const kids = ctx.children.filter((c) => kid.data.includes(c.id));
   if (!kids.length) return 'That child could not be found.';
   const { error } = await ctx.supabase.from('inventory_items').update({ status: m.data === 'store' ? 'stored' : 'active' }).in('id', ids.data);
-  if (error) return 'We could not update those pieces. Try again.';
+  if (error) return limitMessage(error) ?? 'We could not update those pieces. Try again.';
   const tags = parseTags(JSON.stringify(kids.map((c) => `For ${c.name}`)));
   if (tags.length) {
     const { byItem } = await loadTags(ctx, ids.data);
