@@ -260,11 +260,11 @@ export async function receiveCart(lines: unknown, name?: unknown): Promise<{ sav
   const trip = crypto.randomUUID();
   const saved: string[] = [];
   // Free plan: what fits goes in the closet, the rest is received to add later.
-  const lines = parsed.data.filter((l) => known.has(l.sizeId) && ctx.catById.has(l.categoryId));
-  const fits = fitInRoom(lines.map((l) => l.qty), await closetRoom(ctx));
+  const usable = parsed.data.filter((l) => known.has(l.sizeId) && ctx.catById.has(l.categoryId));
+  const fits = fitInRoom(usable.map((l) => l.qty), await closetRoom(ctx));
   let parkedN = 0;
   let nowN = 0;
-  for (const [n, l] of lines.entries()) {
+  for (const [n, l] of usable.entries()) {
     const { data, error } = await ctx.supabase
       .from('shopping_items')
       .insert({ child_id: forIds(ctx, l.childIds)[0] ?? ctx.active.id, for_child_ids: forIds(ctx, l.childIds).length ? forIds(ctx, l.childIds) : null, category_id: l.categoryId, size_id: l.sizeId, quantity_needed: l.qty, notes: 'Bought in store' })
