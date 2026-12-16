@@ -684,12 +684,17 @@ export function NeedsCart({ childId, legacyIds = [], list, types, sizeLabels, mo
 function AddOther({ types, sizes, onPick, initialCat = '', initialSize = '' }: { types: Record<string, TypeInfo>; sizes: { sizeId: string; label: string }[]; onPick: (categoryId: string, sizeId: string) => void; initialCat?: string; initialSize?: string }) {
   const [cat, setCat] = useState(initialCat);
   const [size, setSize] = useState(initialSize);
-  const sorted = Object.entries(types).sort((a, b) => a[1].name.localeCompare(b[1].name));
+  // Item types under their group headings, in the closet's own order (types arrive sorted by group, then type).
+  const grouped = Object.entries(types).reduce<Map<string, [string, TypeInfo][]>>((m, e) => m.set(e[1].group, [...(m.get(e[1].group) ?? []), e]), new Map());
   return (
     <div className="flex flex-col gap-3">
       <select className={inputCls} value={cat} onChange={(e) => setCat(e.target.value)} aria-label="Item type">
         <option value="">Item type…</option>
-        {sorted.map(([id, t]) => <option key={id} value={id}>{t.name}</option>)}
+        {[...grouped.entries()].map(([g, list]) => (
+          <optgroup key={g} label={g}>
+            {list.map(([id, t]) => <option key={id} value={id}>{t.name}</option>)}
+          </optgroup>
+        ))}
       </select>
       <select className={inputCls} value={size} onChange={(e) => setSize(e.target.value)} aria-label="Size">
         <option value="">Size…</option>
