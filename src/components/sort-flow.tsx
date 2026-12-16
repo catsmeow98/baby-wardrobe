@@ -26,6 +26,17 @@ const PIECE_KEYS: GroupKeys<SortPiece> = {
   tags: (p) => p.tags,
 };
 
+/**
+ * A tag for a stored batch, from the sizes of the pieces actually in it (not the whole question): "0-3M · stored",
+ * "0-3M, 3-6M · for Georgie", or "0-3M–6-9M · stored" for a wider spread. The part after " · " comes from the question.
+ */
+function suggestTag(pieces: readonly SortPiece[], questionTag?: string): string {
+  const tail = questionTag?.includes(' · ') ? questionTag.slice(questionTag.indexOf(' · ') + 3) : 'stored';
+  const sizes = [...new Map(pieces.filter((p) => p.sizeLabel && p.sizeOrder != null).map((p) => [p.sizeOrder!, p.sizeLabel!])).entries()].sort((a, b) => a[0] - b[0]).map(([, l]) => l);
+  const head = sizes.length === 0 ? '' : sizes.length <= 2 ? sizes.join(', ') : `${sizes[0]}–${sizes[sizes.length - 1]}`;
+  return head ? `${head} · ${tail}` : tail;
+}
+
 type Screen = { at: 'q'; i: number } | { at: 'pick'; i: number } | { at: 'storeTag'; i: number } | { at: 'tag' } | { at: 'done' };
 
 export const Tick = ({ on }: { on: boolean }) => (
@@ -94,7 +105,7 @@ export function SortFlow({ prompt, tags, onExit, onDone }: { prompt: SortPrompt;
   const batchDone = (i: number) => {
     if (steps[i].choice === 'store') {
       const st = steps[i];
-      setStoreTag(st.tag ?? st.q.tag ?? '');
+      setStoreTag(st.tag ?? suggestTag(st.q.pieces, st.q.tag));
       setNoTag(st.tag === '');
       go({ at: 'storeTag', i });
     } else nextFrom(i);
@@ -122,7 +133,7 @@ export function SortFlow({ prompt, tags, onExit, onDone }: { prompt: SortPrompt;
     const other = s.q.options.find((o) => o.value !== s.choice)?.value ?? s.choice;
     const restStep: Step = { q: { ...s.q, id: `${s.q.id}:rest${i}`, title: `${rest.length} other piece${rest.length === 1 ? '' : 's'}`, pieces: rest }, choice: other };
     setSteps((ss) => [...ss.slice(0, i), { ...s, q: { ...s.q, pieces: keep } }, restStep, ...ss.slice(i + 1)]);
-    if (s.choice === 'store') { setStoreTag(s.tag ?? s.q.tag ?? ''); setNoTag(s.tag === ''); go({ at: 'storeTag', i }); }
+    if (s.choice === 'store') { setStoreTag(s.tag ?? suggestTag(keep, s.q.tag)); setNoTag(s.tag === ''); go({ at: 'storeTag', i }); }
     else go({ at: 'q', i: i + 1 });
   }
 

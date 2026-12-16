@@ -16,7 +16,6 @@ export const UNPACK_WITHIN_DAYS = 31;
 const short = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', timeZone: 'UTC' });
 const month = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-US', { month: 'long', timeZone: 'UTC' });
 const and = (n: string[]) => (n.length <= 2 ? n.join(' and ') : `${n.slice(0, -1).join(', ')} and ${n[n.length - 1]}`);
-const count = (list: readonly { quantity: number }[]) => list.reduce((t, i) => t + i.quantity, 0);
 const pieces = (n: number, what = 'piece') => `${n} ${what}${n === 1 ? '' : 's'}`;
 
 const GONE: SortOption[] = [
@@ -109,7 +108,7 @@ export async function loadSortPrompts(ctx: Ctx, h: Household, { includeSnoozed =
     }
     const questions: SortQuestion[] = [];
     for (const [key, g] of [...groups.entries()].sort(([a], [b]) => (a === '' ? 1 : b === '' ? -1 : 0))) {
-      const n = count(g.items);
+      const n = g.items.length;
       if (key) {
         const who = and(g.next.map((k) => k.name));
         const first = g.items.map((i) => growsIn(g.next[0], i)).filter((d): d is string => Boolean(d)).sort()[0];
@@ -142,7 +141,7 @@ export async function loadSortPrompts(ctx: Ctx, h: Household, { includeSnoozed =
         });
       }
     }
-    const n = count(sortItems.map((x) => x.i));
+    const n = sortItems.length;
     const past = [...new Set(sortItems.flatMap((x) => whoCanWear(x.i, kids).past.map((k) => k.id)))];
     const outgrew = and(past.map(nameOf));
     const younger = [...new Set(sortItems.flatMap((x) => x.next.map((k) => k.name)))];
@@ -158,7 +157,7 @@ export async function loadSortPrompts(ctx: Ctx, h: Household, { includeSnoozed =
   }
 
   for (const g of unpackBy.values()) {
-    const n = count(g.items);
+    const n = g.items.length;
     const who = and(g.kids.map((k) => k.name));
     const when = g.when ? ` in ${month(g.when)}` : ' now';
     prompts.push({
