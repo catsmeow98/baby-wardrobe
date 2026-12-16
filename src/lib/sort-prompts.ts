@@ -85,12 +85,17 @@ export async function loadSortPrompts(ctx: Ctx, h: Household, { includeSnoozed =
   const rows = h.rows.filter((r) => all.some((i) => i.id === r.id));
   const [picks, { byItem }] = await Promise.all([pickItems(ctx, rows), loadTags(ctx, rows.map((r) => r.id))]);
   const pickOf = new Map<string, PickItem>(picks.map((p) => [p.id, p]));
-  const piece = (i: InventoryItem, note?: string): SortPiece => {
+  const groupName = new Map(ctx.groups.map((g) => [g.id, g.name]));
+  const piece = (i: InventoryItem, note?: string, who?: string): SortPiece => {
     const p = pickOf.get(i.id);
     return {
       item: { id: i.id, name: p?.name ?? 'Item', photoUrl: p?.photoUrl ?? null, cutout: p?.cutout ?? false, icon: p?.icon ?? 'other', sizeText: p?.sizeText ?? null, typeName: p?.typeName ?? 'Item' },
       tags: byItem.get(i.id) ?? [],
       note,
+      sizeOrder: i.fitFrom,
+      sizeLabel: i.fitFrom !== null ? label(i.fitFrom) : undefined,
+      groupName: p ? groupName.get(p.groupId) : undefined,
+      who,
     };
   };
   const prompts: SortPrompt[] = [];
@@ -111,7 +116,7 @@ export async function loadSortPrompts(ctx: Ctx, h: Household, { includeSnoozed =
         questions.push({
           id: `next:${key}`,
           title: `${pieces(n)} will fit ${who}${first ? ` in ${month(first)}` : ' later'}`,
-          pieces: g.items.map((i) => { const d = growsIn(g.next[0], i); return piece(i, `${who}${d ? ` · ${short(d)}` : ''}`); }),
+          pieces: g.items.map((i) => { const d = growsIn(g.next[0], i); return piece(i, `${who}${d ? ` · ${short(d)}` : ''}`, `Next for ${who}`); }),
           options: [
             { value: 'store', label: `Store for ${who}`, sub: `Still counted toward ${who}’s goals` },
             { value: 'active', label: 'Keep using them now', sub: 'Leave them as they are, in use' },
@@ -125,7 +130,7 @@ export async function loadSortPrompts(ctx: Ctx, h: Household, { includeSnoozed =
         questions.push({
           id: 'none',
           title: solo ? `${solo} has outgrown ${pieces(n)}` : `${pieces(n)} won’t fit anyone here`,
-          pieces: g.items.map((i) => piece(i)),
+          pieces: g.items.map((i) => piece(i, undefined, 'Nobody here')),
           options: [
             { value: 'store', label: 'Store them', sub: 'For a future baby, a friend, or keepsakes' },
             ...GONE,
@@ -165,7 +170,7 @@ export async function loadSortPrompts(ctx: Ctx, h: Household, { includeSnoozed =
       questions: [{
         id: 'unpack',
         title: `${pieces(n, 'stored piece')} ${n === 1 ? 'fits' : 'fit'} ${who}${when}`,
-        pieces: g.items.map((i) => piece(i)),
+        pieces: g.items.map((i) => piece(i, undefined, `For ${who}`)),
         options: [
           { value: 'active', label: 'Take them out', sub: 'They become active, ready to wear' },
           { value: 'keep', label: 'Keep them stored', sub: `Still counted toward ${who}’s goals; we won’t ask for 2 months` },

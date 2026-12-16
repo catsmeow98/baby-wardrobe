@@ -11,6 +11,11 @@ export interface SortPiece {
   tags: string[];
   /** Who it is for, and when: "Georgie · Mar". */
   note?: string;
+  /** For grouping the picker: smallest size it fits, its type group, and who it is for. */
+  sizeOrder?: number | null;
+  sizeLabel?: string;
+  groupName?: string;
+  who?: string;
 }
 
 export interface SortOption { value: SortChoice; label: string; sub: string }

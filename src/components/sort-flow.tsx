@@ -3,6 +3,7 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { BoardPiece } from '@/components/outfit-board';
+import { GroupBySelect, GroupedGrid, useGroupBy, type GroupKeys } from '@/components/grouped-grid';
 import { btnCls, btnGhostCls, inputCls } from '@/components/ui';
 import { applySort, undoSort } from '@/app/(app)/sort-actions';
 import type { SortChoice, SortPiece, SortPrompt, SortQuestion, SortUndo } from '@/lib/sort-types';
@@ -10,6 +11,14 @@ import type { SortChoice, SortPiece, SortPrompt, SortQuestion, SortUndo } from '
 export const DONE_LABEL: Record<SortChoice, string> = { store: 'Stored', active: 'In use', donated: 'Donated', sold: 'Sold', later: 'Remind me later', keep: 'Kept stored' };
 
 interface Step { q: SortQuestion; choice: SortChoice; /** Apply to every piece, skipping the picking step. */ all?: boolean }
+const PIECE_KEYS: GroupKeys<SortPiece> = {
+  id: (p) => p.item.id,
+  size: (p) => (p.sizeOrder !== null && p.sizeOrder !== undefined && p.sizeLabel ? { order: p.sizeOrder, label: p.sizeLabel } : null),
+  type: (p) => p.groupName ?? p.item.typeName,
+  who: (p) => p.who ?? '',
+  tags: (p) => p.tags,
+};
+
 type Screen = { at: 'q'; i: number } | { at: 'pick'; i: number } | { at: 'tag' } | { at: 'done' };
 
 export const Tick = ({ on }: { on: boolean }) => (
@@ -68,6 +77,7 @@ export function SortFlow({ prompt, tags, onExit, onDone }: { prompt: SortPrompt;
   const total = steps.length + (needsTag ? 1 : 0);
   const stepNo = screen.at === 'q' || screen.at === 'pick' ? screen.i + 1 : total;
   const [q, setQ] = useState('');
+  const [groupBy, setGroupBy] = useGroupBy('sort-pick', 'size');
 
   const go = (s: Screen) => { setHistory((h) => [...h, screen]); setError(undefined); setOff(new Set()); setQ(''); setScreen(s); };
   const back = () => { setHistory((h) => h.slice(0, -1)); setError(undefined); setOff(new Set()); setScreen(history.at(-1) ?? { at: 'q', i: 0 }); };
@@ -195,20 +205,21 @@ export function SortFlow({ prompt, tags, onExit, onDone }: { prompt: SortPrompt;
           <span className="text-xs text-muted">{s.q.title}</span>
         </div>
         {s.q.pieces.length > 9 && <input className={`${inputCls} shrink-0`} type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search these pieces" aria-label="Search these pieces" />}
-        <div className="flex shrink-0 items-baseline justify-between text-sm">
-          <b>{on} of {s.q.pieces.length} picked</b>
+        <div className="flex shrink-0 items-center justify-between gap-2 text-sm">
+          <GroupBySelect value={groupBy} onChange={setGroupBy} />
+          <b className="ml-auto">{on} of {s.q.pieces.length}</b>
           <span className="flex gap-3 font-bold text-accent">
             <button type="button" onClick={() => setOff(new Set())}>All</button>
             <button type="button" onClick={() => setOff(new Set(s.q.pieces.map((p) => p.item.id)))}>None</button>
           </span>
         </div>
         <div data-sheet-scroll className="min-h-0 flex-1 overflow-y-auto">
-          <ul className="grid grid-cols-3 gap-2">
-            {shown.map((p) => {
+          <GroupedGrid items={shown} by={groupBy} keys={PIECE_KEYS} isOn={(id) => !off.has(id)}
+            setMany={(ids, sel) => setOff((x) => { const n = new Set(x); ids.forEach((id) => (sel ? n.delete(id) : n.add(id))); return n; })}
+            card={(p) => {
               const sel = !off.has(p.item.id);
               return (
-                <li key={p.item.id} className="flex">
-                  <button type="button" role="checkbox" aria-checked={sel} onClick={() => toggle(p.item.id)}
+                <button type="button" role="checkbox" aria-checked={sel} onClick={() => toggle(p.item.id)}
                     className={`flex h-full w-full flex-col gap-1 rounded-xl p-1.5 text-left text-xs ${sel ? 'border-2 border-accent bg-accent-soft' : 'border border-line bg-surface'}`}>
                     <span className="relative block aspect-square rounded-lg bg-bg p-1.5">
                       <BoardPiece item={p.item} plain />
@@ -221,10 +232,8 @@ export function SortFlow({ prompt, tags, onExit, onDone }: { prompt: SortPrompt;
                       {p.tags.slice(0, 2).map((t) => <span key={t} className="rounded-full bg-bg px-1.5">{t}</span>)}
                     </span>
                   </button>
-                </li>
               );
-            })}
-          </ul>
+            }} />
           {off.size > 0 && on > 0 && <p className="mt-3 rounded-xl border border-dashed border-line px-3 py-2 text-xs text-muted">The {off.size} unpicked piece{off.size === 1 ? '' : 's'} get{off.size === 1 ? 's' : ''} {off.size === 1 ? 'its' : 'their'} own question next.</p>}
           {err}
         </div>

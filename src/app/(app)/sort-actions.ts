@@ -131,6 +131,8 @@ export interface CleanupData {
   /** Everything still with the family, for "Anything else". */
   items: PickItem[];
   tags: string[];
+  /** Each piece's tags, for grouping by tag. */
+  tagsOf: Record<string, string[]>;
   groups: { id: string; name: string }[];
   sizes: { order: number; name: string }[];
   /** Child names by id, for fit pills ("Next for Georgie"). */
@@ -146,12 +148,13 @@ export async function loadCleanup(): Promise<CleanupData | { error: string }> {
     const h = await loadHousehold(ctx);
     const prompts = await loadSortPrompts(ctx, h, { includeSnoozed: true });
     const kept = h.rows.filter((r) => ['active', 'stored', 'daycare'].includes(String(r.status ?? 'active')));
-    const [items, { tags }] = await Promise.all([pickItems(ctx, kept), loadTags(ctx, [])]);
+    const [items, { tags, byItem }] = await Promise.all([pickItems(ctx, kept), loadTags(ctx, kept.map((r) => r.id))]);
     return {
       outgrown: prompts.find((p) => p.kind === 'sort') ?? null,
       unpack: mergeUnpack(prompts),
       items,
       tags: tags.map((t) => t.name),
+      tagsOf: Object.fromEntries([...byItem.entries()]),
       groups: ctx.groups.map((g) => ({ id: g.id, name: g.name })),
       sizes: ctx.sizes.map((z) => ({ order: z.sort_order, name: sizeName(z) })),
       kidNames: Object.fromEntries(ctx.children.map((c) => [c.id, c.name])),

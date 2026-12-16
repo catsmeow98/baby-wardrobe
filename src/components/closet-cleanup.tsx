@@ -8,6 +8,7 @@ import { ColorDot } from '@/components/color-dot';
 import { Crown } from '@/components/premium';
 import { btnCls, btnGhostCls, inputCls } from '@/components/ui';
 import { SortFlow, Tick } from '@/components/sort-flow';
+import { GroupBySelect, GroupedGrid, useGroupBy, type GroupKeys } from '@/components/grouped-grid';
 import { COLORS, GENDERS, STATUSES } from '@/lib/db';
 import { cleanupCount, loadCleanup, snoozePieces, type CleanupData } from '@/app/(app)/sort-actions';
 import type { SortPrompt } from '@/lib/sort-types';
@@ -213,6 +214,27 @@ function AnythingElse({ data, onCancel, onNext }: { data: CleanupData; onCancel:
     if (hf.kind === 'fits' && who && Object.keys(data.kidNames).length > 1) return `Fits ${who}`;
     return HF_LABEL[hf.kind] ?? 'Size unknown';
   };
+  const [groupBy, setGroupBy] = useGroupBy('cleanup-else', 'type');
+  const groupNames = useMemo(() => new Map(groups.map((g) => [g.id, g.name])), [groups]);
+  const keys: GroupKeys<PickItem> = {
+    id: (i) => i.id,
+    size: (i) => {
+      const o = i.sizeOrders?.length ? Math.min(...i.sizeOrders) : null;
+      const z = o === null ? undefined : sizes.find((x) => x.order === o);
+      return z ? { order: z.order, label: z.name } : null;
+    },
+    type: (i) => groupNames.get(i.groupId) ?? i.typeName,
+    who: (i) => {
+      if (!i.hf) return '';
+      const names = i.hf.kids.map((k) => data.kidNames[k]).filter(Boolean);
+      const w = names.join(' and ');
+      if (i.hf.kind === 'fits' && w) return `Fits ${w}`;
+      if ((i.hf.kind === 'between' || i.hf.kind === 'ahead') && w) return `Next for ${w}`;
+      if (i.hf.kind === 'outgrown') return 'Outgrown';
+      return i.hf.kind === 'style' ? 'Nobody here' : '';
+    },
+    tags: (i) => data.tagsOf[i.id] ?? [],
+  };
   const STATUS_KEPT = STATUSES.filter(([v]) => ['active', 'stored', 'daycare'].includes(v)) as [string, string][];
 
   function next() {
@@ -273,14 +295,18 @@ function AnythingElse({ data, onCancel, onNext }: { data: CleanupData; onCancel:
           );
         })}
       </div>
+      <div className="flex shrink-0 items-center justify-between gap-2">
+        <GroupBySelect value={groupBy} onChange={setGroupBy} />
+        <span className="text-sm text-muted">{picked.size} picked</span>
+      </div>
       <div data-sheet-scroll className="min-h-0 flex-1 overflow-y-auto">
         {shown.length === 0 ? <p className="text-sm text-muted">Nothing here matches.</p> : (
-          <ul className="grid grid-cols-3 gap-2">
-            {shown.map((i) => {
+          <GroupedGrid items={shown} by={groupBy} keys={keys} isOn={(id) => picked.has(id)}
+            setMany={(ids, sel) => setPicked((x) => { const n = new Set(x); ids.forEach((id) => (sel ? n.add(id) : n.delete(id))); return n; })}
+            card={(i) => {
               const on = picked.has(i.id);
               return (
-                <li key={i.id} className="flex">
-                  <button type="button" role="checkbox" aria-checked={on} onClick={() => setPicked((x) => { const n = new Set(x); if (n.has(i.id)) n.delete(i.id); else n.add(i.id); return n; })}
+                <button type="button" role="checkbox" aria-checked={on} onClick={() => setPicked((x) => { const n = new Set(x); if (n.has(i.id)) n.delete(i.id); else n.add(i.id); return n; })}
                     className={`flex h-full w-full flex-col gap-1 rounded-xl p-1.5 text-left text-xs ${on ? 'border-2 border-accent bg-accent-soft' : 'border border-line bg-surface'}`}>
                     <span className="relative block aspect-square rounded-lg bg-bg p-1.5">
                       <BoardPiece item={i} plain />
@@ -293,10 +319,8 @@ function AnythingElse({ data, onCancel, onNext }: { data: CleanupData; onCancel:
                       {i.status && i.status !== 'active' && <span className="rounded-full bg-bg px-1.5">{STATUSES.find(([v]) => v === i.status)?.[1]}</span>}
                     </span>
                   </button>
-                </li>
               );
-            })}
-          </ul>
+            }} />
         )}
       </div>
       <div className="flex shrink-0 gap-2 border-t border-line pt-3 pb-[calc(0.75rem+var(--safe-bottom))]">
