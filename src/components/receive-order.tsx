@@ -74,7 +74,7 @@ export function ReceiveOrder({ orderId, name, lines, returnTo, wide = false, roo
                   <output className="w-6 text-center font-bold tabular-nums">{q(l)}</output>
                   <button type="button" className={step} aria-label="One more arrived" disabled={q(l) >= l.outstanding} onClick={() => setQty((x) => ({ ...x, [l.item]: q(l) + 1 }))}>+</button>
                 </span>
-                {split && q(l) > 0 && (
+                {split && room !== 0 && q(l) > 0 && (
                   <span className="flex basis-full items-center justify-end gap-1.5 pl-8 text-xs text-muted" role="group" aria-label={`${l.typeName} ${l.sizeLabel} into the closet now`}>
                     Into the closet now
                     <button type="button" className={step} aria-label="One fewer into the closet now" disabled={nowOf(l) <= 0} onClick={() => setNowQty((x) => ({ ...x, [l.item]: nowOf(l) - 1 }))}>−</button>
@@ -87,14 +87,14 @@ export function ReceiveOrder({ orderId, name, lines, returnTo, wide = false, roo
             ))}
           </ul>
           {tight ? (
-            <p className="rounded-xl bg-hi/30 px-3 py-2 text-sm">Room for {room} of {total} pieces on the free plan. {room ? `${room} go in the closet now; the` : 'The'} rest are marked received and wait under Orders → Received, not in closet. <span className="text-muted">Premium has no limit.</span></p>
+            <p className="rounded-xl bg-hi/30 px-3 py-2 text-sm">{room ? `Room for ${room} of ${total} pieces on the free plan. ${room} go in the closet now; the rest are` : 'The closet is full on the free plan, so these are'} marked received and wait under Orders → Received, not in closet. <span className="text-muted">Premium has no limit.</span></p>
           ) : (
             <label className="flex items-center gap-2 text-sm">
               <input type="checkbox" className="size-5 accent-accent" checked={later} onChange={(e) => { setLater(e.target.checked); setNowQty({}); }} />
               Add some later (no time for photos now)
             </label>
           )}
-          <p className="text-sm">{total === all ? 'The whole order.' : total === 0 ? 'Nothing chosen yet.' : `${total} of ${all} arriving now · ${all - total} still on the way.`}{split && total ? ` ${totalNow} into the closet, ${total - totalNow} to add later.` : ''}</p>
+          <p className="text-sm">{total === all ? 'The whole order.' : total === 0 ? 'Nothing chosen yet.' : `${total} of ${all} arriving now · ${all - total} still on the way.`}{split && total && room !== 0 ? ` ${totalNow} into the closet, ${total - totalNow} to add later.` : ''}</p>
           {over && <p role="alert" className="text-sm text-bad">Only {room} fit in the closet on the free plan. Lower the closet counts or add the rest later.</p>}
           {error && <p role="alert" className="text-sm text-bad">{error}</p>}
           <div className="flex justify-end gap-2">
