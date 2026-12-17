@@ -47,7 +47,7 @@ export function forecastWindows(
   for (const size of sizes) {
     if (size < cur) continue;
     const isNow = size === cur;
-    let start = isNow ? today : dateAtSize(f, 0, size);
+    let start: string | null = isNow ? today : dateAtSize(f, 0, size);
     if (!start) continue;
     // Never skip a size: each starts no earlier than the one before ends.
     if (prevEnd && start < prevEnd) start = prevEnd;
@@ -56,7 +56,7 @@ export function forecastWindows(
     const typical = sizeWindow(0, size);
     const months = Math.max(1, typical.endAge - typical.startAge);
     const fallbackEnd = new Date(Date.UTC(yearOf(start), monthIndex(start) + months, 1)).toISOString().slice(0, 10);
-    const until = end && end > start ? end : fallbackEnd > start ? fallbackEnd : addMonths(start, 1);
+    const until: string = end && end > start ? end : fallbackEnd > start ? fallbackEnd : addMonths(start, 1);
     out[size] = windowFromDates(start, until, isNow);
     prevEnd = until;
   }
