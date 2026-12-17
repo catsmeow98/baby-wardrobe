@@ -15,7 +15,7 @@ import { ColorDot } from '@/components/color-dot';
 import { CategoryChips, FilterSheet, SelectToggle, SortSelect, TickRow } from '@/components/closet-filters';
 import { currentUrl } from '@/lib/back';
 import { canWear, cardTitle, filterItems, fitStateFor, householdFit, parseTagRange, type FitState, type HouseholdFit } from '@/lib/domain';
-import { Initial, initialsCls } from '@/components/initial';
+import { Initial, initialsCls, kidChipOn } from '@/components/initial';
 import { Crown, PremiumLock } from '@/components/premium';
 import { FREE_LIMITS, countedPieces } from '@/lib/plan';
 import { initialOf } from '@/lib/household-data';
@@ -230,7 +230,7 @@ export default async function ClosetPage({ searchParams }: { searchParams: Promi
             Fits <span className={initialsCls}>{ctx.children.map((c) => <Initial key={c.id} letter={initialOf(c.name)} name={c.name} tone={ctx.toneOf.get(c.id)} size="md" />)}</span>
           </Link>
           {ctx.kids.map((k) => (
-            <Link key={k.id} href={link({ who: [k.id] })} aria-current={whoKid?.id === k.id ? 'true' : undefined} className={chipCls(whoKid?.id === k.id)}>
+            <Link key={k.id} href={link({ who: [k.id] })} aria-current={whoKid?.id === k.id ? 'true' : undefined} className={chipCls(false).replace('border-line bg-surface', kidChipOn(whoKid?.id === k.id, ctx.toneOf.get(k.id)))}>
               <Initial letter={initialOf(k.name)} name={k.name} tone={ctx.toneOf.get(k.id) ?? 0} size="md" />{k.name}
             </Link>
           ))}

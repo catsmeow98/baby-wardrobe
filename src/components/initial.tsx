@@ -45,3 +45,10 @@ export function Swatch({ tone }: { tone: string }) {
 
 /** A child's color as a solid background (white text reads on every one), e.g. for their card on Home. */
 export const toneBg = (tone: number | string | null | undefined): string => TONES[toneKey(tone)];
+
+/** A child's color as a hex value, for drawings (the forecast chart). */
+export const toneHex = (tone: number | string | null | undefined): string => TONES[toneKey(tone)].match(/#[0-9a-f]{6}/i)?.[0] ?? '#527a55';
+
+/** A child pill: selected in that child's own color, else the plain chip. */
+export const kidChipOn = (on: boolean, tone: number | string | null | undefined): string =>
+  on ? `border-transparent text-white ${toneBg(tone)}` : 'border-line bg-surface';

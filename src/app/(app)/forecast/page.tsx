@@ -15,7 +15,7 @@ import { ForecastChart } from '@/components/forecast-chart';
 import { AllMeasurements } from '@/components/all-measurements';
 import type { Sex } from '@/lib/domain';
 import { addMeasurement, deleteMeasurement } from './actions';
-import { Initial } from '@/components/initial';
+import { Initial, kidChipOn, toneBg, toneHex } from '@/components/initial';
 import { initialOf } from '@/lib/household-data';
 import { ageText } from '@/lib/age-text';
 import { ordinal } from '@/lib/ordinal';
@@ -79,7 +79,7 @@ export default async function ForecastPage({ searchParams }: { searchParams: Pro
         <nav aria-label="Whose forecast" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
           {ctx.children.map((c) => (
             <Link key={c.id} href={`/forecast?kid=${c.id}`} aria-current={c.id === child.id ? 'true' : undefined}
-              className={`flex h-9 shrink-0 items-center gap-1.5 rounded-full border pl-1.5 pr-3 text-sm ${c.id === child.id ? 'border-accent bg-accent text-accent-ink' : 'border-line bg-surface'}`}>
+              className={`flex h-9 shrink-0 items-center gap-1.5 rounded-full border pl-1.5 pr-3 text-sm ${kidChipOn(c.id === child.id, ctx.toneOf.get(c.id))}`}>
               <Initial letter={initialOf(c.name)} name={c.name} tone={ctx.toneOf.get(c.id)} size="md" />{c.name}
             </Link>
           ))}
@@ -110,7 +110,7 @@ export default async function ForecastPage({ searchParams }: { searchParams: Pro
       )}
 
       {f && t && (
-        <section className="flex flex-wrap justify-between gap-x-3 gap-y-2 rounded-xl bg-accent p-4 text-accent-ink">
+        <section className={`flex flex-wrap justify-between gap-x-3 gap-y-2 rounded-xl p-4 text-white ${toneBg(ctx.toneOf.get(child.id))}`}>
           <p className="w-full text-sm"><b>{child.name}</b> is {ageText(f.rows[0].age)} old</p>
           <span className="flex flex-col">
             <span className="text-xs uppercase tracking-wide opacity-80">Now</span>
@@ -162,7 +162,7 @@ export default async function ForecastPage({ searchParams }: { searchParams: Pro
               ))}
             </div>
           </div>
-          <ForecastChart f={f} sex={child.growth_reference as Sex} offset={offset} sizeNames={Object.fromEntries(Array.from({ length: 16 }, (_, i) => [i, nameOf(i)]))} />
+          <ForecastChart f={f} sex={child.growth_reference as Sex} offset={offset} color={toneHex(ctx.toneOf.get(child.id))} sizeNames={Object.fromEntries(Array.from({ length: 16 }, (_, i) => [i, nameOf(i)]))} />
           <details className="text-sm">
             <summary className="cursor-pointer font-bold text-accent">How to read this</summary>
             <div className="mt-2 flex flex-col gap-2 text-muted">

@@ -13,7 +13,7 @@ import { btnCls } from '@/components/ui';
 import { sizeName, type ItemRow } from '@/lib/db';
 import { pickItems } from '@/lib/outfit-data';
 import { outfitSize, outfitSizeText } from '@/lib/outfit-size';
-import { Initial, initialsCls } from '@/components/initial';
+import { Initial, initialsCls, kidChipOn } from '@/components/initial';
 import { Crown, PremiumLock, PremiumPreview } from '@/components/premium';
 import type { PickItem } from '@/lib/outfit-data';
 import { toInventory } from '@/lib/context';
@@ -161,7 +161,7 @@ export default async function OutfitsPage({ searchParams }: { searchParams: Prom
             {many ? <>Fits <span className={initialsCls}>{ctx.children.map((c) => <Initial key={c.id} letter={initialOf(c.name)} name={c.name} tone={ctx.toneOf.get(c.id)} size="md" />)}</span></> : 'Fits now'}
           </Link>
           {many && ctx.kids.map((k) => (
-            <Link key={k.id} href={hrefWith({ who: k.id })} aria-current={whoKid?.id === k.id ? 'true' : undefined} className={chip(whoKid?.id === k.id)}>
+            <Link key={k.id} href={hrefWith({ who: k.id })} aria-current={whoKid?.id === k.id ? 'true' : undefined} className={chip(false).replace('border-line bg-surface', kidChipOn(whoKid?.id === k.id, ctx.toneOf.get(k.id)))}>
               <Initial letter={initialOf(k.name)} name={k.name} tone={ctx.toneOf.get(k.id) ?? 0} size="md" />{k.name}
             </Link>
           ))}

@@ -14,7 +14,9 @@ const Z97 = 1.881;
  * range (shaded), and dashed lines where the chosen size chart moves up a size. Tap anywhere on it to see that month (or the
  * nearest measurement): age, likely length and size.
  */
-export function ForecastChart({ f, sex, offset, sizeNames }: {
+export function ForecastChart({ f, sex, offset, sizeNames, color = 'var(--color-accent)' }: {
+  /** The child's color, for their projection and measurements. */
+  color?: string;
   f: Forecast;
   sex: Sex;
   /** The chosen brand's offset in inches (0 for the standard chart). */
@@ -96,14 +98,14 @@ export function ForecastChart({ f, sex, offset, sizeNames }: {
       {label(lines.p50, '50th')}
       {label(lines.p97, '97th')}
 
-      <path d={band} fill="var(--color-accent)" opacity="0.18" />
-      <path d={path(f.rows.map((r) => [r.age, r.mid] as const))} fill="none" stroke="var(--color-accent)" strokeWidth="2" strokeDasharray="6 4" />
+      <path d={band} fill={color} opacity="0.18" />
+      <path d={path(f.rows.map((r) => [r.age, r.mid] as const))} fill="none" stroke={color} strokeWidth="2" strokeDasharray="6 4" />
 
       <line x1={x(nowAge)} x2={x(nowAge)} y1={PAD.t} y2={H - PAD.b} stroke="var(--color-muted)" strokeWidth="0.8" />
       <text x={x(nowAge) + 4} y={PAD.t + 8} fontSize="10" className="fill-muted">today</text>
 
       {f.points.map((p, i) => (
-        <circle key={i} cx={x(p.age)} cy={y(p.lengthIn)} r="4" fill="var(--color-accent)">
+        <circle key={i} cx={x(p.age)} cy={y(p.lengthIn)} r="4" fill={color}>
           <title>{`${p.lengthIn} in at ${p.age.toFixed(1)} months`}</title>
         </circle>
       ))}

@@ -34,7 +34,7 @@ import { loadSortPrompts } from '@/lib/sort-prompts';
 import { initialOf, loadHousehold } from '@/lib/household-data';
 import { seasonShifts, shiftSignature } from '@/lib/season-shift';
 import { dismissSeasonShift } from '../survey/actions';
-import { Initial, initialsCls } from '@/components/initial';
+import { Initial, initialsCls, kidChipOn } from '@/components/initial';
 
 export const metadata: Metadata = { title: 'Home' };
 
@@ -367,7 +367,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
               const on = needsKid === c.id;
               return (
                 <Link key={c.id ?? 'all'} href={needsHref(when[0], c.id)} scroll={false} aria-current={on ? 'true' : undefined}
-                  className={`flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-bold ${on ? 'bg-accent text-accent-ink' : 'border border-line bg-surface'}`}>
+                  className={`flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm font-bold ${c.id ? kidChipOn(on, ctx.toneOf.get(c.id)) : on ? 'border-accent bg-accent text-accent-ink' : 'border-line bg-surface'}`}>
                   {c.id && <Initial letter={initialOf(c.name)} name={c.name} tone={ctx.toneOf.get(c.id) ?? 0} />}{c.name}
                 </Link>
               );
