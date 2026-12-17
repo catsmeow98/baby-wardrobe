@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
 import { createClient } from '@/lib/supabase/server';
+import { sizeName } from '@/lib/db';
 import { childSchema } from '@/lib/validation/children';
 import { safeNext } from '@/lib/auth/redirect';
 import { limitMessage } from '@/lib/plan';
@@ -209,4 +210,24 @@ export async function answerDrift(formData: FormData) {
   refresh();
   if (up) redirect(`/settings?s=children&outgrown=${id.data}`);
   redirect(backTo);
+}
+
+/** Changes just the child's current size (from the forecast); works out again how far they run from the chart. */
+export async function setChildSize(formData: FormData) {
+  const id = z.string().uuid().safeParse(formData.get('child'));
+  const size = z.string().uuid().safeParse(formData.get('size'));
+  const backTo = safeNext(String(formData.get('back') ?? '/forecast'), '/forecast');
+  const go = (q: string): never => redirect(`${backTo}${backTo.includes('?') ? '&' : '?'}${q}`);
+  if (!id.success || !size.success) go(`error=${encodeURIComponent('Pick a size.')}`);
+  const ctx = await getContext();
+  const child = ctx.children.find((c) => c.id === id.data);
+  const order = ctx.orderOf.get(size.data!);
+  if (!child || order === undefined) go(`error=${encodeURIComponent('That size could not be found.')}`);
+  const off = await offsetNow(ctx, child!, order!);
+  const supabase = await createClient();
+  const { error } = await supabase.from('children').update({ current_size_id: size.data, current_size_to_id: null, fit_offset_in: off }).eq('id', id.data!);
+  if (error) go(`error=${encodeURIComponent('We could not change the size. Try again.')}`);
+  refresh();
+  const name = ctx.sizeByOrder.get(order!);
+  go(`ok=${encodeURIComponent(`${child!.name} is now in ${name ? sizeName(name) : 'that size'}. The forecast follows it from here.`)}`);
 }

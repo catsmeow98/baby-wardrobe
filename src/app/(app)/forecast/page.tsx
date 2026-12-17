@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { DriftQuestion } from '@/components/drift-question';
+import { PopupSheet } from '@/components/popup-sheet';
+import { setChildSize } from '../children/actions';
 import { driftOf } from '@/lib/chart-fit-data';
 import { getContext } from '@/lib/context';
 import { FormMessage } from '@/components/form-message';
@@ -119,6 +121,24 @@ export default async function ForecastPage({ searchParams }: { searchParams: Pro
               : <><b className="text-lg">{nameOf(t.now)}</b><span className="text-sm opacity-85">through {month(t.end)}</span></>}
           </span>
         </section>
+      )}
+      {(f || child.birth_date) && (
+        <div className="-mt-2 flex items-center justify-between gap-3 px-1 text-sm">
+          <span className="text-muted">Size set for {child.name}: <b className="text-ink">{child.current_size_id ? (() => { const z = ctx.sizes.find((x) => x.id === child.current_size_id); return z ? sizeName(z) : 'No size set'; })() : 'No size set'}</b></span>
+          {/* Not every child matches the chart: set the size they really wear; the forecast follows it. */}
+          <PopupSheet label={`${child.name}’s current size`} button="Change size" buttonClass="text-sm font-semibold text-accent underline">
+            <h2 className="font-display text-lg font-bold">{child.name}’s current size</h2>
+            <p className="-mt-2 text-sm text-muted">The size {child.name} wears now. The forecast and “next size” follow it, even if the chart says otherwise.</p>
+            <form action={setChildSize} className="flex flex-col gap-3">
+              <input type="hidden" name="child" value={child.id} />
+              <input type="hidden" name="back" value={`/forecast?${kidQ}h=${horizon}`} />
+              <select name="size" className={inputCls} defaultValue={child.current_size_id ?? ''} aria-label="Current size">
+                {ctx.sizes.map((z) => <option key={z.id} value={z.id}>{sizeName(z)}</option>)}
+              </select>
+              <button className={btnCls}>Save</button>
+            </form>
+          </PopupSheet>
+        </div>
       )}
 
       {ready && measurements.length > 0 && !f && (
