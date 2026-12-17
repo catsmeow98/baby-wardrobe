@@ -26,7 +26,8 @@ import { NeedBadge } from '@/components/needs-cart';
 import { NavSelect } from '@/components/nav-select';
 import { Crown } from '@/components/premium';
 import { AddToCart } from '@/components/add-to-cart';
-import { SortTodo } from '@/components/closet-cleanup';
+import { CleanupOpener } from '@/components/closet-cleanup';
+import { TodoBody, TodoSheet, tapCls } from '@/components/todo';
 import { loadSortPrompts } from '@/lib/sort-prompts';
 import { initialOf, loadHousehold } from '@/lib/household-data';
 import { seasonShifts, shiftSignature } from '@/lib/season-shift';
@@ -38,18 +39,6 @@ export const metadata: Metadata = { title: 'Home' };
 const monthOf = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', year: 'numeric', timeZone: 'UTC' });
 const cardCls = 'rounded-xl border border-line bg-surface';
 const headCls = 'text-xs font-semibold uppercase tracking-wide text-muted';
-
-/** One To do row: an icon, what it is, and the one thing to do about it. */
-function TodoRow({ icon, tone, title, note, action }: { icon: ReactNode; tone: 'warn' | 'accent' | 'muted'; title: ReactNode; note: ReactNode; action: ReactNode }) {
-  const toneCls = tone === 'warn' ? 'bg-warn-soft text-warn' : tone === 'accent' ? 'bg-accent-soft text-accent' : 'bg-line text-muted';
-  return (
-    <li className="flex min-h-14 items-center gap-3 border-t border-line py-2 first:border-t-0">
-      <span aria-hidden="true" className={`flex size-9 shrink-0 items-center justify-center rounded-lg ${toneCls}`}>{icon}</span>
-      <span className="flex min-w-0 flex-1 flex-col"><b className="text-sm [overflow-wrap:anywhere]">{title}</b><span className="text-xs text-muted">{note}</span></span>
-      <span className="shrink-0">{action}</span>
-    </li>
-  );
-}
 
 const box = <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M3 7l9-4 9 4-9 4zM3 7v10l9 4 9-4V7M12 11v10" /></svg>;
 const camera = <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M4 8h3l2-3h6l2 3h3v11H4z" /><circle cx="12" cy="13" r="3.5" /></svg>;
@@ -159,18 +148,58 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   // Children with no goals yet: a To do each.
   const noGoals = (ctx.everyone ? ctx.children : [child]).filter((c) => !h.goals.some((g) => g.childId === c.id && g.target > 0));
   const kidName = (id: string) => ctx.children.find((c) => c.id === id)?.name ?? '';
-  // Children moving up to the same size in the same month (twins) share one To do.
-  const soonGroups: { kids: (typeof ctx.children)[number][]; size: number; month: string; has: boolean }[] = [];
-  for (const x of soon) {
-    const month = x.date ? monthOf(x.date) : '';
-    const g = soonGroups.find((y) => y.size === x.size && y.month === month && y.has === x.has);
-    if (g) g.kids.push(x.kid); else soonGroups.push({ kids: [x.kid], size: x.size, month, has: x.has });
-  }
-  const names = (ks: readonly { name: string }[]) => (ks.length <= 2 ? ks.map((k) => k.name).join(' and ') : `${ks.slice(0, -1).map((k) => k.name).join(', ')} and ${ks[ks.length - 1].name}`);
   const Initials = ({ kids: ks }: { kids: readonly { id: string; name: string }[] }) => (
     <span className={initialsCls}>{ks.map((k) => <Initial key={k.id} letter={initialOf(k.name)} name={k.name} tone={ctx.toneOf.get(k.id) ?? 0} size={ks.length > 1 ? undefined : 'md'} />)}</span>
   );
-  const todo = orders.length + trips.filter((x) => x.id !== justReceived?.id).length + (noPhoto.length ? 1 : 0) + (noFit ? 1 : 0) + (noGoals.length ? 1 : 0) + gapGroups.length + soon.length + sortPrompts.length + (parkedTodo ? 1 : 0);
+  // To do: one row per kind of task (goals: one per child), most urgent first. Every row is tapped as a whole.
+  type GoalTask = { title: string; note: string; href?: string; gap?: (typeof gapGroups)[number]; quick?: { size: number; has: boolean } };
+  const goalTasks = new Map<string, GoalTask[]>();
+  const addTask = (id: string, t: GoalTask) => goalTasks.set(id, [...(goalTasks.get(id) ?? []), t]);
+  for (const k of noGoals) addTask(k.id, { title: 'set goals', note: 'A few questions about laundry and seasons suggest how many of each to have', href: `/survey/start?child=${k.id}` });
+  for (const x of soon) {
+    const label = ctx.sizeByOrder.get(x.size)?.label ?? '';
+    addTask(x.kid.id, {
+      title: `${x.has ? 'look over' : 'set'} ${label} goals`,
+      note: x.date ? `Moves up around ${monthOf(x.date)}` : 'The next size up',
+      href: x.has ? `/shopping?mode=goals&size=${x.size}${ctx.children.length > 1 ? `&kid=${x.kid.id}` : ''}&review=1` : `/survey/start?child=${x.kid.id}&only=${x.size}`,
+      quick: { size: x.size, has: x.has },
+    });
+  }
+  for (const g of gapGroups) for (const k of g.kids) {
+    const sizes = g.gap.map((n) => ctx.sizeByOrder.get(n)?.label ?? '').join(', ');
+    addTask(k.id, { title: `${sizes} ${g.gap.length === 1 ? 'has' : 'have'} no goals`, note: 'Fill with the survey, typical goals or a copy', gap: { ...g, kids: [k] } });
+  }
+  const goalKids = ctx.children.filter((c) => goalTasks.has(c.id));
+  const tripsTodo = trips.filter((x) => x.id !== justReceived?.id);
+  const finish = [
+    ...tripsTodo.map((x) => ({ key: `trip-${x.id}`, n: x.pieces, part: 'details', title: x.name ?? 'Shopping trip', note: `${x.pieces} piece${x.pieces === 1 ? '' : 's'} need${x.pieces === 1 ? 's' : ''} photos and details`, href: `/closet/bulk?trip=${x.id}&back=%2Fdashboard` })),
+    ...(noPhoto.length ? [{ key: 'photo', n: noPhoto.length, part: 'photos', title: `${noPhoto.length} without a photo`, note: noPhoto.slice(0, 3).map((r) => typeName(r.category_id)).join(', ') + (noPhoto.length > 3 ? ', and more' : ''), href: '/closet/add-photos?back=%2Fdashboard' }] : []),
+    ...(parkedTodo ? [{ key: 'parked', n: parkedN, part: 'waiting', title: `${parkedN} received, not in closet`, note: 'They arrived but aren’t in the closet yet', href: '/shopping?tab=orders#parked' }] : []),
+    ...(noFit ? [{ key: 'fit', n: noFit, part: 'size', title: `${noFit} with no size`, note: 'They don’t count toward goals yet', href: '/closet?fit=unknown' }] : []),
+  ];
+  const finishN = finish.reduce((t, f) => t + f.n, 0);
+  const sum = (part: string) => finish.filter((f) => f.part === part).reduce((t, f) => t + f.n, 0);
+  const finishNote = [
+    sum('details') && `${sum('details')} need details`, sum('photos') && `${sum('photos')} need photos`,
+    sum('waiting') && `${sum('waiting')} waiting to add`, sum('size') && `${sum('size')} need a size`,
+  ].filter(Boolean).join(' · ');
+  const piecesOf = (kind: 'sort' | 'unpack') => sortPrompts.filter((pr) => pr.kind === kind).reduce((t, pr) => t + pr.questions.reduce((u, q) => u + q.pieces.length, 0), 0);
+  const cleanupNote = [piecesOf('sort') && `${piecesOf('sort')} outgrown`, piecesOf('unpack') && `${piecesOf('unpack')} to unpack`].filter(Boolean).join(' · ');
+  const todo = (orders.length ? 1 : 0) + goalKids.length + (sortPrompts.length ? 1 : 0) + (finish.length ? 1 : 0);
+  const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+  const rowCls = 'border-t border-line first:border-t-0';
+  /** A goal task's quick reply: Looks good (goals to look over) or Remind me later (goals to set). */
+  const Quick = ({ kid, q }: { kid: string; q: NonNullable<GoalTask['quick']> }) => (
+    <form action={q.has ? reviewedGoalReminder : snoozeGoalReminder} className="-mt-2 flex justify-end pb-2">
+      <input type="hidden" name="ids" value={kid} />
+      <input type="hidden" name="size" value={q.size} />
+      <button type="submit" className="text-xs text-muted underline">{q.has ? 'Looks good' : 'Remind me later'}</button>
+    </form>
+  );
+  /** One goal task, as a whole-row link (or the empty-sizes sheet). */
+  const GoalTap = ({ t, body }: { t: GoalTask; body: ReactNode }) => (t.gap
+    ? <GoalGapCard kids={t.gap.kids} gap={t.gap.gap} smallest={t.gap.smallest} back="/dashboard" trigger="custom" triggerCls={tapCls}>{body}</GoalGapCard>
+    : <Link href={t.href ?? '/shopping?mode=goals'} className={tapCls}>{body}</Link>);
 
   return (
     <>
@@ -227,65 +256,72 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
         <section className={`${cardCls} px-4 pb-1 pt-3`}>
           <h2 className={headCls}>To do</h2>
           <ul className="mt-1">
-            {orders.map((o) => (
-              <TodoRow key={o.id} icon={box} tone="warn" title={o.name}
-                note={<>Ordered <LocalTime iso={o.orderedAt} /> · {o.outstanding} piece{o.outstanding === 1 ? '' : 's'} on the way</>}
-                action={<ReceiveOrder orderId={o.id} name={o.name} returnTo="/dashboard" room={room}
-                  lines={o.lines.filter((l) => l.ordered > l.received && ['ordered', 'partially_received'].includes(l.status)).map((l) => {
-                    const z = ctx.sizeById.get(l.sizeId);
-                    return { item: l.item, typeName: typeName(l.categoryId), sizeLabel: z ? sizeName(z) : '', icon: iconForType(ctx.catById.get(l.categoryId)), outstanding: l.ordered - l.received };
-                  })} />} />
-            ))}
-            {trips.filter((x) => x.id !== justReceived?.id).slice(0, 4).map((x) => (
-              <TodoRow key={x.id} icon={camera} tone="accent" title={x.name ?? 'Shopping trip'}
-                note={`${x.pieces} piece${x.pieces === 1 ? '' : 's'} need${x.pieces === 1 ? 's' : ''} photos and details`}
-                action={<Link className="text-sm font-semibold text-accent" href={`/closet/bulk?trip=${x.id}&back=%2Fdashboard`}>Add details</Link>} />
-            ))}
-            {noPhoto.length > 0 && (
-              <TodoRow icon={camera} tone="muted" title={`${noPhoto.length} item${noPhoto.length === 1 ? '' : 's'} without a photo`}
-                note={noPhoto.slice(0, 3).map((r) => typeName(r.category_id)).join(', ') + (noPhoto.length > 3 ? ', and more' : '')}
-                action={<Link className="text-sm font-semibold text-accent" href="/closet/add-photos?back=%2Fdashboard">Add photos</Link>} />
-            )}
-            {soonGroups.map(({ kids: ks, size, month, has }) => (
-              <TodoRow key={`soon-${size}-${has}-${month}`} icon={<Initials kids={ks} />} tone="accent"
-                title={`${has ? 'Look over' : 'Set'} ${names(ks)}’s ${ctx.sizeByOrder.get(size)?.label} goals`}
-                note={month ? `${ks.length > 1 ? 'They move' : `${ks[0].name} moves`} up around ${month}` : 'The next size up'}
-                action={
-                  <span className="flex flex-col items-end gap-1">
-                    <Link className="text-sm font-semibold text-accent" href={has ? `/shopping?mode=goals&size=${size}${ks.length === 1 && ctx.children.length > 1 ? `&kid=${ks[0].id}` : ''}` : ks.length === 1 ? `/survey/start?child=${ks[0].id}&only=${size}` : '/survey?pick=1'}>{has ? 'Review' : 'Start'}</Link>
-                    <form action={has ? reviewedGoalReminder : snoozeGoalReminder}>
-                      <input type="hidden" name="ids" value={ks.map((k) => k.id).join(',')} />
-                      <input type="hidden" name="size" value={size} />
-                      <button type="submit" className="text-xs text-muted underline">{has ? 'Looks good' : 'Remind me later'}</button>
-                    </form>
-                  </span>
-                } />
-            ))}
-            {gapGroups.map((g) => {
-              const sizes = g.gap.map((n) => ctx.sizeByOrder.get(n)?.label ?? '').join(', ');
+            {orders.length === 1 && (() => {
+              const o = orders[0];
               return (
-                <TodoRow key={`gap-${g.kids.map((k) => k.id).join()}`} icon={<Initials kids={g.kids} />} tone="warn"
-                  title={`${sizes}: no goals for ${names(g.kids)}`}
-                  note="Fill with the survey, typical goals or a copy"
-                  action={<GoalGapCard kids={g.kids} gap={g.gap} smallest={g.smallest} back="/dashboard" trigger="link" />} />
+                <li className={rowCls}>
+                  <ReceiveOrder orderId={o.id} name={o.name} returnTo="/dashboard" room={room} triggerCls={tapCls}
+                    lines={o.lines.filter((l) => l.ordered > l.received && ['ordered', 'partially_received'].includes(l.status)).map((l) => {
+                      const z = ctx.sizeById.get(l.sizeId);
+                      return { item: l.item, typeName: typeName(l.categoryId), sizeLabel: z ? sizeName(z) : '', icon: iconForType(ctx.catById.get(l.categoryId)), outstanding: l.ordered - l.received };
+                    })}>
+                    <TodoBody icon={box} tone="warn" title={o.name} note={<>Ordered <LocalTime iso={o.orderedAt} /> · {o.outstanding} piece{o.outstanding === 1 ? '' : 's'} on the way</>} />
+                  </ReceiveOrder>
+                </li>
+              );
+            })()}
+            {orders.length > 1 && (() => {
+              const oldest = [...orders].sort((x, y) => x.orderedAt.localeCompare(y.orderedAt))[0];
+              const n = orders.reduce((t, o) => t + o.outstanding, 0);
+              return (
+                <li className={rowCls}>
+                  <Link href="/shopping?tab=orders" className={tapCls}>
+                    <TodoBody icon={box} tone="warn" title={`${orders.length} orders on the way`} note={<>{n} piece{n === 1 ? '' : 's'} · oldest ordered <LocalTime iso={oldest.orderedAt} /></>} />
+                  </Link>
+                </li>
+              );
+            })()}
+            {goalKids.map((kid) => {
+              const ts = goalTasks.get(kid.id)!;
+              const first = ts[0];
+              const icon = <Initials kids={[kid]} />;
+              const body = <TodoBody icon={icon} tone="accent" title={`${kid.name}: ${first.title}`} note={ts.length > 1 ? `${first.note} · +${ts.length - 1} more` : first.note} />;
+              return (
+                <li key={`goals-${kid.id}`} className={rowCls}>
+                  {ts.length === 1 ? <GoalTap t={first} body={body} /> : (
+                    <TodoSheet label={`${kid.name}’s goals`} heading={`${kid.name}’s goals`} row={body}>
+                      {ts.map((t, n) => (
+                        <li key={n} className={rowCls}>
+                          <GoalTap t={t} body={<TodoBody icon={icon} tone="accent" title={cap(t.title)} note={t.note} />} />
+                          {t.quick && <Quick kid={kid.id} q={t.quick} />}
+                        </li>
+                      ))}
+                    </TodoSheet>
+                  )}
+                  {first.quick && <Quick kid={kid.id} q={first.quick} />}
+                </li>
               );
             })}
-            {noGoals.length > 0 && (
-              <TodoRow icon={<Initials kids={noGoals} />} tone="accent" title={`Set ${names(noGoals)}’s goals`}
-                note="A few questions about laundry and seasons suggest how many of each to have"
-                action={<Link className="text-sm font-semibold text-accent" href={noGoals.length === 1 ? `/survey/start?child=${noGoals[0].id}` : '/survey?pick=1'}>Start</Link>} />
+            {sortPrompts.length > 0 && (
+              <li className={rowCls}>
+                <CleanupOpener className={tapCls}><TodoBody icon={box} tone="hi" title="Closet cleanup" note={cleanupNote} /></CleanupOpener>
+              </li>
             )}
-            {/* Hand-downs and stored pieces to unpack before a child's next size. Orders on the way are their own rows above. */}
-            {parkedTodo && (
-              <TodoRow icon={box} tone="accent" title={`${parkedN} received piece${parkedN === 1 ? '' : 's'} to add`}
-                note="They arrived but aren't in the closet yet"
-                action={<Link href="/shopping?tab=orders#parked" className="text-sm font-semibold text-accent">Add</Link>} />
-            )}
-            {sortPrompts.map((pr) => <SortTodo key={pr.key} prompt={pr} icon={box} />)}
-            {noFit > 0 && (
-              <TodoRow icon={ruler} tone="muted" title={`${noFit} item${noFit === 1 ? '' : 's'} with no size`}
-                note="They don't count toward goals yet"
-                action={<Link className="text-sm font-semibold text-accent" href="/closet?fit=unknown">Review</Link>} />
+            {finish.length > 0 && (
+              <li className={rowCls}>
+                {finish.length === 1 ? (
+                  <Link href={finish[0].href} className={tapCls}><TodoBody icon={camera} tone="muted" title={`Finish ${finishN} closet piece${finishN === 1 ? '' : 's'}`} note={finish[0].key.startsWith('trip-') ? `${finish[0].n} need details (${finish[0].title})` : finishNote} /></Link>
+                ) : (
+                  <TodoSheet label="Finish closet pieces" heading={`Finish ${finishN} closet piece${finishN === 1 ? '' : 's'}`} intro="None of these are urgent. They help goals count right and make outfits easier."
+                    row={<TodoBody icon={camera} tone="muted" title={`Finish ${finishN} closet piece${finishN === 1 ? '' : 's'}`} note={finishNote} />}>
+                    {finish.map((f) => (
+                      <li key={f.key} className={rowCls}>
+                        <Link href={f.href} className={tapCls}><TodoBody icon={f.part === 'size' ? ruler : f.part === 'waiting' ? box : camera} tone="muted" title={f.title} note={f.note} /></Link>
+                      </li>
+                    ))}
+                  </TodoSheet>
+                )}
+              </li>
             )}
           </ul>
         </section>

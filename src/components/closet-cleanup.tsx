@@ -81,6 +81,18 @@ export function SortTodo({ prompt, icon }: { prompt: SortPrompt; icon: ReactNode
   );
 }
 
+/** A To do row that opens Closet cleanup (its sections hold Remind me later). */
+export function CleanupOpener({ children, className }: { children: ReactNode; className?: string }) {
+  const [open, setOpen] = useState(false);
+  const router = useRouter();
+  return (
+    <>
+      <button type="button" className={className} onClick={() => setOpen(true)}>{children}</button>
+      {open && <CleanupSheet onClose={() => { setOpen(false); router.refresh(); }} />}
+    </>
+  );
+}
+
 /** The same reminder as a compact card (Settings → Children). */
 export function SortCard({ prompt }: { prompt: SortPrompt }) {
   const [open, setOpen] = useState(false);

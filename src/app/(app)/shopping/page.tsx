@@ -28,12 +28,13 @@ import { btnGhostCls, inputCls } from '@/components/ui';
 import { copyGoals } from '../goals/actions';
 import { gapFor } from '@/lib/goal-gap-data';
 import { GoalGapCard } from '@/components/goal-gap-card';
+import { reviewedGoalReminder } from '../reminder-actions';
 
 export const metadata: Metadata = { title: 'Shopping' };
 
 type Tab = 'need' | 'orders' | 'history';
 
-export default async function ShoppingPage({ searchParams }: { searchParams: Promise<{ error?: string; ok?: string; trip?: string; tab?: string; mode?: string; all?: string; size?: string; kid?: string; when?: string }> }) {
+export default async function ShoppingPage({ searchParams }: { searchParams: Promise<{ error?: string; ok?: string; trip?: string; tab?: string; mode?: string; all?: string; size?: string; kid?: string; when?: string; review?: string }> }) {
   const sp = await searchParams;
   const ctx = await getContext();
   if (!ctx.active) return <NoChild />;
@@ -282,6 +283,16 @@ export default async function ShoppingPage({ searchParams }: { searchParams: Pro
         </details>
       </div>
       <FormMessage error={sp.error} message={sp.ok} />
+      {/* From Home's "look over goals" reminder: finish the review here. */}
+      {mode === 'goals' && sp.review === '1' && sp.size && /^\d+$/.test(sp.size) && (
+        <form action={reviewedGoalReminder}>
+          <input type="hidden" name="ids" value={kidF?.id ?? ctx.active?.id ?? ''} />
+          <input type="hidden" name="size" value={sp.size} />
+          <button type="submit" className="fixed bottom-[calc(var(--nav-h,0px)+0.75rem)] right-4 z-30 flex h-12 items-center gap-1.5 rounded-full bg-accent px-5 text-sm font-bold text-accent-ink shadow-lg md:bottom-6 md:right-8">
+            <span aria-hidden="true">✓</span> Looks good
+          </button>
+        </form>
+      )}
       {justReceived && (
         <TripCard trip={justReceived} typeName={typeName} sizeName={sizeOf} back={here} prompt laterHref={here} />
       )}

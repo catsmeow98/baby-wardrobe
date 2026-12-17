@@ -16,7 +16,7 @@ export interface ReceiveLine { item: string; typeName: string; sizeLabel: string
  * 2: one choice for all of it: photos & details now (straight to the photo flow), into the closet without them, or not yet
  * (received, waiting under Received, not in closet). On the free plan what doesn't fit waits.
  */
-export function ReceiveOrder({ orderId, name, lines, returnTo, wide = false, room = null }: { orderId: string; name: string; lines: ReceiveLine[]; returnTo: string; /** A full-width Mark received button, for an order card. */ wide?: boolean; /** Free plan: pieces of room left in the closet (null = no limit). */ room?: number | null }) {
+export function ReceiveOrder({ orderId, name, lines, returnTo, wide = false, room = null, children, triggerCls }: { /** A custom trigger (a To do row): what the button shows. */ children?: React.ReactNode; triggerCls?: string; orderId: string; name: string; lines: ReceiveLine[]; returnTo: string; /** A full-width Mark received button, for an order card. */ wide?: boolean; /** Free plan: pieces of room left in the closet (null = no limit). */ room?: number | null }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [stage, setStage] = useState<'pick' | 'choose'>('pick');
@@ -50,7 +50,7 @@ export function ReceiveOrder({ orderId, name, lines, returnTo, wide = false, roo
 
   return (
     <>
-      <button type="button" className={wide ? `${btnCls} w-full justify-center` : btnCls} onClick={() => { setQty({}); setStage('pick'); setMode(defaultMode(room)); setError(null); setOpen(true); }}>{wide ? 'Mark received' : 'Receive'}</button>
+      <button type="button" className={children ? triggerCls : wide ? `${btnCls} w-full justify-center` : btnCls} onClick={() => { setQty({}); setStage('pick'); setMode(defaultMode(room)); setError(null); setOpen(true); }}>{children ?? (wide ? 'Mark received' : 'Receive')}</button>
       {open && (
         <Sheet onClose={() => setOpen(false)} label={`Receive ${name}`}>
           <p className="text-xs text-muted">{name} · step {stage === 'pick' ? 1 : 2} of 2</p>

@@ -15,7 +15,7 @@ const list = (xs: string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1)
  * line): a one-line notice that opens a panel with four ways to fill them: the survey for just those sizes, typical goals,
  * a copy of their smallest size with goals, or leave them empty. The survey is one child at a time.
  */
-export function GoalGapCard({ kids, gap, smallest, back, trigger = 'notice' }: { kids: { id: string; name: string }[]; gap: number[]; smallest: number; back: string; trigger?: 'notice' | 'link' }) {
+export function GoalGapCard({ kids, gap, smallest, back, trigger = 'notice', children, triggerCls }: { kids: { id: string; name: string }[]; gap: number[]; smallest: number; back: string; trigger?: 'notice' | 'link' | 'custom'; /** trigger 'custom': what the button shows. */ children?: React.ReactNode; triggerCls?: string }) {
   const [open, setOpen] = useState(false);
   const sizes = gap.join(',');
   const names = list(kids.map((k) => k.name));
@@ -30,7 +30,9 @@ export function GoalGapCard({ kids, gap, smallest, back, trigger = 'notice' }: {
   );
   return (
     <>
-      {trigger === 'link'
+      {trigger === 'custom'
+        ? <button type="button" onClick={() => setOpen(true)} className={triggerCls}>{children}</button>
+        : trigger === 'link'
         ? <button type="button" onClick={() => setOpen(true)} className="text-sm font-semibold text-accent">Fill</button>
         : <button type="button" onClick={() => setOpen(true)} className="flex min-h-12 w-full items-center justify-between gap-3 rounded-xl border border-hi bg-hi/25 px-4 py-2 text-left text-sm">
         <span><span aria-hidden="true">⚠ </span><b>{sizeNames}:</b> no goals for {names}</span>
