@@ -9,7 +9,7 @@ import { FormMessage } from '@/components/form-message';
 import { NoChild } from '@/components/no-child';
 import { btnCls, btnGhostCls, inputCls, labelCls } from '@/components/ui';
 import { sizeName } from '@/lib/db';
-import { sizeFor, sizeWindow, transition, MAX_AGE_MONTHS } from '@/lib/domain';
+import { nextFrom, sizeFor, sizeWindow, transition, MAX_AGE_MONTHS } from '@/lib/domain';
 import { forecastFor, loadMeasurements, todayIso } from '@/lib/forecast-data';
 import { ForecastChart } from '@/components/forecast-chart';
 import { AllMeasurements } from '@/components/all-measurements';
@@ -44,6 +44,8 @@ export default async function ForecastPage({ searchParams }: { searchParams: Pro
   // Sizes follow the child: the chart shifted by how far they run from it (transition adds it itself).
   const offset = f?.fitOffset ?? 0;
   const t = f ? transition(f, 0) : null;
+  // Now is the size set on the child (the chart can disagree); next is the one after it, when the forecast gets there.
+  const next = f ? nextFrom(f, curTo ?? curFrom ?? t!.now) : null;
   const drift = await driftOf(ctx, child);
   const span = ctx.sizesOf.get(child.id);
   const nameOf = (order: number) => {
@@ -112,13 +114,13 @@ export default async function ForecastPage({ searchParams }: { searchParams: Pro
           <p className="w-full text-sm"><b>{child.name}</b> is {ageText(f.rows[0].age)} old</p>
           <span className="flex flex-col">
             <span className="text-xs uppercase tracking-wide opacity-80">Now</span>
-            <b className="font-display text-3xl">{nameOf(t.now)}</b>
+            <b className="font-display text-3xl">{curFrom !== null ? (curTo !== null && curTo > curFrom ? `${nameOf(curFrom)}–${nameOf(curTo)}` : nameOf(curFrom)) : nameOf(t.now)}</b>
             <span className="text-sm opacity-85">{ordinal(f.percentile)} percentile length</span>
           </span>
           <span className="flex flex-col text-right">
             <span className="text-xs uppercase tracking-wide opacity-80">Next</span>
-            {t.next ? <><b className="text-lg">{nameOf(t.next.size)}</b><span className="text-sm opacity-85">around {month(t.next.date)}</span></>
-              : <><b className="text-lg">{nameOf(t.now)}</b><span className="text-sm opacity-85">through {month(t.end)}</span></>}
+            {next ? <><b className="text-lg">{nameOf(next.size)}</b><span className="text-sm opacity-85">{next.soon ? 'any time now' : `around ${month(next.date)}`}</span></>
+              : <><b className="text-lg">{nameOf(curTo ?? curFrom ?? t.now)}</b><span className="text-sm opacity-85">through {month(t.end)}</span></>}
           </span>
         </section>
       )}
@@ -150,7 +152,10 @@ export default async function ForecastPage({ searchParams }: { searchParams: Pro
       {f && t && (
         <section className={`${cardCls} flex flex-col gap-3 p-4`}>
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-sm font-bold">Standard US chart</span>
+            <span className="flex flex-col">
+              <span className="text-sm font-bold">{offset ? `Sizes adjusted for ${child.name}` : 'Standard US chart'}</span>
+              {offset !== 0 && <span className="text-xs text-muted">{child.name} wears {offset > 0 ? 'a smaller' : 'a bigger'} size than the standard chart for {child.name}’s length (about {Math.abs(offset).toFixed(1)} in), so the size lines are moved to match.</span>}
+            </span>
             <div className="flex gap-1.5" role="group" aria-label="Months ahead">
               {HORIZONS.map((h) => (
                 <Link key={h} href={href(h)} aria-current={h === horizon ? 'true' : undefined} className={chip(h === horizon)}>{h}m</Link>
@@ -171,11 +176,6 @@ export default async function ForecastPage({ searchParams }: { searchParams: Pro
               {f.rows[f.rows.length - 1].age >= MAX_AGE_MONTHS - 0.01 && <p>The growth reference ends at {MAX_AGE_MONTHS} months, so the forecast stops there.</p>}
             </div>
           </details>
-          {child.current_size_id && curFrom !== null && (t.now < curFrom || t.now > (curTo ?? curFrom)) && (
-            <p className="text-sm text-muted">
-              {child.name} is set to {curTo !== null && curTo !== curFrom ? `${nameOf(curFrom)} to ${nameOf(curTo)}` : nameOf(curFrom)}, but this chart puts their current length in {nameOf(t.now)}. Update the measurement or the size if one is out of date.
-            </p>
-          )}
         </section>
       )}
 

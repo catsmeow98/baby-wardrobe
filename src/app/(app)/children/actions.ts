@@ -203,7 +203,7 @@ export async function answerDrift(formData: FormData) {
     if (!size) redirect(backTo);
     update = { current_size_id: size.id, current_size_to_id: null, fit_offset_in: fitOffsetFor(len.now, to) };
   } else {
-    update = { fit_offset_in: fitOffsetFor(Math.max(len.now, len.latest), from, top) };
+    update = { fit_offset_in: fitOffsetFor(len.now, from, top) };
   }
   const supabase = await createClient();
   await supabase.from('children').update(update).eq('id', id.data);

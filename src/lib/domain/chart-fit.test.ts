@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { driftedSize, fitOffsetFor } from './chart-fit';
-import { dateAtSize, forecast, sizeFor, transition } from './forecast';
+import { dateAtSize, forecast, nextFrom, sizeFor, transition } from './forecast';
 import { sizeSpans } from './windows';
 
 // Chart: 6M is 24-27 in (order 2), 9M 27-28.5 (3), 12M 28.5-30 (4).
@@ -49,4 +49,22 @@ test('no size is skipped when the chart runs ahead of the size set', () => {
   assert.ok(spans[3].start >= '2026-12-16');
   assert.equal(spans[3].overdue, true);
   assert.ok(spans[4].start >= spans[3].end);
+});
+
+test('the forecast starts from the latest measurement', () => {
+  // Tessa: 32 in on Nov 30, 34.5 in today. The projection today is today's measurement, not an average.
+  const f = forecast('girls', '2025-05-01', [{ date: '2026-11-30', lengthIn: 32 }, { date: '2026-12-17', lengthIn: 34.5 }], '2026-12-17', 12)!;
+  assert.ok(Math.abs(f.rows[0].mid - 34.5) < 0.05);
+});
+
+test('next size: always the one after the size set, any time now when already due', () => {
+  // Set to 12-18M (5) at 34.5 in, offset 3.5: 18-24M (6) comes later.
+  const f = forecast('girls', '2025-05-01', [{ date: '2026-12-17', lengthIn: 34.5 }], '2026-12-17', 12)!;
+  f.fitOffset = fitOffsetFor(34.5, 5);
+  const n = nextFrom(f, 5)!;
+  assert.equal(n.size, 6);
+  assert.equal(n.soon, false);
+  // With the plain chart she's already past 12-18M: the next is 18-24M (not skipped), due now.
+  const plain = { ...f, fitOffset: 0 };
+  assert.deepEqual(nextFrom(plain, 5), { size: 6, date: '2026-12-17', soon: true });
 });

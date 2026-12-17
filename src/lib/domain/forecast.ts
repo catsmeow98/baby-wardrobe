@@ -122,7 +122,7 @@ export function sizeFor(lengthIn: number, offset = 0): number {
 }
 
 /**
- * Projects length month by month. Uses the average z-score of the two latest measurements, widens the range the
+ * Projects length month by month. Follows the z-score of the latest measurement, widens the range the
  * further past the last measurement it looks, and stops at 36 months, where the reference ends.
  */
 export function forecast(sex: Sex, dob: string, measurements: readonly Measurement[], today: string, horizon: number): Forecast | null {
@@ -136,8 +136,8 @@ export function forecast(sex: Sex, dob: string, measurements: readonly Measureme
     .filter((p) => p.age >= 0 && p.age <= MAX_AGE_MONTHS);
   if (points.length === 0) return null;
 
-  const recent = points.slice(-2);
-  const z = recent.reduce((s, p) => s + p.z, 0) / recent.length;
+  // From the latest measurement, so a new one counts in full (the band below widens with time since it).
+  const z = points[points.length - 1].z;
   const lastAge = points[points.length - 1].age;
   const nowAge = Math.max(0, ageMonths(dob, today));
   const rows: ForecastRow[] = [];
@@ -163,6 +163,17 @@ export function transition(f: Forecast, brandOffset = 0): Transition {
   const first = sizeFor(f.rows[0].mid, offset);
   const hit = f.rows.find((r) => sizeFor(r.mid, offset) > first);
   return { now: first, next: hit ? { size: sizeFor(hit.mid, offset), date: hit.date } : null, end: f.rows[f.rows.length - 1].date };
+}
+
+/**
+ * The size after the one set on the child (top of their range) and when the projection, shifted for how they run
+ * (fitOffset), gets there. Never skips a size. soon: it's already due (any time now). null past the forecast's end.
+ */
+export function nextFrom(f: Forecast, top: number): { size: number; date: string; soon: boolean } | null {
+  const off = f.fitOffset ?? 0;
+  const i = f.rows.findIndex((r) => sizeFor(r.mid, off) > top);
+  if (i < 0 || top + 1 >= UPPER.length) return null;
+  return { size: top + 1, date: f.rows[i].date, soon: i === 0 };
 }
 
 /** First date the projection reaches a size, or null when the forecast does not get there. */

@@ -13,7 +13,7 @@ import { sizeName } from '@/lib/db';
 import { loadSizeMonths, nowSizeOf } from '@/lib/size-months';
 import { reminderFor, type ReminderRow } from '@/lib/goal-reminders';
 import { reviewedGoalReminder, snoozeGoalReminder } from '../reminder-actions';
-import { KEPT_STATUSES, SURVEY_SIZES, poolTotals, sizeProgress, transition, type GoalProgress } from '@/lib/domain';
+import { KEPT_STATUSES, SURVEY_SIZES, nextFrom, poolTotals, sizeProgress, transition, type GoalProgress } from '@/lib/domain';
 import { forecastFor, loadMeasurements } from '@/lib/forecast-data';
 import { TypeIcon } from '@/components/item-icon';
 import { TripCard } from '@/components/trip-card';
@@ -76,7 +76,9 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
     const cur = ctx.sizesOf.get(kid.id)?.from ?? null;
     const curTo = ctx.sizesOf.get(kid.id)?.to ?? null;
     const f = kid.birth_date && kid.growth_reference ? forecastFor(ctx, await loadMeasurements(ctx, kid.id), 12, kid) : null;
-    const t = f ? transition(f, 0) : null;
+    // Next: the size after the one set (never skipping), when the forecast gets there.
+    const nx = f ? nextFrom(f, curTo ?? cur ?? transition(f, 0).now) : null;
+    const t = f ? { next: nx } : null;
     const nextOrder = curTo === null || curTo + 1 >= ctx.sizes.length ? null : curTo + 1;
     return {
       kid, cur, f, t,
@@ -353,7 +355,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
                   </span>
                 </span>
                 {nextSize && (
-                  <span className="shrink-0 text-right text-xs leading-tight opacity-90">Next <b className="text-sm">{sizeName(nextSize)}</b><br />{t?.next ? `around ${monthOf(t.next.date)}` : m[nextSize.sort_order] ? `about ${m[nextSize.sort_order]}` : ''}</span>
+                  <span className="shrink-0 text-right text-xs leading-tight opacity-90">Next <b className="text-sm">{sizeName(nextSize)}</b><br />{t?.next ? (t.next.soon ? 'any time now' : `around ${monthOf(t.next.date)}`) : m[nextSize.sort_order] ? `about ${m[nextSize.sort_order]}` : ''}</span>
                 )}
               </div>
               {!curSize ? (
@@ -391,7 +393,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
                     <div className="flex flex-col text-right">
                       <span className="text-xs uppercase tracking-wide opacity-80">Next</span>
                       <b className="text-lg">{sizeName(nextSize)}</b>
-                      <span className="text-sm opacity-85">{t?.next ? `around ${monthOf(t.next.date)}` : m[nextSize.sort_order] ? `about ${m[nextSize.sort_order]}` : ''}</span>
+                      <span className="text-sm opacity-85">{t?.next ? (t.next.soon ? 'any time now' : `around ${monthOf(t.next.date)}`) : m[nextSize.sort_order] ? `about ${m[nextSize.sort_order]}` : ''}</span>
                     </div>
                   )}
                 </div>

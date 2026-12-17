@@ -1,3 +1,4 @@
+import { fitOffsetFor } from '@/lib/domain/chart-fit';
 import type { Ctx } from '@/lib/context';
 import type { BrandRow, MeasurementRow } from '@/lib/db';
 import { brandStats, effectiveOffset, forecast, type Forecast, type Measurement, type Sex } from '@/lib/domain';
@@ -40,7 +41,12 @@ export function forecastFor(ctx: Ctx, measurements: Measurement[], horizon: numb
   const c = child;
   if (!c || !c.birth_date || !c.growth_reference) return null;
   const f = forecast(c.growth_reference as Sex, c.birth_date, measurements, todayIso(), horizon);
-  // Follow the size set on the child, not just the chart (see fitOffsetFor).
-  if (f) f.fitOffset = Number(c.fit_offset_in ?? 0) || 0;
+  // Follow the size set on the child, not just the chart (see fitOffsetFor). Not worked out yet (sizes set before it
+  // existed): from their length now and the size set.
+  if (f) {
+    const span = ctx.sizesOf.get(c.id);
+    f.fitOffset = c.fit_offset_in !== null && c.fit_offset_in !== undefined ? Number(c.fit_offset_in) || 0
+      : span && span.from !== null ? fitOffsetFor(f.rows[0].mid, span.from, span.to ?? span.from) : 0;
+  }
   return f;
 }
