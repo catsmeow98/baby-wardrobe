@@ -360,16 +360,6 @@ export default async function ShoppingPage({ searchParams }: { searchParams: Pro
           </ul>
         </PremiumPreview>
       )}
-      {tab === 'orders' && parkedOnly.map((g) => (
-        // Orders that have all arrived but still have pieces waiting to go in the closet, and in-store buys likewise.
-        <section key={g.key} id={g.key === firstParked ? 'parked' : undefined} className="flex flex-col gap-2 rounded-xl border border-line bg-surface p-4">
-          <span className="flex min-w-0 flex-col">
-            {g.key !== 'store' ? <OrderTitle orderId={g.key} name={g.name} back={here}><b className="[overflow-wrap:anywhere]">{g.name}</b></OrderTitle> : <b>{g.name}</b>}
-            <span className="text-xs text-muted">{g.at ? <>Ordered <LocalTime iso={g.at} /> · </> : ''}all arrived</span>
-          </span>
-          <ParkedList inCard room={room} returnTo={here} rows={g.rows.map(parkedRow)} />
-        </section>
-      ))}
       {tab === 'orders' && (orders.length === 0 ? (parkedOnly.length > 0 ? null :
         <p className="rounded-xl border border-dashed border-line p-6 text-center text-muted">Nothing on order. Put things in the cart on Need, then Check out and Mark ordered.</p>
       ) : orders.map((o) => {
@@ -404,6 +394,17 @@ export default async function ShoppingPage({ searchParams }: { searchParams: Pro
           </section>
         );
       }))}
+      {tab === 'orders' && parkedOnly.map((g) => (
+        // Below the orders still coming: ones that have all arrived but still have pieces waiting to go in the closet,
+        // and in-store buys likewise.
+        <section key={g.key} id={g.key === firstParked ? 'parked' : undefined} className="flex flex-col gap-2 rounded-xl border border-line bg-surface p-4">
+          <span className="flex min-w-0 flex-col">
+            {g.key !== 'store' ? <OrderTitle orderId={g.key} name={g.name} back={here}><b className="[overflow-wrap:anywhere]">{g.name}</b></OrderTitle> : <b>{g.name}</b>}
+            <span className="text-xs text-muted">{g.at ? <>Ordered <LocalTime iso={g.at} /> · </> : ''}all arrived</span>
+          </span>
+          <ParkedList inCard room={room} returnTo={here} rows={g.rows.map(parkedRow)} />
+        </section>
+      ))}
 
       {tab === 'history' && ctx.plan.premium && (
         <section className="rounded-xl border border-line bg-surface px-4 py-1">
