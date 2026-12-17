@@ -18,13 +18,13 @@ export interface ChildCard {
 
 /** A pie ring of how ready a child is for the size they wear now. */
 function Ring({ pct, bg, big = false }: { pct: number; bg: string; big?: boolean }) {
-  const s = big ? 'size-16' : 'size-14';
+  const s = big ? 'size-16' : 'size-[3.25rem]';
   return (
     <span className={`relative flex ${s} shrink-0 items-center justify-center rounded-full`}
       style={{ background: `conic-gradient(#fff 0 ${pct}%, rgba(255,255,255,.25) ${pct}% 100%)` }}
       role="img" aria-label={`${pct}% of goal pieces`}>
-      <span className={`absolute inset-1.5 rounded-full ${bg}`} />
-      <b className="relative text-sm tabular-nums">{pct}%</b>
+      <span className={`absolute inset-[5px] rounded-full ${bg}`} />
+      <b className={`relative tabular-nums leading-none ${big ? 'text-sm' : 'text-[11px]'}`}>{pct}%</b>
     </span>
   );
 }
@@ -41,14 +41,16 @@ export function ChildCards({ cards }: { cards: ChildCard[] }) {
         const pct = c.goal > 0 ? Math.min(100, Math.round((c.have / c.goal) * 100)) : 0;
         const bg = toneBg(c.tone);
         const ring = c.size && c.goal > 0 ? <Ring pct={pct} bg={bg} big={one} /> : null;
-        const next = c.next && <span className="text-[11px] leading-tight opacity-90">Next <b>{c.next}</b>{c.when ? ` · ${c.when}` : ''}</span>;
+        const next = c.next && (one
+          ? <span className="text-xs opacity-90">Next <b>{c.next}</b>{c.when ? ` · ${c.when}` : ''}</span>
+          : <span className="flex flex-col text-[11px] leading-snug"><span className="opacity-75">Next</span><b className="whitespace-nowrap">{c.next}{c.when ? <span className="font-normal opacity-90"> · {c.when}</span> : null}</b></span>);
         const facts = !c.size ? (
           <Link href="/settings?s=children" className="text-xs underline">Set {c.name}’s size</Link>
         ) : (
           <>
-            <b className={`font-display leading-none ${one ? 'text-3xl' : 'text-lg'}`}>{c.size}</b>
+            <b className={`font-display leading-none ${one ? 'text-3xl' : 'text-base'}`}>{c.size}</b>
             {c.due && <span className="text-[11px] opacity-90">Due {c.due}</span>}
-            {c.goal > 0 ? <span className="text-[11px] leading-tight opacity-90">{c.have} of {c.goal} pieces</span>
+            {c.goal > 0 ? <span className="text-[11px] leading-tight opacity-85">{c.have}/{c.goal} pieces</span>
               : <Link href={`/shopping?mode=goals&kid=${c.id}`} className="text-[11px] underline">Set goals</Link>}
           </>
         );
@@ -58,11 +60,11 @@ export function ChildCards({ cards }: { cards: ChildCard[] }) {
             <span className="flex min-w-0 flex-1 flex-col gap-1"><b className="text-sm">{c.name}</b>{facts}{next}</span>
           </div>
         ) : (
-          <div key={c.id} className={`flex min-w-[calc((100%-1rem)/3)] flex-1 snap-start flex-col items-center gap-1.5 rounded-2xl px-2 py-3 text-center text-white ${bg}`}>
-            <b className="w-full truncate text-sm">{c.name}</b>
+          <div key={c.id} className={`flex min-w-[calc((100%-1rem)/3)] flex-1 snap-start flex-col items-center gap-1 rounded-2xl px-1.5 py-2.5 text-center text-white ${bg}`}>
+            <b className="w-full truncate text-[13px]">{c.name}</b>
             {ring}
             {facts}
-            {next && <span className="mt-auto w-full border-t border-white/25 pt-1.5">{next}</span>}
+            {next && <span className="mt-auto w-full border-t border-white/25 pt-1">{next}</span>}
           </div>
         );
       })}

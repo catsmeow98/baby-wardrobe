@@ -38,6 +38,13 @@ import { Initial, initialsCls } from '@/components/initial';
 
 export const metadata: Metadata = { title: 'Home' };
 
+/** "Feb" within the next 11 months, else "Feb ’28": short enough for a child card. */
+const shortMonth = (iso: string) => {
+  const d = new Date(`${iso}T00:00:00Z`);
+  const months = (d.getUTCFullYear() - new Date().getUTCFullYear()) * 12 + d.getUTCMonth() - new Date().getUTCMonth();
+  const m = d.toLocaleDateString('en-US', { month: 'short', timeZone: 'UTC' });
+  return months < 11 ? m : `${m} ’${String(d.getUTCFullYear()).slice(2)}`;
+};
 const monthOf = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', year: 'numeric', timeZone: 'UTC' });
 const cardCls = 'rounded-xl border border-line bg-surface';
 const headCls = 'text-xs font-semibold uppercase tracking-wide text-muted';
@@ -113,8 +120,9 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   // Top needs, by when they're needed (as Shop's filter): Now, the next 3 months (default), 6 months, or any time. A child
   // counts toward a size once they're in it by then; the current size starts today.
   const WHEN: [string, string, number | null][] = [['now', 'Now', 0], ['3', '3 mo', 3], ['6', '6 mo', 6], ['all', 'Any time', null]];
-  const needsHref = (w: string, k: string | null) => { const q = new URLSearchParams(); if (w !== '3') q.set('needs', w); if (k) q.set('nk', k); const x = q.toString(); return x ? `/dashboard?${x}#needs` : '/dashboard#needs'; };
-  const when = WHEN.find(([k]) => k === sp.needs) ?? WHEN[1];
+  const needsHref = (_w: string, k: string | null) => { const q = new URLSearchParams(); if (k) q.set('nk', k); const x = q.toString(); return x ? `/dashboard?${x}#needs` : '/dashboard#needs'; };
+  // Home shows what's needed now; Shopping has the later windows.
+  const when = WHEN[0];
   const today = new Date().toISOString().slice(0, 10);
   const cutoff = (() => { if (when[2] === null) return '9999-12-31'; const d = new Date(`${today}T00:00:00Z`); d.setUTCMonth(d.getUTCMonth() + when[2]); return d.toISOString().slice(0, 10); })();
   const allNeeds = bucket((p) => { const r = range(p.childId); return r.from !== null && p.size >= r.from && (h.spans.get(p.childId)?.[p.size]?.start ?? today) <= cutoff; }).all;
@@ -344,20 +352,14 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
         size: curSize ? sizeName(curSize) : null,
         have: comp?.ownedTowardGoal ?? 0, goal: comp?.goalTotal ?? 0,
         next: nextSize ? sizeName(nextSize) : null,
-        when: t?.next ? (t.next.soon ? 'any time now' : monthOf(t.next.date)) : nextSize && m[nextSize.sort_order] ? `about ${m[nextSize.sort_order]}` : null,
+        when: t?.next ? (t.next.soon ? 'any time now' : shortMonth(t.next.date)) : nextSize && m[nextSize.sort_order] ? `about ${m[nextSize.sort_order]}` : null,
         due: !kid.birth_date && kid.due_date ? monthOf(kid.due_date) : null,
       }))} />
 
       {/* Top needs: the biggest gaps, current sizes first, then next sizes. The full list is in Shopping. */}
       <section id="needs" className={`${cardCls} scroll-mt-4 px-4 pb-1 pt-3`}>
         <div className="flex items-center justify-between gap-2">
-          <h2 className={headCls}>Top needs{topNeeds.length > 0 && <span className="font-normal normal-case tracking-normal"> · {allNeeds.reduce((t, x) => t + x.remaining, 0)} to buy</span>}</h2>
-          <nav aria-label="Needed by" className="flex shrink-0 gap-0.5 rounded-full bg-line p-0.5">
-            {WHEN.map(([k, l]) => (
-              <Link key={k} href={needsHref(k, needsKid)} scroll={false} aria-current={when[0] === k ? 'true' : undefined}
-                className={`rounded-full px-2.5 py-1 text-xs font-bold ${when[0] === k ? 'bg-surface text-ink' : 'text-muted'}`}>{l}</Link>
-            ))}
-          </nav>
+          <h2 className={headCls}>Needed now{topNeeds.length > 0 && <span className="font-normal normal-case tracking-normal"> · {allNeeds.reduce((t, x) => t + x.remaining, 0)} to buy</span>}</h2>
         </div>
         {ctx.children.length > 1 && (
           <nav aria-label="Whose needs" className="mt-2 flex flex-wrap gap-1.5">
@@ -373,7 +375,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
           </nav>
         )}
         {topNeeds.length === 0 ? (
-          <p className="py-4 text-center text-sm text-muted">{!anyGoals ? 'No goals yet. Set some under Shopping → Goals, or take the goal survey there.' : `Nothing needed ${when[0] === 'now' ? 'right now' : when[0] === 'all' ? 'for your goals' : `in the ${when[1].toLowerCase()}`}.`}</p>
+          <p className="py-4 text-center text-sm text-muted">{!anyGoals ? 'No goals yet. Set some under Shopping → Goals, or take the goal survey there.' : `None needed. ${needsKid ? `${kidName(needsKid)}’s current size is covered.` : 'Everyone’s current sizes are covered.'}`}</p>
         ) : (
           <ul className="mt-1">
             {topNeeds.map((x) => {
@@ -392,7 +394,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
                 </li>
               );
             })}
-            <li className="border-t border-line py-3 text-center"><Link className="text-sm text-accent underline" href={when[0] === '3' ? '/shopping' : `/shopping?when=${when[0]}`}>See all in Shopping</Link></li>
+            <li className="border-t border-line py-3 text-center"><Link className="text-sm text-accent underline" href="/shopping?when=now">See all in Shopping</Link></li>
           </ul>
         )}
       </section>
