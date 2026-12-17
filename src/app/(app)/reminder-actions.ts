@@ -40,7 +40,7 @@ export async function answerGoalReminder(ids: string[], size: number, answer: 'l
   if (!p.success) return 'That reminder could not be found.';
   const ctx = await getContext();
   const now = new Date().toISOString();
-  let rows;
+  let rows: Record<string, string | number>[];
   if (answer === 'later') {
     const spans = await loadSizeSpans(ctx);
     const today = now.slice(0, 10);
