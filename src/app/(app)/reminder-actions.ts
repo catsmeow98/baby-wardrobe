@@ -33,3 +33,23 @@ export async function reviewedGoalReminder(formData: FormData) {
   revalidatePath('/dashboard');
   redirect('/dashboard');
 }
+
+/** The same two answers for a button on Home that refreshes in place: null when saved, else what went wrong. */
+export async function answerGoalReminder(ids: string[], size: number, answer: 'later' | 'good'): Promise<string | null> {
+  const p = input.safeParse({ ids, size });
+  if (!p.success) return 'That reminder could not be found.';
+  const ctx = await getContext();
+  const now = new Date().toISOString();
+  let rows;
+  if (answer === 'later') {
+    const spans = await loadSizeSpans(ctx);
+    const today = now.slice(0, 10);
+    rows = p.data.ids.map((id) => ({ child_id: id, size_order: p.data.size, snoozed_until: snoozeUntil(today, spans.get(id)?.[p.data.size]?.start ?? null), updated_at: now }));
+  } else {
+    rows = p.data.ids.map((id) => ({ child_id: id, size_order: p.data.size, reviewed_at: now, updated_at: now }));
+  }
+  const { error } = await ctx.supabase.from('goal_reminders').upsert(rows, { onConflict: 'child_id,size_order' });
+  if (error) return 'That could not be saved. Try again.';
+  revalidatePath('/dashboard');
+  return null;
+}

@@ -183,16 +183,15 @@ export async function copySiblingGoals(formData: FormData) {
  * keeps the size set and updates how far they run from the chart, so the question doesn't come back until they drift a
  * whole size again.
  */
-export async function answerDrift(formData: FormData) {
-  const id = z.string().uuid().safeParse(formData.get('child'));
-  const up = formData.get('answer') === 'up';
-  const backTo = safeNext(String(formData.get('back') ?? '/dashboard'), '/dashboard');
-  if (!id.success) redirect(backTo);
+export async function answerDrift(childId: string, answer: 'up' | 'stay'): Promise<{ go?: string; error?: string }> {
+  const id = z.string().uuid().safeParse(childId);
+  const up = answer === 'up';
+  if (!id.success) return { error: 'That child could not be found.' };
   const ctx = await getContext();
   const child = ctx.children.find((c) => c.id === id.data);
   const span = ctx.sizesOf.get(id.data);
   const len = child ? await lengthNow(ctx, child) : null;
-  if (!child || !span || span.from === null || !len) redirect(backTo);
+  if (!child || !span || span.from === null || !len) return { error: 'That child could not be found.' };
   const from = span.from;
   const top = span.to ?? from;
   const offset = Number(child.fit_offset_in ?? 0) || 0;
@@ -200,16 +199,17 @@ export async function answerDrift(formData: FormData) {
   if (up) {
     const to = driftedSize(len.latest, offset, top) ?? top + 1;
     const size = ctx.sizeByOrder.get(to);
-    if (!size) redirect(backTo);
+    if (!size) return { error: 'That size could not be found.' };
     update = { current_size_id: size.id, current_size_to_id: null, fit_offset_in: fitOffsetFor(len.now, to) };
   } else {
     update = { fit_offset_in: fitOffsetFor(len.now, from, top) };
   }
   const supabase = await createClient();
-  await supabase.from('children').update(update).eq('id', id.data);
+  const { error } = await supabase.from('children').update(update).eq('id', id.data);
+  if (error) return { error: 'That could not be saved. Try again.' };
   refresh();
-  if (up) redirect(`/settings?s=children&outgrown=${id.data}`);
-  redirect(backTo);
+  // Moved up: offer to sort what no longer fits, as when the size changes in Settings.
+  return up ? { go: `/settings?s=children&outgrown=${id.data}` } : {};
 }
 
 /** Changes just the child's current size (from the forecast); works out again how far they run from the chart. */

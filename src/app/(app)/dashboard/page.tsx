@@ -12,7 +12,6 @@ import { FormMessage } from '@/components/form-message';
 import { sizeName } from '@/lib/db';
 import { loadSizeMonths, nowSizeOf } from '@/lib/size-months';
 import { reminderFor, type ReminderRow } from '@/lib/goal-reminders';
-import { reviewedGoalReminder, snoozeGoalReminder } from '../reminder-actions';
 import { KEPT_STATUSES, SURVEY_SIZES, nextFrom, poolTotals, sizeProgress, transition, type GoalProgress } from '@/lib/domain';
 import { forecastFor, loadMeasurements } from '@/lib/forecast-data';
 import { TypeIcon } from '@/components/item-icon';
@@ -29,6 +28,7 @@ import { AddToCart } from '@/components/add-to-cart';
 import { CleanupOpener } from '@/components/closet-cleanup';
 import { TodoBody, TodoSheet, tapCls } from '@/components/todo';
 import { DriftQuestion } from '@/components/drift-question';
+import { GoalQuick } from '@/components/goal-quick';
 import { driftOf } from '@/lib/chart-fit-data';
 import { loadSortPrompts } from '@/lib/sort-prompts';
 import { initialOf, loadHousehold } from '@/lib/household-data';
@@ -202,13 +202,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
   const rowCls = 'border-t border-line first:border-t-0';
   /** A goal task's quick reply: Looks good (goals to look over) or Remind me later (goals to set). */
-  const Quick = ({ kid, q }: { kid: string; q: NonNullable<GoalTask['quick']> }) => (
-    <form action={q.has ? reviewedGoalReminder : snoozeGoalReminder} className="-mt-2 flex justify-end pb-2">
-      <input type="hidden" name="ids" value={kid} />
-      <input type="hidden" name="size" value={q.size} />
-      <button type="submit" className="text-xs text-muted underline">{q.has ? 'Looks good' : 'Remind me later'}</button>
-    </form>
-  );
+  const Quick = ({ kid, q }: { kid: string; q: NonNullable<GoalTask['quick']> }) => <GoalQuick kid={kid} size={q.size} has={q.has} />;
   /** One goal task, as a whole-row link (or the empty-sizes sheet). */
   const GoalTap = ({ t, body }: { t: GoalTask; body: ReactNode }) => (t.gap
     ? <GoalGapCard kids={t.gap.kids} gap={t.gap.gap} smallest={t.gap.smallest} back="/dashboard" trigger="custom" triggerCls={tapCls}>{body}</GoalGapCard>
