@@ -47,7 +47,10 @@ test('sizeSpans with chain: a picked size runs from today and the next size foll
   const months = (x: string, y: string) => (Number(y.slice(0, 4)) - Number(x.slice(0, 4))) * 12 + Number(y.slice(5, 7)) - Number(x.slice(5, 7));
   assert.equal(months(late[b].start, late[b].end), typical(b));
   assert.equal(months(late[a].start, late[a].end), typical(a));
-  // Without chain the next size goes by age alone, in the past here, so it is not tied to the picked size.
+  // Without chain the next size would go by age alone, in the past here; it is never skipped: it starts when the picked
+  // size ends, marked overdue (any time now).
   const plain = sizeSpans({ forecast: null, today: '2026-12-08', current: a, born: '2024-01-01', orders: SURVEY_SIZES });
-  assert.notEqual(plain[b].start, plain[a].end);
+  assert.equal(plain[b].start, plain[a].end);
+  assert.equal(plain[b].overdue, true);
+  assert.ok(plain[c].start >= plain[b].end);
 });

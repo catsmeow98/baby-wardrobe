@@ -18,6 +18,8 @@ export interface ChildRow { id: string; name: string; birth_date: string | null;
   due_date?: string | null;
   /** Color for their initials (migration 26). */
   color?: string | null;
+  /** How far they run from the size chart, in inches (migration 41); null = not worked out yet (0). */
+  fit_offset_in?: number | string | null;
 }
 export interface MeasurementRow { id: string; child_id: string; measured_on: string; length_in: number | string }
 export interface BrandRow { id: string; name: string; owner_id: string | null; size_offset: number | string }

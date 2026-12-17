@@ -1,5 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { DriftQuestion } from '@/components/drift-question';
+import { driftOf } from '@/lib/chart-fit-data';
 import { getContext } from '@/lib/context';
 import { FormMessage } from '@/components/form-message';
 import { NoChild } from '@/components/no-child';
@@ -36,9 +38,12 @@ export default async function ForecastPage({ searchParams }: { searchParams: Pro
 
   const measurements = await loadMeasurements(ctx, child.id);
   // Brand charts (fit ratings) are hidden for now: always the standard chart.
-  const offset = 0;
   const f = forecastFor(ctx, measurements, horizon, child);
-  const t = f ? transition(f, offset) : null;
+  // Sizes follow the child: the chart shifted by how far they run from it (transition adds it itself).
+  const offset = f?.fitOffset ?? 0;
+  const t = f ? transition(f, 0) : null;
+  const drift = await driftOf(ctx, child);
+  const span = ctx.sizesOf.get(child.id);
   const nameOf = (order: number) => {
     const s = ctx.sizeByOrder.get(order);
     return s ? sizeName(s) : '';
@@ -60,6 +65,12 @@ export default async function ForecastPage({ searchParams }: { searchParams: Pro
         </details>
       </div>
       <FormMessage error={sp.error} message={sp.ok} />
+      {drift !== null && span && span.from !== null && (
+        <section className="rounded-xl border border-hi bg-hi/25 px-4 py-2">
+          <DriftQuestion childId={child.id} name={child.name} measuresLike={nameOf(drift)} back={`/forecast?${kidQ}h=${horizon}`}
+            setTo={span.to !== null && span.to > span.from ? `${nameOf(span.from)} to ${nameOf(span.to)}` : nameOf(span.from)} />
+        </section>
+      )}
       {ctx.children.length > 1 && (
         <nav aria-label="Whose forecast" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
           {ctx.children.map((c) => (

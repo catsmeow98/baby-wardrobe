@@ -43,17 +43,22 @@ export function forecastWindows(
   const out: Record<number, SizeWindow & { season: Season }> = {};
   if (!f) return out;
   const cur = currentSize ?? Math.min(...sizes);
+  let prevEnd: string | null = null;
   for (const size of sizes) {
     if (size < cur) continue;
     const isNow = size === cur;
-    const start = isNow ? today : dateAtSize(f, 0, size);
+    let start = isNow ? today : dateAtSize(f, 0, size);
     if (!start) continue;
+    // Never skip a size: each starts no earlier than the one before ends.
+    if (prevEnd && start < prevEnd) start = prevEnd;
     const end = dateAtSize(f, 0, size + 1);
     // Past the end of the forecast the size's end is unknown: assume the typical length of the size.
     const typical = sizeWindow(0, size);
     const months = Math.max(1, typical.endAge - typical.startAge);
     const fallbackEnd = new Date(Date.UTC(yearOf(start), monthIndex(start) + months, 1)).toISOString().slice(0, 10);
-    out[size] = windowFromDates(start, end ?? fallbackEnd, isNow);
+    const until = end && end > start ? end : fallbackEnd > start ? fallbackEnd : addMonths(start, 1);
+    out[size] = windowFromDates(start, until, isNow);
+    prevEnd = until;
   }
   return out;
 }
@@ -64,6 +69,8 @@ export interface SizeSpan {
   end: string;
   /** "Now–Feb ’27", "Mar–Aug ’28", "Dec ’27–Jan ’28". */
   label: string;
+  /** The forecast put the start in the past (the child is behind the chart's pace): it starts any time now instead. */
+  overdue?: boolean;
 }
 
 const addMonths = (iso: string, n: number) => {
@@ -116,8 +123,11 @@ export function sizeSpans(o: { forecast: Forecast | null; today: string; current
     }
     if (!start || !end) continue;
     if (isNow) start = o.today;
+    // Never skip a size: each starts no earlier than the one before ends, and never in the past once one is current.
+    let overdue = false;
+    if (prevEnd && start < prevEnd) { overdue = start <= o.today; start = prevEnd; }
     if (end <= start) end = addMonths(start, 1);
-    out[s] = { start, end, label: spanLabel(start, end, isNow) };
+    out[s] = { start, end, label: spanLabel(start, end, isNow), ...(overdue ? { overdue } : {}) };
     prevEnd = end;
   }
   return out;

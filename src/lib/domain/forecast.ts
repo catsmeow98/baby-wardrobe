@@ -23,6 +23,8 @@ export interface Forecast {
   z: number;
   percentile: number;
   rows: ForecastRow[];
+  /** How far this child runs from the chart, in inches (see fitOffsetFor): added to every size lookup below. */
+  fitOffset?: number;
 }
 
 /**
@@ -156,14 +158,16 @@ export interface Transition {
 }
 
 /** The size the child is projected to wear now, and the first month the projection reaches a larger one. */
-export function transition(f: Forecast, offset = 0): Transition {
+export function transition(f: Forecast, brandOffset = 0): Transition {
+  const offset = brandOffset + (f.fitOffset ?? 0);
   const first = sizeFor(f.rows[0].mid, offset);
   const hit = f.rows.find((r) => sizeFor(r.mid, offset) > first);
   return { now: first, next: hit ? { size: sizeFor(hit.mid, offset), date: hit.date } : null, end: f.rows[f.rows.length - 1].date };
 }
 
 /** First date the projection reaches a size, or null when the forecast does not get there. */
-export function dateAtSize(f: Forecast, offset: number, size: number): string | null {
+export function dateAtSize(f: Forecast, brandOffset: number, size: number): string | null {
+  const offset = brandOffset + (f.fitOffset ?? 0);
   const hit = f.rows.find((r) => sizeFor(r.mid, offset) >= size);
   return hit ? hit.date : null;
 }

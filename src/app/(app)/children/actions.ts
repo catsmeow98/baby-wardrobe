@@ -9,6 +9,8 @@ import { safeNext } from '@/lib/auth/redirect';
 import { limitMessage } from '@/lib/plan';
 import { getContext } from '@/lib/context';
 import { MAX_AGE_MONTHS, ageMonths, lengthAt, sizeFor } from '@/lib/domain/forecast';
+import { driftedSize, fitOffsetFor } from '@/lib/domain/chart-fit';
+import { lengthNow, offsetNow } from '@/lib/chart-fit-data';
 
 const backToSettings = (error?: string): never => redirect(error ? `/settings?s=children&error=${encodeURIComponent(error)}` : '/settings?s=children');
 const back = backToSettings;
@@ -46,6 +48,12 @@ export async function createChild(formData: FormData) {
   // No size picked (the setup guide doesn't ask): start from the size their length fits, or, with no length, the size a
   // typical child their age wears. Without it the survey and goals had no size to start from.
   let sizeId = parsed.data.currentSizeId ?? null;
+  // A size picked with a length: how far they run from the chart (0 when the size came from the length).
+  let fitOffset: number | null = null;
+  if (sizeId && length !== null) {
+    const order = (await getContext()).orderOf.get(sizeId);
+    if (order !== undefined) fitOffset = fitOffsetFor(length, order);
+  }
   if (!sizeId && parsed.data.birthDate) {
     const ref = parsed.data.growthReference ?? (parsed.data.wears === 'girl' ? 'girls' : parsed.data.wears === 'boy' ? 'boys' : null);
     const age = ageMonths(parsed.data.birthDate, new Date().toISOString().slice(0, 10));
@@ -65,6 +73,7 @@ export async function createChild(formData: FormData) {
     wears: parsed.data.wears,
     due_date: parsed.data.birthDate ? null : (parsed.data.dueDate ?? null),
     color: parsed.data.color ?? null,
+    ...(fitOffset !== null ? { fit_offset_in: fitOffset } : {}),
   }).select('id').single();
   if (error) return fail(limitMessage(error) ?? 'We could not save that. Check the size and try again.');
   if (length !== null) {
@@ -97,7 +106,7 @@ export async function updateChild(formData: FormData) {
   if (!parsed.success) return back(parsed.error.issues[0].message);
   const supabase = await createClient();
   const [{ data: before }, { data: sizes }] = await Promise.all([
-    supabase.from('children').select('current_size_id').eq('id', id.data).maybeSingle(),
+    supabase.from('children').select('current_size_id, current_size_to_id').eq('id', id.data).maybeSingle(),
     supabase.from('sizes').select('id, sort_order'),
   ]);
   const orderOf = new Map(((sizes ?? []) as { id: string; sort_order: number }[]).map((s) => [s.id, s.sort_order]));
@@ -120,6 +129,13 @@ export async function updateChild(formData: FormData) {
     })
     .eq('id', id.data);
   if (error) return back('We could not save those changes. Try again.');
+  // A new size: work out again how far they run from the chart, so the forecast follows the size set.
+  if (fromO !== undefined && (before?.current_size_id !== parsed.data.currentSizeId || (before?.current_size_to_id ?? null) !== sizeTo)) {
+    const ctx = await getContext();
+    const child = ctx.allChildren.find((c) => c.id === id.data);
+    const off = child ? await offsetNow(ctx, child, fromO, sizeTo ? orderOf.get(sizeTo) ?? fromO : fromO) : null;
+    await supabase.from('children').update({ fit_offset_in: off }).eq('id', id.data);
+  }
   refresh();
   // A bigger current size usually means some clothes no longer fit: offer to tidy them (see the Account page).
   const was = before?.current_size_id ? orderOf.get(before.current_size_id) : undefined;
@@ -159,4 +175,38 @@ export async function copySiblingGoals(formData: FormData) {
   }
   refresh();
   return redirect(`/settings?s=children&gap=${to.data}&ok=${encodeURIComponent(rows.length ? `Copied ${rows.length} goal${rows.length === 1 ? '' : 's'}.` : 'Nothing to copy: those goals were already there.')}`);
+}
+
+/**
+ * The answer to "Ophelia measures like 9-12M. Has she moved up?": moved up sets the size the measurement says; still
+ * keeps the size set and updates how far they run from the chart, so the question doesn't come back until they drift a
+ * whole size again.
+ */
+export async function answerDrift(formData: FormData) {
+  const id = z.string().uuid().safeParse(formData.get('child'));
+  const up = formData.get('answer') === 'up';
+  const backTo = safeNext(String(formData.get('back') ?? '/dashboard'), '/dashboard');
+  if (!id.success) redirect(backTo);
+  const ctx = await getContext();
+  const child = ctx.children.find((c) => c.id === id.data);
+  const span = ctx.sizesOf.get(id.data);
+  const len = child ? await lengthNow(ctx, child) : null;
+  if (!child || !span || span.from === null || !len) redirect(backTo);
+  const from = span.from;
+  const top = span.to ?? from;
+  const offset = Number(child.fit_offset_in ?? 0) || 0;
+  let update: Record<string, unknown>;
+  if (up) {
+    const to = driftedSize(len.latest, offset, top) ?? top + 1;
+    const size = ctx.sizeByOrder.get(to);
+    if (!size) redirect(backTo);
+    update = { current_size_id: size.id, current_size_to_id: null, fit_offset_in: fitOffsetFor(len.now, to) };
+  } else {
+    update = { fit_offset_in: fitOffsetFor(Math.max(len.now, len.latest), from, top) };
+  }
+  const supabase = await createClient();
+  await supabase.from('children').update(update).eq('id', id.data);
+  refresh();
+  if (up) redirect(`/settings?s=children&outgrown=${id.data}`);
+  redirect(backTo);
 }

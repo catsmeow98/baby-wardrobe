@@ -11,3 +11,4 @@ export * from './windows';
 export * from './climate';
 export * from './household';
 export * from './next-fit';
+export * from './chart-fit';

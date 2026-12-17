@@ -28,6 +28,8 @@ import { Crown } from '@/components/premium';
 import { AddToCart } from '@/components/add-to-cart';
 import { CleanupOpener } from '@/components/closet-cleanup';
 import { TodoBody, TodoSheet, tapCls } from '@/components/todo';
+import { DriftQuestion } from '@/components/drift-question';
+import { driftOf } from '@/lib/chart-fit-data';
 import { loadSortPrompts } from '@/lib/sort-prompts';
 import { initialOf, loadHousehold } from '@/lib/household-data';
 import { seasonShifts, shiftSignature } from '@/lib/season-shift';
@@ -143,7 +145,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
     const hasGoals = h.goals.some((g) => g.childId === kid.id && g.size === size && g.target > 0);
     const row = ((remRows ?? []) as ReminderRow[]).find((r) => r.child_id === kid.id && r.size_order === size);
     const kind = reminderFor({ today, moveDate: date, hasGoals, goalsChanged: changedAt.get(`${kid.id}:${size}`) ?? null, row });
-    return kind ? [{ kid, size, date, has: kind === 'review' }] : [];
+    return kind ? [{ kid, size, date, has: kind === 'review', overdue: Boolean(h.spans.get(kid.id)?.[size]?.overdue) }] : [];
   });
   // Children with no goals yet: a To do each.
   const noGoals = (ctx.everyone ? ctx.children : [child]).filter((c) => !h.goals.some((g) => g.childId === c.id && g.target > 0));
@@ -152,15 +154,24 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
     <span className={initialsCls}>{ks.map((k) => <Initial key={k.id} letter={initialOf(k.name)} name={k.name} tone={ctx.toneOf.get(k.id) ?? 0} size={ks.length > 1 ? undefined : 'md'} />)}</span>
   );
   // To do: one row per kind of task (goals: one per child), most urgent first. Every row is tapped as a whole.
-  type GoalTask = { title: string; note: string; href?: string; gap?: (typeof gapGroups)[number]; quick?: { size: number; has: boolean } };
+  type GoalTask = { title: string; note: string; href?: string; gap?: (typeof gapGroups)[number]; quick?: { size: number; has: boolean }; drift?: { like: string; setTo: string } };
   const goalTasks = new Map<string, GoalTask[]>();
   const addTask = (id: string, t: GoalTask) => goalTasks.set(id, [...(goalTasks.get(id) ?? []), t]);
+  // A measurement past the size set on a child: ask first, since the answer moves their other goal tasks.
+  const drifts = await Promise.all(ctx.children.map(async (k) => [k, await driftOf(ctx, k)] as const));
+  for (const [k, d] of drifts) {
+    const span = ctx.sizesOf.get(k.id);
+    if (d === null || !span || span.from === null) continue;
+    const lab = (o: number) => ctx.sizeByOrder.get(o)?.label ?? '';
+    const setTo = span.to !== null && span.to > span.from ? `${lab(span.from)} to ${lab(span.to)}` : lab(span.from);
+    addTask(k.id, { title: `measures like ${lab(d)}`, note: `Set to ${setTo}. Moved up?`, drift: { like: lab(d), setTo } });
+  }
   for (const k of noGoals) addTask(k.id, { title: 'set goals', note: 'A few questions about laundry and seasons suggest how many of each to have', href: `/survey/start?child=${k.id}` });
   for (const x of soon) {
     const label = ctx.sizeByOrder.get(x.size)?.label ?? '';
     addTask(x.kid.id, {
       title: `${x.has ? 'look over' : 'set'} ${label} goals`,
-      note: x.date ? `Moves up around ${monthOf(x.date)}` : 'The next size up',
+      note: x.overdue ? 'Moves up any time now' : x.date ? `Moves up around ${monthOf(x.date)}` : 'The next size up',
       href: x.has ? `/shopping?mode=goals&size=${x.size}${ctx.children.length > 1 ? `&kid=${x.kid.id}` : ''}&review=1` : `/survey/start?child=${x.kid.id}&only=${x.size}`,
       quick: { size: x.size, has: x.has },
     });
@@ -288,11 +299,12 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
               const body = <TodoBody icon={icon} tone="accent" title={`${kid.name}: ${first.title}`} note={ts.length > 1 ? `${first.note} · +${ts.length - 1} more` : first.note} />;
               return (
                 <li key={`goals-${kid.id}`} className={rowCls}>
-                  {ts.length === 1 ? <GoalTap t={first} body={body} /> : (
+                  {ts.length === 1 && !first.drift ? <GoalTap t={first} body={body} /> : (
                     <TodoSheet label={`${kid.name}’s goals`} heading={`${kid.name}’s goals`} row={body}>
                       {ts.map((t, n) => (
                         <li key={n} className={rowCls}>
-                          <GoalTap t={t} body={<TodoBody icon={icon} tone="accent" title={cap(t.title)} note={t.note} />} />
+                          {t.drift ? <DriftQuestion childId={kid.id} name={kid.name} measuresLike={t.drift.like} setTo={t.drift.setTo} back="/dashboard" />
+                            : <GoalTap t={t} body={<TodoBody icon={icon} tone="accent" title={cap(t.title)} note={t.note} />} />}
                           {t.quick && <Quick kid={kid.id} q={t.quick} />}
                         </li>
                       ))}

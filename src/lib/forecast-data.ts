@@ -39,5 +39,8 @@ export async function loadBrands(ctx: Ctx): Promise<BrandView[]> {
 export function forecastFor(ctx: Ctx, measurements: Measurement[], horizon: number, child: Ctx['active'] = ctx.active): Forecast | null {
   const c = child;
   if (!c || !c.birth_date || !c.growth_reference) return null;
-  return forecast(c.growth_reference as Sex, c.birth_date, measurements, todayIso(), horizon);
+  const f = forecast(c.growth_reference as Sex, c.birth_date, measurements, todayIso(), horizon);
+  // Follow the size set on the child, not just the chart (see fitOffsetFor).
+  if (f) f.fitOffset = Number(c.fit_offset_in ?? 0) || 0;
+  return f;
 }
