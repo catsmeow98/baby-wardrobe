@@ -22,11 +22,11 @@ import { LocalTime } from '@/components/local-time';
 import { closetRoom, loadOpenOrders, loadParked } from '@/lib/orders-data';
 import { iconForType } from '@/lib/item-icons';
 import { NeedBadge } from '@/components/needs-cart';
-import { NavSelect } from '@/components/nav-select';
 import { Crown } from '@/components/premium';
 import { AddToCart } from '@/components/add-to-cart';
 import { CleanupOpener } from '@/components/closet-cleanup';
 import { TodoBody, TodoSheet, tapCls } from '@/components/todo';
+import { ChildCards } from '@/components/child-cards';
 import { DriftQuestion } from '@/components/drift-question';
 import { GoalQuick } from '@/components/goal-quick';
 import { driftOf } from '@/lib/chart-fit-data';
@@ -46,7 +46,7 @@ const box = <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="
 const camera = <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M4 8h3l2-3h6l2 3h3v11H4z" /><circle cx="12" cy="13" r="3.5" /></svg>;
 const ruler = <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M3 16 16 3l5 5L8 21zM7 12l2 2M10 9l2 2M13 6l2 2" /></svg>;
 
-export default async function HomePage({ searchParams }: { searchParams: Promise<{ trip?: string; ok?: string; error?: string; needs?: string }> }) {
+export default async function HomePage({ searchParams }: { searchParams: Promise<{ trip?: string; ok?: string; error?: string; needs?: string; nk?: string }> }) {
   const sp = await searchParams;
   const ctx = await getContext();
   if (!ctx.active) return <><SetupBanner ctx={ctx} /><NoChild /></>;
@@ -90,7 +90,9 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   }));
   // Gaps in what each child wears now (their current size range), then in their next size, added up across children
   // (each line shows each child's share by initial).
-  const source: GoalProgress[] = ctx.everyone ? h.progress : progress;
+  // Top needs: every child by default, or one picked with the child pills.
+  const needsKid = ctx.children.length > 1 && sp.nk && ctx.children.some((c) => c.id === sp.nk) ? sp.nk : null;
+  const source: GoalProgress[] = needsKid ? h.progress.filter((p) => p.childId === needsKid) : ctx.everyone || ctx.children.length > 1 ? h.progress : progress;
   type Gap = { categoryId: string; size: number; target: number; owned: number; incoming: number; remaining: number; shared: boolean; split: { id: string; n: number }[] };
   const bucket = (pick: (p: GoalProgress) => boolean) => {
     // Children in a size at the same time add up; at different times the closet covers the biggest need (see poolTotals).
@@ -109,7 +111,8 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   const anyGoals = source.some((p) => p.target > 0);
   // Top needs, by when they're needed (as Shop's filter): Now, the next 3 months (default), 6 months, or any time. A child
   // counts toward a size once they're in it by then; the current size starts today.
-  const WHEN: [string, string, number | null][] = [['now', 'Needed now', 0], ['3', 'Next 3 months', 3], ['6', 'Next 6 months', 6], ['all', 'Any time', null]];
+  const WHEN: [string, string, number | null][] = [['now', 'Now', 0], ['3', '3 mo', 3], ['6', '6 mo', 6], ['all', 'Any time', null]];
+  const needsHref = (w: string, k: string | null) => { const q = new URLSearchParams(); if (w !== '3') q.set('needs', w); if (k) q.set('nk', k); const x = q.toString(); return x ? `/dashboard?${x}#needs` : '/dashboard#needs'; };
   const when = WHEN.find(([k]) => k === sp.needs) ?? WHEN[1];
   const today = new Date().toISOString().slice(0, 10);
   const cutoff = (() => { if (when[2] === null) return '9999-12-31'; const d = new Date(`${today}T00:00:00Z`); d.setUTCMonth(d.getUTCMonth() + when[2]); return d.toISOString().slice(0, 10); })();
@@ -335,87 +338,39 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
         </section>
       )}
 
-      {ctx.everyone ? (
-        // Several children: one card, a row each.
-        <section className="flex flex-col rounded-xl bg-accent px-4 py-1 text-accent-ink">
-          {nowCards.map(({ kid, cur, f, t, curSize, comp, nextSize, months: m }) => (
-            <div key={kid.id} className="flex flex-col gap-1.5 border-t border-accent-ink/20 py-3 first:border-t-0">
-              <div className="flex items-center justify-between gap-3">
-                <span className="flex min-w-0 items-center gap-2">
-                  <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-accent-ink text-xs font-extrabold text-accent">{initialOf(kid.name)}</span>
-                  <span className="flex min-w-0 flex-col leading-tight">
-                    <b className="truncate">{kid.name} · {curSize ? sizeName(curSize) : 'no size yet'}</b>
-                    {curSize && m[cur!] && <span className="text-xs opacity-85">{!kid.birth_date && kid.due_date ? `Due ${monthOf(kid.due_date)}` : `Worn about ${m[cur!]}`}</span>}
-                  </span>
-                </span>
-                {nextSize && (
-                  <span className="shrink-0 text-right text-xs leading-tight opacity-90">Next <b className="text-sm">{sizeName(nextSize)}</b><br />{t?.next ? (t.next.soon ? 'any time now' : `around ${monthOf(t.next.date)}`) : m[nextSize.sort_order] ? `about ${m[nextSize.sort_order]}` : ''}</span>
-                )}
-              </div>
-              {!curSize ? (
-                <Link className="text-xs underline" href="/settings?s=children">Set {kid.name}&apos;s size</Link>
-              ) : comp && comp.goalTotal > 0 ? (
-                <div className="flex items-center gap-2" title={`${comp.ownedTowardGoal} of ${comp.goalTotal} goal pieces in ${sizeName(curSize)}`}>
-                  <div className="h-1.5 flex-1 rounded-full bg-accent-ink/25"><div className="h-1.5 rounded-full bg-accent-ink" style={{ width: `${Math.min(100, comp.percent ?? 0)}%` }} /></div>
-                  <span className="text-xs tabular-nums">{comp.ownedTowardGoal}/{comp.goalTotal}</span>
-                </div>
-              ) : (
-                <Link className="text-xs underline" href={`/shopping?mode=goals&kid=${kid.id}`}>Set goals for {sizeName(curSize)}</Link>
-              )}
-              {curSize && !f && kid.birth_date && <Link className="text-xs underline opacity-90" href={`/forecast?kid=${kid.id}`}>Add a measurement to see when the next size comes</Link>}
-            </div>
-          ))}
-        </section>
-      ) : (
-      <div className="contents">
-        {nowCards.map(({ kid, cur, f, t, curSize, comp, nextSize, months: m }) => (
-          <section key={kid.id} className="flex flex-col gap-3 rounded-xl bg-accent p-4 text-accent-ink">
-            {ctx.everyone && (
-              <span className="flex items-center gap-2 text-sm font-bold">
-                <span className="flex size-6 items-center justify-center rounded-full bg-accent-ink text-[11px] font-extrabold text-accent">{initialOf(kid.name)}</span>{kid.name}
-              </span>
-            )}
-            {curSize ? (
-              <>
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex flex-col">
-                    <span className="text-xs uppercase tracking-wide opacity-80">{!kid.birth_date && kid.due_date ? `Due ${monthOf(kid.due_date)}` : 'Now'}</span>
-                    <b className={`font-display ${ctx.everyone ? 'text-2xl' : 'text-3xl'}`}>{sizeName(curSize)}</b>
-                    {m[cur!] && <span className="text-sm opacity-85">Worn about {m[cur!]}</span>}
-                  </div>
-                  {nextSize && (
-                    <div className="flex flex-col text-right">
-                      <span className="text-xs uppercase tracking-wide opacity-80">Next</span>
-                      <b className="text-lg">{sizeName(nextSize)}</b>
-                      <span className="text-sm opacity-85">{t?.next ? (t.next.soon ? 'any time now' : `around ${monthOf(t.next.date)}`) : m[nextSize.sort_order] ? `about ${m[nextSize.sort_order]}` : ''}</span>
-                    </div>
-                  )}
-                </div>
-                {comp && comp.goalTotal > 0 ? (
-                  <div className="flex flex-col gap-1.5">
-                    <div className="flex justify-between text-sm"><span>{comp.ownedTowardGoal} of {comp.goalTotal} goal pieces in {sizeName(curSize)}</span><b>{comp.percent ?? 0}%</b></div>
-                    <div className="h-2 rounded-full bg-accent-ink/25"><div className="h-2 rounded-full bg-accent-ink" style={{ width: `${Math.min(100, comp.percent ?? 0)}%` }} /></div>
-                  </div>
-                ) : (
-                  <Link className="text-sm underline" href={`/shopping?mode=goals${ctx.children.length > 1 ? `&kid=${kid.id}` : ''}`}>Set goals for {sizeName(curSize)}</Link>
-                )}
-                {!f && kid.birth_date && <Link className="text-xs underline opacity-90" href={`/forecast?kid=${kid.id}`}>Add a measurement to see when the next size comes</Link>}
-              </>
-            ) : (
-              <p>No current size yet. <Link className="underline" href="/settings?s=children">Set {kid.name}&apos;s size</Link> to see fit and goals.</p>
-            )}
-          </section>
-        ))}
-      </div>
-      )}
+      <ChildCards cards={nowCards.map(({ kid, cur, t, curSize, comp, nextSize, months: m }) => ({
+        id: kid.id, name: kid.name, tone: ctx.toneOf.get(kid.id) ?? 0,
+        size: curSize ? sizeName(curSize) : null,
+        have: comp?.ownedTowardGoal ?? 0, goal: comp?.goalTotal ?? 0,
+        next: nextSize ? sizeName(nextSize) : null,
+        when: t?.next ? (t.next.soon ? 'any time now' : monthOf(t.next.date)) : nextSize && m[nextSize.sort_order] ? `about ${m[nextSize.sort_order]}` : null,
+        due: !kid.birth_date && kid.due_date ? monthOf(kid.due_date) : null,
+      }))} />
 
       {/* Top needs: the biggest gaps, current sizes first, then next sizes. The full list is in Shopping. */}
-      <section className={`${cardCls} px-4 pb-1 pt-3`}>
-        <div className="flex items-baseline justify-between">
-          <h2 className={headCls}>Top needs</h2>
-          <NavSelect label="Needed by" value={when[0]} base="3" options={WHEN.map(([k, l]) => ({ value: k, label: l, href: k === '3' ? '/dashboard' : `/dashboard?needs=${k}` }))} />
+      <section id="needs" className={`${cardCls} scroll-mt-4 px-4 pb-1 pt-3`}>
+        <div className="flex items-center justify-between gap-2">
+          <h2 className={headCls}>Top needs{topNeeds.length > 0 && <span className="font-normal normal-case tracking-normal"> · {allNeeds.reduce((t, x) => t + x.remaining, 0)} to buy</span>}</h2>
+          <nav aria-label="Needed by" className="flex shrink-0 gap-0.5 rounded-full bg-line p-0.5">
+            {WHEN.map(([k, l]) => (
+              <Link key={k} href={needsHref(k, needsKid)} scroll={false} aria-current={when[0] === k ? 'true' : undefined}
+                className={`rounded-full px-2.5 py-1 text-xs font-bold ${when[0] === k ? 'bg-surface text-ink' : 'text-muted'}`}>{l}</Link>
+            ))}
+          </nav>
         </div>
-        {topNeeds.length > 0 && <p className="text-xs text-muted">{allNeeds.reduce((t, x) => t + x.remaining, 0)} to buy</p>}
+        {ctx.children.length > 1 && (
+          <nav aria-label="Whose needs" className="mt-2 flex flex-wrap gap-1.5">
+            {[{ id: null as string | null, name: 'All' }, ...ctx.children.map((c) => ({ id: c.id as string | null, name: c.name }))].map((c) => {
+              const on = needsKid === c.id;
+              return (
+                <Link key={c.id ?? 'all'} href={needsHref(when[0], c.id)} scroll={false} aria-current={on ? 'true' : undefined}
+                  className={`flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-bold ${on ? 'bg-accent text-accent-ink' : 'border border-line bg-surface'}`}>
+                  {c.id && <Initial letter={initialOf(c.name)} name={c.name} tone={ctx.toneOf.get(c.id) ?? 0} />}{c.name}
+                </Link>
+              );
+            })}
+          </nav>
+        )}
         {topNeeds.length === 0 ? (
           <p className="py-4 text-center text-sm text-muted">{!anyGoals ? 'No goals yet. Set some under Shopping → Goals, or take the goal survey there.' : `Nothing needed ${when[0] === 'now' ? 'right now' : when[0] === 'all' ? 'for your goals' : `in the ${when[1].toLowerCase()}`}.`}</p>
         ) : (

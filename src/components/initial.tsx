@@ -42,3 +42,6 @@ export const initialsCls = 'inline-flex shrink-0 -space-x-0.5';
 export function Swatch({ tone }: { tone: string }) {
   return <span aria-hidden="true" className={`inline-block size-5 rounded-full ring-2 ring-surface ${TONES[toneKey(tone)]}`} />;
 }
+
+/** A child's color as a solid background (white text reads on every one), e.g. for their card on Home. */
+export const toneBg = (tone: number | string | null | undefined): string => TONES[toneKey(tone)];
