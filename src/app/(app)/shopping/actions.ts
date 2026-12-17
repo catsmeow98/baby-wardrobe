@@ -248,10 +248,11 @@ export async function closetPieces(categoryId: unknown, sizeId: unknown): Promis
 
 /**
  * "Bought & received" for the in-store cart: each line goes on the shopping list as ordered and received at once, all in one
- * trip, so the pieces are in the closet (as placeholders) and can get photos and details together. Returns the lines saved
+ * trip, so the pieces are in the closet (as placeholders) and can get photos and details together. later: none go in the
+ * closet yet; they wait under Received, not in closet. Returns the lines saved
  * and the trip.
  */
-export async function receiveCart(lines: unknown, name?: unknown): Promise<{ saved: string[]; trip: string | null; error?: string; parked?: string }> {
+export async function receiveCart(lines: unknown, name?: unknown, later?: unknown): Promise<{ saved: string[]; trip: string | null; error?: string; parked?: string; now?: number; waiting?: number }> {
   const parsed = z.array(cartLineSchema).min(1).max(100).safeParse(lines);
   if (!parsed.success) return { saved: [], trip: null, error: 'The cart could not be read. Try again.' };
   const ctx = await getContext();
@@ -261,7 +262,8 @@ export async function receiveCart(lines: unknown, name?: unknown): Promise<{ sav
   const saved: string[] = [];
   // Free plan: what fits goes in the closet, the rest is received to add later.
   const usable = parsed.data.filter((l) => known.has(l.sizeId) && ctx.catById.has(l.categoryId));
-  const fits = fitInRoom(usable.map((l) => l.qty), await closetRoom(ctx));
+  // Don't add to closet yet: everything is received and waits.
+  const fits = later === true ? usable.map(() => 0) : fitInRoom(usable.map((l) => l.qty), await closetRoom(ctx));
   let parkedN = 0;
   let nowN = 0;
   for (const [n, l] of usable.entries()) {
@@ -291,8 +293,8 @@ export async function receiveCart(lines: unknown, name?: unknown): Promise<{ sav
   const done = nowN ? trip : null; // nothing went in the closet: no trip to add photos for
   const parkedNote = parkedN ? `${parkedN} piece${parkedN === 1 ? '' : 's'} didn't fit in the closet on the free plan. They're under Orders → Received, not in closet, ready to add when there's room.` : undefined;
   return saved.length === parsed.data.length
-    ? { saved, trip: done, parked: parkedNote }
-    : { saved, trip: done, parked: parkedNote, error: `${saved.length} of ${parsed.data.length} cart lines were saved. The rest are still in the cart; try again.` };
+    ? { saved, trip: done, parked: parkedNote, now: nowN, waiting: parkedN }
+    : { saved, trip: done, parked: parkedNote, now: nowN, waiting: parkedN, error: `${saved.length} of ${parsed.data.length} cart lines were saved. The rest are still in the cart; try again.` };
 }
 
 /**

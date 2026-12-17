@@ -4,21 +4,24 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { ItemIcon } from '@/components/item-icon';
 import { Crown, PremiumLock } from '@/components/premium';
-import { btnCls } from '@/components/ui';
+import { btnCls, btnGhostCls } from '@/components/ui';
 import { addParked } from '@/app/(app)/shopping/actions';
 import { FREE_LIMITS } from '@/lib/plan';
+import { ReceiveChoice, afterReceive, receiveButton, type ReceiveMode } from '@/components/receive-choice';
 
 export interface ParkedRow { item: string; typeName: string; sizeLabel: string; icon: string; parked: number }
 
 /**
  * Received, not in closet: pieces marked received but added later (no room on the free plan, or no time for photos then).
- * Choose how many of each go in now; they go in as one trip, then the page offers photos for it.
+ * Choose how many of each go in now, then photos & details now or later; they go in as one trip.
  */
 export function ParkedList({ rows, room, returnTo, inCard = false }: { rows: ParkedRow[]; room: number | null; returnTo: string; /** Inside an order's card: no frame of its own. */ inCard?: boolean }) {
   const router = useRouter();
   const [qty, setQty] = useState<Record<string, number>>({});
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [choosing, setChoosing] = useState(false);
+  const [mode, setMode] = useState<ReceiveMode>('photos');
   // What fits goes in first, in list order.
   const fit: Record<string, number> = {};
   let left = room ?? Number.POSITIVE_INFINITY;
@@ -35,12 +38,8 @@ export function ParkedList({ rows, room, returnTo, inCard = false }: { rows: Par
     try {
       const res = await addParked(rows.filter((r) => q(r) > 0).map((r) => ({ item: r.item, qty: q(r) })));
       if (res.error) setError(res.error);
-      if (res.trip) {
-        const url = new URL(returnTo, window.location.origin);
-        url.searchParams.set('trip', res.trip);
-        url.searchParams.delete('ok');
-        router.push(url.pathname + url.search);
-      } else router.refresh();
+      if (res.trip) router.push(afterReceive(mode, returnTo, res.trip, total, 0));
+      else router.refresh();
     } catch {
       setError('Could not reach the server. Try again.');
     }
@@ -76,9 +75,21 @@ export function ParkedList({ rows, room, returnTo, inCard = false }: { rows: Par
           {room !== null && room < all && <p className="text-xs text-muted">Room for {room} more on the free plan. Premium has no limit.</p>}
           {over && <p role="alert" className="text-sm text-bad">Only {room} fit in the closet on the free plan.</p>}
           {error && <p role="alert" className="text-sm text-bad">{error}</p>}
-          <button type="button" className={`${btnCls} w-full justify-center`} disabled={saving || total === 0 || over} onClick={add}>
-            {saving ? 'Adding…' : `Add ${total} to the closet`}
-          </button>
+          {choosing ? (
+            <>
+              <ReceiveChoice total={total} room={null} mode={mode} onMode={setMode} allowLater={false} />
+              <div className="flex gap-2">
+                <button type="button" className={btnGhostCls} onClick={() => setChoosing(false)}>Back</button>
+                <button type="button" className={`${btnCls} flex-1 justify-center`} disabled={saving || total === 0 || over} onClick={add}>
+                  {saving ? 'Adding…' : receiveButton(mode, total, null)}
+                </button>
+              </div>
+            </>
+          ) : (
+            <button type="button" className={`${btnCls} w-full justify-center`} disabled={total === 0 || over} onClick={() => setChoosing(true)}>
+              {`Add ${total} to the closet`}
+            </button>
+          )}
         </>
       )}
     </section>

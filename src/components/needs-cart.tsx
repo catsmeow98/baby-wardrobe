@@ -12,6 +12,7 @@ import { btnCls, btnGhostCls, inputCls } from '@/components/ui';
 import { MAX_IN_CART, cartKey, cartLines, cartPieces, cartStorageKey, leftToFind, mergeCarts, parseCart, setInCart, type Cart } from '@/lib/cart';
 import Link from 'next/link';
 import { closetPieces, markCartBought, receiveCart, type ClosetPiece } from '@/app/(app)/shopping/actions';
+import { ReceiveChoice, afterReceive, defaultMode, receiveButton, type ReceiveMode } from '@/components/receive-choice';
 
 /** One need: an item type in a size, with its goal and what is owned and coming. */
 export interface NeedsListRow {
@@ -148,6 +149,8 @@ export function NeedsCart({ childId, legacyIds = [], list, types, sizeLabels, mo
   const [saving, setSaving] = useState(false);
   // The name for this shopping trip or order (empty: the date and time).
   const [tripName, setTripName] = useState('');
+  /** Bought & received, step 2: what to do with them. */
+  const [receiving, setReceiving] = useState<ReceiveMode | null>(null);
   const [message, setMessage] = useState<{ text: string; bad: boolean } | null>(null);
 
   // Read the stored cart after the first render (the server cannot see it), and keep it saved on every change.
@@ -206,18 +209,16 @@ export function NeedsCart({ childId, legacyIds = [], list, types, sizeLabels, mo
     }
   }
 
-  /** In the store: bought and in hand. Into the closet now (as one trip), then straight on to add photos. */
-  async function received() {
+  /** In the store: bought and in hand. Step 2 chose: photos now, into the closet without them, or not yet. */
+  async function received(mode: ReceiveMode) {
     setSaving(true);
     setMessage(null);
     try {
-      const res = await receiveCart(lines, tripName.trim() || defaultOrderName());
+      const res = await receiveCart(lines, tripName.trim() || defaultOrderName(), mode === 'later');
       if (res.saved.length) setCart((c) => res.saved.reduce((acc, k) => setInCart(acc, k, 0), c));
       if (res.error) setMessage({ text: res.error, bad: true });
-      else { setShowCart(false); setTripName(''); }
-      const ok = res.parked ? `&ok=${encodeURIComponent(res.parked)}` : '';
-      if (res.trip) router.push(`/shopping?trip=${res.trip}${ok}`);
-      else if (res.parked) router.push(`/shopping?tab=orders${ok}`);
+      else { setShowCart(false); setTripName(''); setReceiving(null); }
+      if (res.saved.length) router.push(afterReceive(mode, res.waiting && !res.now ? '/shopping?tab=orders' : '/shopping', res.trip, res.now ?? 0, res.waiting ?? 0));
       else router.refresh();
     } catch {
       setMessage({ text: 'Could not reach the server. Your cart is still here; try again when you have signal.', bad: true });
@@ -645,7 +646,7 @@ export function NeedsCart({ childId, legacyIds = [], list, types, sizeLabels, mo
 
       {/* The whole cart. */}
       {showCart && (
-        <Sheet onClose={() => setShowCart(false)} label="Cart">
+        <Sheet onClose={() => { setShowCart(false); setReceiving(null); }} label="Cart">
           <h2 className="font-display text-lg font-bold">Cart · {pieces} piece{pieces === 1 ? '' : 's'}</h2>
           <ul className="max-h-[45vh] overflow-y-auto">
             {lines.map((l) => {
@@ -671,12 +672,22 @@ export function NeedsCart({ childId, legacyIds = [], list, types, sizeLabels, mo
               <label className="flex flex-col gap-1 text-sm font-medium">Name (optional)
                 <input className={inputCls} value={tripName} maxLength={80} placeholder={defaultOrderName()} onChange={(e) => setTripName(e.target.value)} />
               </label>
-              {room !== null && pieces > room && (
-                <p className="rounded-xl bg-hi/30 px-3 py-2 text-sm">Room for {room} of {pieces} pieces on the free plan. {room ? `${room} go in the closet now; the` : 'The'} rest are received and wait under Orders → Received, not in closet, until there&apos;s room. <span className="text-muted">Premium has no limit.</span></p>
+              {receiving ? (
+                <>
+                  <p className="text-sm font-bold">{pieces} piece{pieces === 1 ? '' : 's'} bought. What would you like to do with them?</p>
+                  <ReceiveChoice total={pieces} room={room} mode={receiving} onMode={setReceiving} />
+                  <div className="flex gap-2">
+                    <button type="button" className={btnGhostCls} onClick={() => setReceiving(null)}>Back</button>
+                    <button type="button" className={`${btnCls} flex-1 justify-center`} disabled={saving} onClick={() => received(receiving)}>{saving ? 'Saving…' : receiveButton(receiving, pieces, room)}</button>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <button type="button" className={btnCls} disabled={saving} onClick={() => setReceiving(defaultMode(room))}>Bought & received</button>
+                  <p className="text-xs text-muted">Bought and in hand: next, add them to the closet now or later, as one shopping trip.</p>
+                  <button type="button" className={btnGhostCls} disabled={saving} onClick={bought}>Mark ordered (not here yet)</button>
+                </>
               )}
-              <button type="button" className={btnCls} disabled={saving} onClick={received}>{saving ? 'Saving…' : 'Bought & received'}</button>
-              <p className="text-xs text-muted">Puts these in your closet now as one shopping trip, then offers to add photos and details.</p>
-              <button type="button" className={btnGhostCls} disabled={saving} onClick={bought}>Mark ordered (not here yet)</button>
               <div className="flex justify-between">
                 <button type="button" className="text-sm text-bad underline" onClick={clearCart}>Clear cart</button>
                 <button type="button" className={btnGhostCls} onClick={() => setShowCart(false)}>Close</button>
