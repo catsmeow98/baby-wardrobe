@@ -18,7 +18,7 @@ import { TypeIcon } from '@/components/item-icon';
 import { TripCard } from '@/components/trip-card';
 import { loadTrips } from '@/lib/trips-data';
 import { ReceiveOrder } from '@/components/receive-order';
-import { LocalTime } from '@/components/local-time';
+import { LocalDay } from '@/components/local-time';
 import { closetRoom, loadOpenOrders, loadParked } from '@/lib/orders-data';
 import { iconForType } from '@/lib/item-icons';
 import { NeedBadge } from '@/components/needs-cart';
@@ -44,6 +44,7 @@ const headCls = 'text-xs font-semibold uppercase tracking-wide text-muted';
 
 const box = <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M3 7l9-4 9 4-9 4zM3 7v10l9 4 9-4V7M12 11v10" /></svg>;
 const camera = <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M4 8h3l2-3h6l2 3h3v11H4z" /><circle cx="12" cy="13" r="3.5" /></svg>;
+const truck = <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M2 6h12v10H2zM14 10h4l3 3v3h-7" /><circle cx="6" cy="18" r="1.8" /><circle cx="17" cy="18" r="1.8" /></svg>;
 const ruler = <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M3 16 16 3l5 5L8 21zM7 12l2 2M10 9l2 2M13 6l2 2" /></svg>;
 
 export default async function HomePage({ searchParams }: { searchParams: Promise<{ trip?: string; ok?: string; error?: string; needs?: string; nk?: string }> }) {
@@ -275,7 +276,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
                       const z = ctx.sizeById.get(l.sizeId);
                       return { item: l.item, typeName: typeName(l.categoryId), sizeLabel: z ? sizeName(z) : '', icon: iconForType(ctx.catById.get(l.categoryId)), outstanding: l.ordered - l.received };
                     })}>
-                    <TodoBody icon={box} tone="warn" title={o.name} note={<>Ordered <LocalTime iso={o.orderedAt} /> · {o.outstanding} piece{o.outstanding === 1 ? '' : 's'} on the way</>} />
+                    <TodoBody icon={truck} tone="warn" title={o.name} note={<>Ordered <LocalDay iso={o.orderedAt} /> · {o.outstanding} piece{o.outstanding === 1 ? '' : 's'} on the way</>} />
                   </ReceiveOrder>
                 </li>
               );
@@ -286,7 +287,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
               return (
                 <li className={rowCls}>
                   <Link href="/shopping?tab=orders" className={tapCls}>
-                    <TodoBody icon={box} tone="warn" title={`${orders.length} orders on the way`} note={<>{n} piece{n === 1 ? '' : 's'} · oldest ordered <LocalTime iso={oldest.orderedAt} /></>} />
+                    <TodoBody icon={truck} tone="warn" title={`${orders.length} orders on the way`} note={<>{n} piece{n === 1 ? '' : 's'} · oldest ordered <LocalDay iso={oldest.orderedAt} /></>} />
                   </Link>
                 </li>
               );

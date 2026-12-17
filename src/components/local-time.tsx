@@ -12,3 +12,16 @@ export function LocalTime({ iso }: { iso: string }) {
   }, [iso]);
   return <time dateTime={iso}>{text}</time>;
 }
+
+/** A short day in the viewer's time zone: "today", "yesterday", or "Dec 9". */
+export function LocalDay({ iso }: { iso: string }) {
+  const [text, setText] = useState(iso.slice(5, 10));
+  useEffect(() => {
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return;
+    const day = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+    const ago = Math.round((day(new Date()) - day(d)) / 86400000);
+    setText(ago === 0 ? 'today' : ago === 1 ? 'yesterday' : new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' }).format(d));
+  }, [iso]);
+  return <time dateTime={iso}>{text}</time>;
+}
