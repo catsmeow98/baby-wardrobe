@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { DriftQuestion } from '@/components/drift-question';
 import { PopupSheet } from '@/components/popup-sheet';
+import { sizeRuns } from '@/lib/size-runs';
 import { setChildSize } from '../children/actions';
 import { driftOf } from '@/lib/chart-fit-data';
 import { getContext } from '@/lib/context';
@@ -115,7 +116,6 @@ export default async function ForecastPage({ searchParams }: { searchParams: Pro
           <span className="flex flex-col">
             <span className="text-xs uppercase tracking-wide opacity-80">Now</span>
             <b className="font-display text-3xl">{curFrom !== null ? (curTo !== null && curTo > curFrom ? `${nameOf(curFrom)}–${nameOf(curTo)}` : nameOf(curFrom)) : nameOf(t.now)}</b>
-            <span className="text-sm opacity-85">{ordinal(f.percentile)} percentile length</span>
           </span>
           <span className="flex flex-col text-right">
             <span className="text-xs uppercase tracking-wide opacity-80">Next</span>
@@ -149,19 +149,75 @@ export default async function ForecastPage({ searchParams }: { searchParams: Pro
         </p>
       )}
 
-      {f && t && (
-        <section className={`${cardCls} flex flex-col gap-3 p-4`}>
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="flex flex-col">
-              <span className="text-sm font-bold">{offset ? `Sizes adjusted for ${child.name}` : 'Standard US chart'}</span>
-              {offset !== 0 && <span className="text-xs text-muted">{child.name} wears {offset > 0 ? 'a smaller' : 'a bigger'} size than the standard chart for {child.name}’s length (about {Math.abs(offset).toFixed(1)} in), so the size lines are moved to match.</span>}
-            </span>
-            <div className="flex gap-1.5" role="group" aria-label="Months ahead">
-              {HORIZONS.map((h) => (
-                <Link key={h} href={href(h)} aria-current={h === horizon ? 'true' : undefined} className={chip(h === horizon)}>{h}m</Link>
-              ))}
+      {f && t && (() => {
+        // Sizes ahead: one bar per size across the months, in the child's color (the size worn now solid, the next one
+        // lighter, later ones faint). Never below the size set on the child.
+        const floor = curTo ?? curFrom ?? -1;
+        const runs = sizeRuns(f.rows.map((r) => Math.max(sizeFor(r.mid, offset), floor)));
+        const color = toneHex(ctx.toneOf.get(child.id));
+        const ticks = [f.rows[0], f.rows[Math.floor((f.rows.length - 1) / 2)], f.rows[f.rows.length - 1]];
+        return (
+          <section className={`${cardCls} flex flex-col gap-2 p-4`}>
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-xs font-semibold uppercase tracking-wide text-muted">Sizes ahead</h2>
+              <div className="flex gap-1.5" role="group" aria-label="Months ahead">
+                {HORIZONS.map((h) => (
+                  <Link key={h} href={href(h)} aria-current={h === horizon ? 'true' : undefined} className={chip(h === horizon)}>{h}m</Link>
+                ))}
+              </div>
             </div>
+            <ul className="flex flex-col gap-1.5">
+              {runs.map((r, i) => (
+                <li key={r.size} className="grid grid-cols-[4.5rem_minmax(0,1fr)] items-center gap-2">
+                  <b className="text-sm" style={i === 0 ? { color } : undefined}>{nameOf(r.size)}</b>
+                  <span className="relative h-6 rounded-md bg-line/60" aria-label={`${nameOf(r.size)}: ${monYY(f.rows[Math.min(f.rows.length - 1, Math.floor(r.from * f.rows.length))].date)} to ${monYY(f.rows[Math.max(0, Math.ceil(r.to * f.rows.length) - 1)].date)}`} role="img">
+                    <span className="absolute inset-y-0 rounded-md" style={{ left: `${r.from * 100}%`, width: `${Math.max(2, (r.to - r.from) * 100)}%`, background: color, opacity: i === 0 ? 1 : i === 1 ? 0.45 : 0.18 }} />
+                  </span>
+                </li>
+              ))}
+            </ul>
+            <div className="grid grid-cols-[4.5rem_minmax(0,1fr)] gap-2 text-[11px] text-muted">
+              <span />
+              <span className="flex justify-between">{ticks.map((r, i) => <span key={i}>{i === 0 ? 'Now' : monYY(r.date)}</span>)}</span>
+            </div>
+            {offset !== 0 && <p className="text-xs text-muted">Adjusted for {child.name}, who wears {offset > 0 ? 'a smaller' : 'a bigger'} size than the standard chart.</p>}
+          </section>
+        );
+      })()}
+
+      <section className={`${cardCls} flex flex-col gap-2 px-4 pb-3 pt-3`}>
+        <div className="flex items-center justify-between">
+          <h2 className="text-xs font-semibold uppercase tracking-wide text-muted">Measurements</h2>
+          {measurements.length > 1 && <AllMeasurements items={measurements.map((m) => ({ id: m.id, date: m.date, lengthIn: m.lengthIn }))} childId={child.id} onDelete={deleteMeasurement} />}
+        </div>
+        {latest ? (
+          <div className="flex min-h-12 items-center justify-between gap-3 border-t border-line">
+            <span className="flex flex-col"><b className="tabular-nums">Last measured {latest.lengthIn} in</b><span className="text-xs text-muted">{day(latest.date)}</span></span>
+            <form action={deleteMeasurement}>
+              <input type="hidden" name="id" value={latest.id} />
+              <input type="hidden" name="childId" value={child.id} />
+              <button className="text-sm text-bad underline" type="submit">Delete</button>
+            </form>
           </div>
+        ) : <p className="text-sm text-muted">No measurements yet. Add one to see the forecast.</p>}
+        <details className="group">
+          <summary className={`${btnGhostCls} w-full cursor-pointer list-none justify-center group-open:hidden [&::-webkit-details-marker]:hidden`}>+ Add a measurement</summary>
+          <form action={addMeasurement} className="flex flex-wrap items-end gap-2 pt-1">
+            <input type="hidden" name="childId" value={child.id} />
+            <label className={labelCls}>Date<input className={inputCls} type="date" name="date" defaultValue={todayIso()} max={todayIso()} required /></label>
+            <label className={labelCls}>Length (inches)<input className={`${inputCls} w-28`} type="number" name="length" min={10} max={60} step="0.25" inputMode="decimal" required /></label>
+            <button className={btnCls} type="submit">Add</button>
+          </form>
+        </details>
+      </section>
+
+      {f && t && (
+        <details className={`${cardCls} group px-4`}>
+          <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 [&::-webkit-details-marker]:hidden">
+            <span className="flex flex-col"><b className="text-sm">Growth chart</b><span className="text-xs text-muted">{ordinal(f.percentile)} percentile length · size lines{offset ? ` adjusted by ${Math.abs(offset).toFixed(1)} in` : ''}</span></span>
+            <span aria-hidden="true" className="text-2xl font-light leading-none text-muted transition-transform group-open:rotate-90">›</span>
+          </summary>
+          <div className="flex flex-col gap-3 pb-4">
           <ForecastChart f={f} sex={child.growth_reference as Sex} offset={offset} color={toneHex(ctx.toneOf.get(child.id))} sizeNames={Object.fromEntries(Array.from({ length: 16 }, (_, i) => [i, nameOf(i)]))} />
           <details className="text-sm">
             <summary className="cursor-pointer font-bold text-accent">How to read this</summary>
@@ -176,34 +232,9 @@ export default async function ForecastPage({ searchParams }: { searchParams: Pro
               {f.rows[f.rows.length - 1].age >= MAX_AGE_MONTHS - 0.01 && <p>The growth reference ends at {MAX_AGE_MONTHS} months, so the forecast stops there.</p>}
             </div>
           </details>
-        </section>
-      )}
-
-      <section className={`${cardCls} flex flex-col gap-2 px-4 pb-3 pt-3`}>
-        <div className="flex items-center justify-between">
-          <h2 className="text-xs font-semibold uppercase tracking-wide text-muted">Measurements</h2>
-          {measurements.length > 1 && <AllMeasurements items={measurements.map((m) => ({ id: m.id, date: m.date, lengthIn: m.lengthIn }))} childId={child.id} onDelete={deleteMeasurement} />}
-        </div>
-        {latest ? (
-          <div className="flex min-h-12 items-center justify-between gap-3 border-t border-line">
-            <span>{day(latest.date)} <b className="ml-1 tabular-nums">{latest.lengthIn} in</b></span>
-            <form action={deleteMeasurement}>
-              <input type="hidden" name="id" value={latest.id} />
-              <input type="hidden" name="childId" value={child.id} />
-              <button className="text-sm text-bad underline" type="submit">Delete</button>
-            </form>
           </div>
-        ) : <p className="text-sm text-muted">No measurements yet. Add one to see a forecast; the latest two are used.</p>}
-        <details className="group">
-          <summary className={`${btnCls} w-full cursor-pointer list-none justify-center group-open:hidden [&::-webkit-details-marker]:hidden`}>+ Add a measurement</summary>
-          <form action={addMeasurement} className="flex flex-wrap items-end gap-2 pt-1">
-            <input type="hidden" name="childId" value={child.id} />
-            <label className={labelCls}>Date<input className={inputCls} type="date" name="date" defaultValue={todayIso()} max={todayIso()} required /></label>
-            <label className={labelCls}>Length (inches)<input className={`${inputCls} w-28`} type="number" name="length" min={10} max={60} step="0.25" inputMode="decimal" required /></label>
-            <button className={btnCls} type="submit">Add</button>
-          </form>
         </details>
-      </section>
+      )}
 
       <section className={`${cardCls} px-4`}>
         {f && (
@@ -231,7 +262,7 @@ export default async function ForecastPage({ searchParams }: { searchParams: Pro
         )}
       </section>
       <p className="text-xs text-muted">
-        An estimate from the WHO growth standard and Carter&apos;s size chart, not a prediction. Children change percentiles and brands size differently, so check fit before buying ahead.
+        An estimate from the WHO growth standard and Carter&apos;s size chart. Check fit before buying ahead.
       </p>
     </>
   );
