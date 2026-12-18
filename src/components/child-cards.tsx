@@ -56,7 +56,7 @@ export function ChildCards({ cards }: { cards: ChildCard[] }) {
           const face = 'flex h-full flex-col rounded-2xl [backface-visibility:hidden]';
           const narrow = !one;
           const line = (label: string, body: ReactNode, rule: string) => narrow
-            ? <span className="mt-auto flex w-full flex-col border-t pt-1 text-[11px] leading-snug" style={{ borderColor: rule }}><span className="opacity-75">{label}</span><b className="whitespace-nowrap">{body}</b></span>
+            ? <span className="mt-auto flex w-full flex-col border-t pt-1 text-[11px] leading-snug" style={{ borderColor: rule }}><span className="opacity-75">{label}</span><b className="[text-wrap:balance]">{body}</b></span>
             : <span className="text-xs">{label} <b>{body}</b></span>;
           const front = (
             <div className={`${face} ${narrow ? 'items-center gap-1 px-1.5 py-2.5 text-center' : 'flex-row items-center gap-4 p-4'} text-white`} style={{ background: c.color }}>
