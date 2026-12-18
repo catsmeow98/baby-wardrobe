@@ -34,7 +34,7 @@ import { loadSortPrompts } from '@/lib/sort-prompts';
 import { initialOf, loadHousehold } from '@/lib/household-data';
 import { seasonShifts, shiftSignature } from '@/lib/season-shift';
 import { dismissSeasonShift } from '../survey/actions';
-import { Initial, initialsCls, kidChipOn } from '@/components/initial';
+import { Initial, initialsCls, kidChipOn, toneHex } from '@/components/initial';
 
 export const metadata: Metadata = { title: 'Home' };
 
@@ -271,6 +271,16 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
         <KeepChildForm prompt back="/dashboard" kids={ctx.allChildren} keptId={ctx.allChildren[0].id} />
       )}
 
+      <ChildCards cards={nowCards.map(({ kid, cur, t, curSize, comp, nextSize, months: m }) => ({
+        id: kid.id, name: kid.name, color: toneHex(ctx.toneOf.get(kid.id) ?? 0),
+        size: curSize ? sizeName(curSize) : null,
+        have: comp?.ownedTowardGoal ?? 0, goal: comp?.goalTotal ?? 0,
+        next: nextSize ? sizeName(nextSize) : null,
+        when: t?.next ? (t.next.soon ? 'any time now' : shortMonth(t.next.date)) : nextSize && m[nextSize.sort_order] ? `about ${m[nextSize.sort_order]}` : null,
+        ...(() => { const np = nextSize ? sizeProgress(h.progress, kid.id, nextSize.sort_order) : null; return { nextHave: np?.ownedTowardGoal ?? 0, nextGoal: np?.goalTotal ?? 0 }; })(),
+        due: !kid.birth_date && kid.due_date ? monthOf(kid.due_date) : null,
+      }))} />
+
       {todo > 0 && (
         <section className={`${cardCls} px-4 pb-1 pt-3`}>
           <h2 className={headCls}>To do</h2>
@@ -347,14 +357,6 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
         </section>
       )}
 
-      <ChildCards cards={nowCards.map(({ kid, cur, t, curSize, comp, nextSize, months: m }) => ({
-        id: kid.id, name: kid.name, tone: ctx.toneOf.get(kid.id) ?? 0,
-        size: curSize ? sizeName(curSize) : null,
-        have: comp?.ownedTowardGoal ?? 0, goal: comp?.goalTotal ?? 0,
-        next: nextSize ? sizeName(nextSize) : null,
-        when: t?.next ? (t.next.soon ? 'any time now' : shortMonth(t.next.date)) : nextSize && m[nextSize.sort_order] ? `about ${m[nextSize.sort_order]}` : null,
-        due: !kid.birth_date && kid.due_date ? monthOf(kid.due_date) : null,
-      }))} />
 
       {/* Top needs: the biggest gaps, current sizes first, then next sizes. The full list is in Shopping. */}
       <section id="needs" className={`${cardCls} scroll-mt-4 px-4 pb-1 pt-3`}>
