@@ -6,7 +6,7 @@ import { btnCls, inputCls, labelCls } from '@/components/ui';
 
 export const metadata: Metadata = { title: 'Choose a new password' };
 
-// Reached from the emailed link through /auth/callback, which signs the user in with a one-time code first.
+// Reached from the emailed link through /auth/confirm (any browser) or /auth/callback, which sign the user in first.
 export default async function ResetPasswordPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   const { error } = await searchParams;
   return (

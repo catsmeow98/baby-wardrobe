@@ -70,7 +70,8 @@ export async function updatePassword(formData: FormData) {
   const supabase = await createClient();
   const { error } = await supabase.auth.updateUser({ password: parsed.data });
   if (error) return go('/reset-password', { error: 'The reset link has expired. Request a new one.' });
-  return redirect('/settings');
+  // The link may have opened in a phone's browser rather than the app: say where to use the new password.
+  return go('/dashboard', { ok: 'Password saved. In the phone app, sign in with your new password.' });
 }
 
 export async function signOut() {
