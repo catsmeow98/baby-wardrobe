@@ -42,7 +42,7 @@ export function NeedRow({ icon, name, size, dots, have, goal, cartOwner, categor
   const add = () => {
     try {
       const key = cartStorageKey(cartOwner);
-      const next = setInCart(parseCart(window.localStorage.getItem(key)), cartKey(categoryId, sizeId), need);
+      const next = setInCart(parseCart(window.localStorage.getItem(key)), cartKey(categoryId, sizeId), (parseCart(window.localStorage.getItem(key))[cartKey(categoryId, sizeId)] ?? 0) + 1);
       window.localStorage.setItem(key, JSON.stringify(next));
       setCart(next[cartKey(categoryId, sizeId)] ?? 0);
     } catch { /* no storage */ }
@@ -65,7 +65,7 @@ export function NeedRow({ icon, name, size, dots, have, goal, cartOwner, categor
       {full ? (
         <Link href="/shopping" aria-label={`${name} ${size ?? ''}: in your cart. Open the cart`} className="flex size-10 shrink-0 items-center justify-center rounded-full bg-accent/15 text-accent">✓</Link>
       ) : (
-        <button type="button" onClick={add} aria-label={`Add ${need - cart} ${name} ${size ?? ''} to the cart`} className="flex size-10 shrink-0 items-center justify-center rounded-full border border-accent text-xl leading-none text-accent">+</button>
+        <button type="button" onClick={add} aria-label={`Add 1 ${name} ${size ?? ''} to the cart`} className="flex size-10 shrink-0 items-center justify-center rounded-full border border-accent text-xl leading-none text-accent">+</button>
       )}
     </li>
   );

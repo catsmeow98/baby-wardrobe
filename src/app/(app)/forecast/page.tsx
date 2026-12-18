@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { DriftQuestion } from '@/components/drift-question';
 import { PopupSheet } from '@/components/popup-sheet';
 import { sizeRuns } from '@/lib/size-runs';
+import { SizesAhead } from '@/components/sizes-ahead';
 import { setChildSize } from '../children/actions';
 import { driftOf } from '@/lib/chart-fit-data';
 import { getContext } from '@/lib/context';
@@ -10,7 +11,7 @@ import { FormMessage } from '@/components/form-message';
 import { NoChild } from '@/components/no-child';
 import { btnCls, btnGhostCls, inputCls, labelCls } from '@/components/ui';
 import { sizeName } from '@/lib/db';
-import { monYY, nextFrom, sizeFor, sizeWindow, transition, MAX_AGE_MONTHS } from '@/lib/domain';
+import { monYY, monthSpan, nextFrom, sizeFor, sizeWindow, transition, MAX_AGE_MONTHS } from '@/lib/domain';
 import { forecastFor, loadMeasurements, todayIso } from '@/lib/forecast-data';
 import { ForecastChart } from '@/components/forecast-chart';
 import { AllMeasurements } from '@/components/all-measurements';
@@ -116,6 +117,19 @@ export default async function ForecastPage({ searchParams }: { searchParams: Pro
           <span className="flex flex-col">
             <span className="text-xs uppercase tracking-wide opacity-80">Now</span>
             <b className="font-display text-3xl">{curFrom !== null ? (curTo !== null && curTo > curFrom ? `${nameOf(curFrom)}–${nameOf(curTo)}` : nameOf(curFrom)) : nameOf(t.now)}</b>
+            <PopupSheet label={`${child.name}’s current size`} button="Change size" buttonClass="mt-1 self-start text-xs font-semibold underline opacity-90">
+              <div className="flex flex-col gap-3 text-ink">
+              <p className="-mt-2 text-sm text-muted">The size {child.name} wears now. The forecast and “next size” follow it, even if the chart says otherwise.</p>
+              <form action={setChildSize} className="flex flex-col gap-3">
+                <input type="hidden" name="child" value={child.id} />
+                <input type="hidden" name="back" value={`/forecast?${kidQ}h=${horizon}`} />
+                <select name="size" className={inputCls} defaultValue={child.current_size_id ?? ''} aria-label="Current size">
+                  {ctx.sizes.map((z) => <option key={z.id} value={z.id}>{sizeName(z)}</option>)}
+                </select>
+                <button className={btnCls}>Save</button>
+              </form>
+              </div>
+            </PopupSheet>
           </span>
           <span className="flex flex-col text-right">
             <span className="text-xs uppercase tracking-wide opacity-80">Next</span>
@@ -124,25 +138,6 @@ export default async function ForecastPage({ searchParams }: { searchParams: Pro
           </span>
         </section>
       )}
-      {(f || child.birth_date) && (
-        <div className="-mt-2 flex items-center justify-between gap-3 px-1 text-sm">
-          <span className="text-muted">Size set for {child.name}: <b className="text-ink">{child.current_size_id ? (() => { const z = ctx.sizes.find((x) => x.id === child.current_size_id); return z ? sizeName(z) : 'No size set'; })() : 'No size set'}</b></span>
-          {/* Not every child matches the chart: set the size they really wear; the forecast follows it. */}
-          <PopupSheet label={`${child.name}’s current size`} button="Change size" buttonClass="text-sm font-semibold text-accent underline">
-            <h2 className="font-display text-lg font-bold">{child.name}’s current size</h2>
-            <p className="-mt-2 text-sm text-muted">The size {child.name} wears now. The forecast and “next size” follow it, even if the chart says otherwise.</p>
-            <form action={setChildSize} className="flex flex-col gap-3">
-              <input type="hidden" name="child" value={child.id} />
-              <input type="hidden" name="back" value={`/forecast?${kidQ}h=${horizon}`} />
-              <select name="size" className={inputCls} defaultValue={child.current_size_id ?? ''} aria-label="Current size">
-                {ctx.sizes.map((z) => <option key={z.id} value={z.id}>{sizeName(z)}</option>)}
-              </select>
-              <button className={btnCls}>Save</button>
-            </form>
-          </PopupSheet>
-        </div>
-      )}
-
       {ready && measurements.length > 0 && !f && (
         <p className="rounded-xl border border-dashed border-line p-5 text-muted">
           None of the measurements fall between birth and {MAX_AGE_MONTHS} months, which is the range the growth reference covers.
@@ -166,50 +161,36 @@ export default async function ForecastPage({ searchParams }: { searchParams: Pro
                 ))}
               </div>
             </div>
-            <ul className="flex flex-col gap-1.5">
-              {runs.map((r, i) => (
-                <li key={r.size} className="grid grid-cols-[4.5rem_minmax(0,1fr)] items-center gap-2">
-                  <b className="text-sm" style={i === 0 ? { color } : undefined}>{nameOf(r.size)}</b>
-                  <span className="relative h-6 rounded-md bg-line/60" aria-label={`${nameOf(r.size)}: ${monYY(f.rows[Math.min(f.rows.length - 1, Math.floor(r.from * f.rows.length))].date)} to ${monYY(f.rows[Math.max(0, Math.ceil(r.to * f.rows.length) - 1)].date)}`} role="img">
-                    <span className="absolute inset-y-0 rounded-md" style={{ left: `${r.from * 100}%`, width: `${Math.max(2, (r.to - r.from) * 100)}%`, background: color, opacity: i === 0 ? 1 : i === 1 ? 0.45 : 0.18 }} />
-                  </span>
-                </li>
-              ))}
-            </ul>
-            <div className="grid grid-cols-[4.5rem_minmax(0,1fr)] gap-2 text-[11px] text-muted">
-              <span />
-              <span className="flex justify-between">{ticks.map((r, i) => <span key={i}>{i === 0 ? 'Now' : monYY(r.date)}</span>)}</span>
-            </div>
-            {offset !== 0 && <p className="text-xs text-muted">Adjusted for {child.name}, who wears {offset > 0 ? 'a smaller' : 'a bigger'} size than the standard chart.</p>}
+            <SizesAhead color={color} ticks={ticks.map((r, i) => (i === 0 ? 'Now' : monYY(r.date)))}
+              runs={runs.map((r, i) => {
+                const first = f.rows[Math.min(f.rows.length - 1, Math.floor(r.from * f.rows.length))].date;
+                const last = f.rows[Math.max(0, Math.ceil(r.to * f.rows.length) - 1)].date;
+                const open = i === runs.length - 1 && r.to >= 1;
+                return { label: nameOf(r.size), from: r.from, to: r.to, months: i === 0 ? `now – ${monYY(last)}` : open ? `from ${monYY(first)}` : monthSpan(first, last) };
+              })} />
           </section>
         );
       })()}
 
-      <section className={`${cardCls} flex flex-col gap-2 px-4 pb-3 pt-3`}>
-        <div className="flex items-center justify-between">
-          <h2 className="text-xs font-semibold uppercase tracking-wide text-muted">Measurements</h2>
-          {measurements.length > 1 && <AllMeasurements items={measurements.map((m) => ({ id: m.id, date: m.date, lengthIn: m.lengthIn }))} childId={child.id} onDelete={deleteMeasurement} />}
-        </div>
-        {latest ? (
-          <div className="flex min-h-12 items-center justify-between gap-3 border-t border-line">
-            <span className="flex flex-col"><b className="tabular-nums">Last measured {latest.lengthIn} in</b><span className="text-xs text-muted">{day(latest.date)}</span></span>
-            <form action={deleteMeasurement}>
-              <input type="hidden" name="id" value={latest.id} />
-              <input type="hidden" name="childId" value={child.id} />
-              <button className="text-sm text-bad underline" type="submit">Delete</button>
-            </form>
+      <details className={`${cardCls} group px-4`}>
+        <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 [&::-webkit-details-marker]:hidden">
+          {latest
+            ? <span className="flex flex-col"><b className="text-sm tabular-nums">Last measured {latest.lengthIn} in</b><span className="text-xs text-muted">{day(latest.date)}</span></span>
+            : <span className="text-sm text-muted">No measurements yet</span>}
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-full border border-accent text-xl leading-none text-accent transition-transform group-open:rotate-45" aria-label="Add a measurement">+</span>
+        </summary>
+        <form action={addMeasurement} className="flex flex-wrap items-end gap-2 pb-3">
+          <input type="hidden" name="childId" value={child.id} />
+          <label className={labelCls}>Date<input className={inputCls} type="date" name="date" defaultValue={todayIso()} max={todayIso()} required /></label>
+          <label className={labelCls}>Length (inches)<input className={`${inputCls} w-28`} type="number" name="length" min={10} max={60} step="0.25" inputMode="decimal" required /></label>
+          <button className={btnCls} type="submit">Add</button>
+        </form>
+        {measurements.length > 0 && (
+          <div className="border-t border-line py-2.5">
+            <AllMeasurements items={measurements.map((m) => ({ id: m.id, date: m.date, lengthIn: m.lengthIn }))} childId={child.id} onDelete={deleteMeasurement} />
           </div>
-        ) : <p className="text-sm text-muted">No measurements yet. Add one to see the forecast.</p>}
-        <details className="group">
-          <summary className={`${btnGhostCls} w-full cursor-pointer list-none justify-center group-open:hidden [&::-webkit-details-marker]:hidden`}>+ Add a measurement</summary>
-          <form action={addMeasurement} className="flex flex-wrap items-end gap-2 pt-1">
-            <input type="hidden" name="childId" value={child.id} />
-            <label className={labelCls}>Date<input className={inputCls} type="date" name="date" defaultValue={todayIso()} max={todayIso()} required /></label>
-            <label className={labelCls}>Length (inches)<input className={`${inputCls} w-28`} type="number" name="length" min={10} max={60} step="0.25" inputMode="decimal" required /></label>
-            <button className={btnCls} type="submit">Add</button>
-          </form>
-        </details>
-      </section>
+        )}
+      </details>
 
       {f && t && (
         <details className={`${cardCls} group px-4`}>

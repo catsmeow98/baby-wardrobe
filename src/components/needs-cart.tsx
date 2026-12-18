@@ -354,7 +354,7 @@ export function NeedsCart({ childId, legacyIds = [], list, types, sizeLabels, mo
                   // One line each: icon, name, whose (color dots), have/goal (+ in cart), a two-shade bar. Tapping the row
                   // opens its sheet (goal steppers on Goals, the cart count on Shop).
                   const total = goals ? goalTotal(g) : g.goal;
-                  const have = goals ? Math.min(g.owned, total) : Math.max(0, g.goal - g.need);
+                  const have = goals ? g.owned : Math.max(g.goal - g.need, g.owned + g.incoming);
                   const noGoal = goals && (g.tracked === false || total === 0);
                   const parked = parkedBy[`${g.categoryId}|${g.sizeId}`];
                   const openRow = () => setOpen({ categoryId: g.categoryId, sizeId: g.sizeId, need: g.need, info: { goal: g.goal, owned: g.owned, incoming: g.incoming }, goalRow: goals ? g : undefined, shopRow: goals ? undefined : g });
@@ -378,7 +378,7 @@ export function NeedsCart({ childId, legacyIds = [], list, types, sizeLabels, mo
                         {goals && <span aria-hidden="true" className="shrink-0 text-2xl font-light leading-none text-muted">›</span>}
                       </button>
                       {!goals && (got === 0 && rest > 0
-                        ? <button type="button" onClick={() => set(g.categoryId, g.sizeId, g.need)} aria-label={`Add ${g.need} ${name(g.categoryId)} ${g.sizeLabel} to the cart`}
+                        ? <button type="button" onClick={() => set(g.categoryId, g.sizeId, 1)} aria-label={`Add 1 ${name(g.categoryId)} ${g.sizeLabel} to the cart`}
                             className="flex size-10 shrink-0 items-center justify-center rounded-full border border-accent text-xl leading-none text-accent">+</button>
                         : <CartStepper label={`${name(g.categoryId)} ${g.sizeLabel}`} n={got} onChange={(n) => set(g.categoryId, g.sizeId, n)} />)}
                     </li>
