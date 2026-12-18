@@ -7,7 +7,7 @@ import { PopupSheet } from '@/components/popup-sheet';
 import { Crown, PremiumLock } from '@/components/premium';
 import { PlanTable } from '@/components/plan-table';
 import { DataDownload } from '@/components/data-download';
-import { FREE_LIMITS, PLAN_TAGLINE, PRICE, canEditChild } from '@/lib/plan';
+import { FREE_LIMITS, PRICE, canEditChild } from '@/lib/plan';
 import { KeepChildForm } from '@/components/keep-child';
 import { todayIso } from '@/lib/forecast-data';
 import { safeNext } from '@/lib/auth/redirect';
@@ -28,19 +28,20 @@ import { openBillingPortal, startCheckout } from './billing-actions';
 
 export const metadata: Metadata = { title: 'Account' };
 
-const TITLES: Record<string, string> = { children: 'Children', photos: 'Photos', location: 'Location', tags: 'Tags', data: 'Your data', delete: 'Delete account' };
-/** The Settings index: [address, label, one line on what is there]. */
-const INDEX: readonly (readonly [string, string, string])[] = [
-  ['/settings?s=plan', 'Plan', 'Free, trial or Premium'],
-  ['/settings?s=children', 'Children', 'Names, birth dates, sizes and measurements'],
-  ['/categories', 'Item types', 'The kinds of clothes, and how they are grouped'],
-  ['/brands', 'Brands', 'Rename, merge or delete brands'],
-  ['/settings?s=tags', 'Tags', 'Rename, merge or delete tags'],
-  ['/settings?s=photos', 'Photos', 'Background removal for new photos'],
-  ['/settings?s=location', 'Location', 'Your weather, for seasonal goals'],
-  ['/settings?s=data', 'Your data', 'Download your closet and goals, clean up photos'],
-  ['/settings?s=delete', 'Delete account', 'Remove everything for good'],
-];
+const TITLES: Record<string, string> = { plan: 'Plan', children: 'Children', photos: 'Photos', location: 'Location', tags: 'Tags', data: 'Your data', delete: 'Delete account' };
+/** Small line icons for the Settings menu (stroke, text-colored). */
+const ICON: Record<string, string> = {
+  plan: 'M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z',
+  children: 'M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM17 11.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM3 20a6 6 0 0 1 12 0M14 20a4 4 0 0 1 7 0',
+  types: 'M8 3l-5 3 2 4 2-1v12h10V9l2 1 2-4-5-3a4 4 0 0 1-8 0z',
+  brands: 'M3 12V3h9l9 9-9 9zM8 9.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3z',
+  tags: 'M3 12V3h9l9 9-9 9zM8 9.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3z',
+  photos: 'M4 7h4l2-2h4l2 2h4v12H4zM12 16.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z',
+  location: 'M12 21s-7-6-7-11a7 7 0 0 1 14 0c0 5-7 11-7 11zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z',
+  setup: 'M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6',
+  data: 'M12 4v11M7 10l5 5 5-5M5 20h14',
+  delete: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13',
+};
 
 export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ s?: string; error?: string; ok?: string; next?: string; outgrown?: string; place?: string; added?: string; add?: string; moved?: string; gap?: string; paid?: string; billing?: string }> }) {
   const { s: rawSection, error, ok, next, outgrown, place, added, add, moved, gap, paid, billing } = await searchParams;
@@ -89,31 +90,63 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
       </div>
       <FormMessage error={error} message={ok} />
 
-      {!section && (
-        <nav aria-label="Settings" className="flex flex-col overflow-hidden rounded-xl border border-line bg-surface">
-          {INDEX.map(([href, label, help]) => (
-            <Link key={href} href={href} className="flex min-h-14 items-center justify-between gap-3 border-b border-line px-4 py-2.5 last:border-b-0 hover:bg-bg">
-              <span className="flex flex-col"><b className={href.endsWith('delete') ? 'text-bad' : ''}>{label}</b><span className="text-sm text-muted">{help}</span></span>
-              <span aria-hidden="true" className="text-muted">›</span>
-            </Link>
-          ))}
-        </nav>
-      )}
-
-      {!section && <section id="setup" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface p-4">
-        <div>
-          <h2 className="font-display text-lg font-bold">Setup guide</h2>
-          <p className="text-sm text-muted">Location, children, a first measurement, goals and your closet, one question at a time. Run it again any time to change your answers.</p>
-        </div>
-        <Link className={btnGhostCls} href="/welcome">Retake setup survey</Link>
-      </section>}
-
-      {!section && (
-        <form action={signOut} className="flex items-center justify-between gap-3 rounded-xl border border-line bg-surface p-4">
-          <span className="text-sm text-muted">Signed in as {ctx.user.email}</span>
-          <button className={btnGhostCls} type="submit">Sign out</button>
-        </form>
-      )}
+      {!section && await (async () => {
+        // One row per section, in groups, each with a short status; the details live on each section's own page.
+        const [{ count: brandN }, { count: tagN }, { data: planRow }] = await Promise.all([
+          ctx.supabase.from('brands').select('id', { count: 'exact', head: true }),
+          ctx.supabase.from('tags').select('id', { count: 'exact', head: true }),
+          ctx.supabase.from('account_plans').select('paid_until').eq('user_id', ctx.user.id).maybeSingle(),
+        ]);
+        const renews = planRow?.paid_until ? ` · renews ${new Date(planRow.paid_until as string).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} ${'\u2019'}${String(new Date(planRow.paid_until as string).getUTCFullYear()).slice(2)}` : '';
+        const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
+        const groups: [string, [string, string, string, string][]][] = [
+          ['Family', [
+            ['/settings?s=plan', 'Plan', ctx.plan.tier === 'premium' ? `Premium${renews}` : ctx.plan.tier === 'trial' ? `Premium trial · ${plural(ctx.plan.trialDaysLeft ?? 0, 'day')} left` : 'Free', 'plan'],
+            ['/settings?s=children', 'Children', ctx.allChildren.length ? ctx.allChildren.map((c) => c.name).join(', ') : 'Add your first child', 'children'],
+          ]],
+          ['Closet', [
+            ['/categories', 'Item types', plural(ctx.categories.length, 'type'), 'types'],
+            ['/brands', 'Brands', plural(brandN ?? 0, 'brand'), 'brands'],
+            ['/settings?s=tags', 'Tags', plural(tagN ?? 0, 'tag'), 'tags'],
+            ['/settings?s=photos', 'Photos', ctx.settings.removeBackground ? 'Background removal on' : 'Background removal off', 'photos'],
+          ]],
+          ['Goals', [
+            ['/settings?s=location', 'Location', ctx.settings.placeName ?? 'Not set', 'location'],
+            ['/welcome', 'Setup guide', 'Retake the setup survey', 'setup'],
+          ]],
+          ['Account', [
+            ['/settings?s=data', 'Your data', 'Download closet and goals', 'data'],
+            ['/settings?s=delete', 'Delete account', 'Remove everything', 'delete'],
+          ]],
+        ];
+        return (
+          <>
+            {groups.map(([title, rows]) => (
+              <section key={title} aria-labelledby={`set-${title}`} className="flex flex-col gap-1.5">
+                <h2 id={`set-${title}`} className="px-1 text-xs font-bold uppercase tracking-wider text-muted">{title}</h2>
+                <nav className="flex flex-col overflow-hidden rounded-xl border border-line bg-surface px-4">
+                  {rows.map(([href, label, status, icon]) => {
+                    const bad = icon === 'delete';
+                    return (
+                      <Link key={href} href={href} className="flex min-h-14 items-center gap-3 border-t border-line py-2 first:border-t-0">
+                        <span aria-hidden="true" className={`flex size-9 shrink-0 items-center justify-center rounded-lg ${bad ? 'bg-bad/10 text-bad' : 'bg-accent-soft text-accent'}`}>
+                          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={ICON[icon]} /></svg>
+                        </span>
+                        <span className="flex min-w-0 flex-1 flex-col"><b className={`text-sm ${bad ? 'text-bad' : ''}`}>{label}</b><span className="truncate text-xs text-muted">{status}</span></span>
+                        <span aria-hidden="true" className="text-2xl font-light leading-none text-muted">›</span>
+                      </Link>
+                    );
+                  })}
+                </nav>
+              </section>
+            ))}
+            <form action={signOut} className="flex flex-col items-center gap-0.5 py-2">
+              <button className="min-h-11 text-sm font-bold text-muted underline" type="submit">Sign out</button>
+              <span className="text-xs text-muted">{ctx.user.email}</span>
+            </form>
+          </>
+        );
+      })()}
 
       {(() => {
         // Just added a child: set up their goals now.
@@ -151,24 +184,20 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
         const app = await inApp();
         const canPay = stripeConfigured();
         const subscribed = ctx.plan.tier === 'premium' && Boolean(billingRow?.stripe_subscription_id);
-        const paidThrough = subscribed && billingRow?.paid_until ? new Date(billingRow.paid_until as string).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }) : null;
+        const renewsOn = billingRow?.paid_until ? new Date(billingRow.paid_until as string).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : null;
         return <section id="plan" className="flex scroll-mt-4 flex-col gap-3">
-        <h2 className="font-display text-lg font-bold">Plan</h2>
+        {/* What you have, at a glance. */}
+        <div className="flex flex-col gap-1 rounded-2xl bg-accent p-5 text-accent-ink">
+          <span className="text-xs font-bold uppercase tracking-wider opacity-85">Your plan</span>
+          <b className="flex items-center gap-2 font-display text-3xl">{ctx.plan.tier === 'free' ? 'Free' : ctx.plan.tier === 'trial' ? 'Premium trial' : 'Premium'}</b>
+          <span className="text-sm opacity-90">
+            {ctx.plan.tier === 'trial' ? `${ctx.plan.trialDaysLeft} day${ctx.plan.trialDaysLeft === 1 ? '' : 's'} left · then Free, nothing deleted`
+              : ctx.plan.tier === 'free' ? `1 child · up to ${FREE_LIMITS.items} closet pieces`
+              : subscribed && renewsOn ? `Renews ${renewsOn}` : 'Everything is on'}
+          </span>
+        </div>
         <div className="flex flex-col gap-2 rounded-xl border border-line bg-surface p-4">
-          <p className="flex items-center gap-2 text-lg font-bold">
-            {ctx.plan.tier === 'free' ? 'Free' : ctx.plan.tier === 'trial' ? 'Premium trial' : 'Premium'}
-            {ctx.plan.tier !== 'free' && <Crown />}
-          </p>
-          <p className="text-sm text-muted">
-            {ctx.plan.tier === 'trial' ? `${ctx.plan.trialDaysLeft} day${ctx.plan.trialDaysLeft === 1 ? '' : 's'} left. After that, the free plan: one child and ${FREE_LIMITS.items} closet pieces. Nothing is deleted.`
-              : ctx.plan.tier === 'free' ? `${PLAN_TAGLINE.free}, with up to ${FREE_LIMITS.items} closet pieces.`
-              : 'Everything is on.'}
-          </p>
-          {ctx.plan.tier !== 'premium' && (
-            <div className="flex flex-col gap-1.5 border-t border-line pt-3">
-              <PlanTable prices={false} />
-            </div>
-          )}
+          <PlanTable prices={false} compact />
           {ctx.plan.tier !== 'premium' && (
             <div className="flex flex-col gap-2 border-t border-line pt-3">
               <div className="grid grid-cols-2 gap-2">
@@ -196,7 +225,6 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           {billing === 'error' && <p role="alert" className="rounded-lg bg-warn-soft p-3 text-sm text-warn">We couldn’t reach the payment page. Nothing was charged. Try again in a moment.</p>}
           {subscribed && (
             <div className="flex flex-col gap-2 border-t border-line pt-3">
-              {paidThrough && <p className="text-sm text-muted">Paid through {paidThrough}.</p>}
               {app ? <p className="text-sm text-muted">To change or cancel your subscription, sign in on the website.</p>
                 : canPay && <form action={openBillingPortal}><button className={btnGhostCls}>Manage subscription</button></form>}
             </div>
