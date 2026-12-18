@@ -57,14 +57,28 @@ export default async function OutfitsPage({ searchParams }: { searchParams: Prom
     const i = inv.get(id);
     return Boolean(i) && i!.status === 'active' && canWear(k.wears, genderOf.get(id) ?? null) && fitStateFor(i!, k.from, k.to) === 'fits';
   });
-  // When it fits no one: outgrown if a piece is too small for every child it is for; too big if, for some child, the
-  // only problem is a piece they haven't grown into yet.
-  const misfit = (itemIds: string[], kids: typeof ctx.kids): 'outgrown' | 'big' | null => {
+  // When it fits no one, the first reason that holds, for the children it is for: a piece too small for all of them
+  // (outgrown), one some child hasn't grown into (too big), a piece out of the closet, nobody's style, or no size to go by.
+  type Misfit = 'outgrown' | 'big' | 'stored' | 'daycare' | 'away' | 'style' | 'unknown';
+  const misfit = (itemIds: string[], kids: typeof ctx.kids): Misfit => {
     const states = kids.map((k) => itemIds.map((id) => { const i = inv.get(id); return i ? fitStateFor(i, k.from, k.to) : 'unknown'; }));
     if (states.length && states.every((st) => st.includes('outgrown'))) return 'outgrown';
     if (states.some((st) => !st.includes('outgrown') && st.includes('notyet'))) return 'big';
-    return null;
+    const away = itemIds.map((id) => inv.get(id)?.status).find((st) => st && st !== 'active');
+    if (away) return away === 'stored' ? 'stored' : away === 'daycare' ? 'daycare' : 'away';
+    if (kids.length && kids.every((k) => itemIds.some((id) => !canWear(k.wears, genderOf.get(id) ?? null)))) return 'style';
+    return 'unknown';
   };
+  const MISFIT: Record<Misfit, { text: string; cls: string }> = {
+    outgrown: { text: 'Outgrown', cls: 'bg-bad-soft text-bad' },
+    big: { text: 'Too big', cls: 'bg-cold-soft text-cold' },
+    stored: { text: 'In storage', cls: 'bg-line text-muted' },
+    daycare: { text: 'At daycare', cls: 'bg-line text-muted' },
+    away: { text: 'Not in closet', cls: 'bg-line text-muted' },
+    style: { text: 'Not their style', cls: 'bg-warn-soft text-warn' },
+    unknown: { text: 'Size unknown', cls: 'bg-line text-muted' },
+  };
+  const tagCls = 'inline-flex items-center gap-1 rounded-full px-2 py-px font-bold';
   const many = ctx.children.length > 1;
   const whoKid = ctx.kids.find((k) => k.id === sp.who);
   const who: 'all' | 'fits' | 'kid' = whoKid ? 'kid' : sp.who === 'fits' ? 'fits' : 'all';
@@ -202,8 +216,8 @@ export default async function OutfitsPage({ searchParams }: { searchParams: Prom
                       <span className="flex flex-wrap items-center gap-1 text-xs text-muted">
                         {size.kind !== 'none' && <span className={`rounded-full px-1.5 py-px font-bold ${size.kind === 'mixed' ? 'bg-warn-soft text-warn' : 'bg-bg text-ink'}`}>{outfitSizeText(size, sizeLabel)}</span>}
                         {fits.length > 0
-                          ? <span className="inline-flex items-center gap-1 text-accent">● fits{many && <span className={initialsCls}>{fits.map((k) => { const c = kidOf(k.id)!; return <Initial key={k.id} letter={initialOf(c.name)} name={c.name} tone={ctx.toneOf.get(k.id)} />; })}</span>} now</span>
-                          : misfit && <b className="text-warn">● {misfit === 'outgrown' ? 'outgrown' : 'too big'}</b>}
+                          ? <span className={`${tagCls} bg-good-soft text-good`}>Fits{many && <span className={initialsCls}>{fits.map((k) => { const c = kidOf(k.id)!; return <Initial key={k.id} letter={initialOf(c.name)} name={c.name} tone={ctx.toneOf.get(k.id)} />; })}</span>} now</span>
+                          : <span className={`${tagCls} ${MISFIT[misfit].cls}`}>{MISFIT[misfit].text}</span>}
                       </span>
                     </Link>
                   </li>
