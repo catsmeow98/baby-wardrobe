@@ -480,7 +480,7 @@ export function NeedsCart({ childId, legacyIds = [], list, types, sizeLabels, mo
               <p className="text-sm text-muted">
                 {sizeLabels[open.sizeId] ?? ''}
                 {open.goalRow ? ` · Goal ${openInfo?.goal ?? goalTotal(open.goalRow)}` : open.need ? ` · Need ${open.need}` : ' · Not needed for your goals'}
-                {openInfo ? <> · have {Math.min(openInfo.owned, openInfo.goal || openInfo.owned)}{openInfo.incoming > 0 ? ` · ${openInfo.incoming} on order` : ''}</> : ' · …'}
+                {openInfo ? <> · have {openInfo.owned}{openInfo.incoming > 0 ? ` · ${openInfo.incoming} on order` : ''}</> : ' · …'}
                 {' · '}<button type="button" className="text-accent underline" onClick={() => showCloset(open.categoryId, open.sizeId)}>View closet</button>
               </p>
             </div>
