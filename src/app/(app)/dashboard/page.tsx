@@ -273,6 +273,8 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
         next: nextSize ? sizeName(nextSize) : null,
         when: t?.next ? (t.next.soon ? 'any time now' : shortMonth(t.next.date)) : nextSize && m[nextSize.sort_order] ? `about ${m[nextSize.sort_order]}` : null,
         ...(() => { const np = nextSize ? sizeProgress(h.progress, kid.id, nextSize.sort_order) : null; return { nextHave: np?.ownedTowardGoal ?? 0, nextGoal: np?.goalTotal ?? 0 }; })(),
+        // The back of the card: when the next size is expected to be worn, start to end ("Jan–May ’27").
+        nextSpan: nextSize ? h.spans.get(kid.id)?.[nextSize.sort_order]?.label ?? m[nextSize.sort_order] ?? null : null,
         due: !kid.birth_date && kid.due_date ? monthOf(kid.due_date) : null,
       }))} />
 

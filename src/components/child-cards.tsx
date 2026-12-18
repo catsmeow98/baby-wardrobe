@@ -19,6 +19,8 @@ export interface ChildCard {
   /** The same for the next size, shown on the back of the card. */
   nextHave: number;
   nextGoal: number;
+  /** When the next size is expected to be worn: "Jan–May ’27". */
+  nextSpan?: string | null;
   due?: string | null;
 }
 
@@ -89,7 +91,7 @@ export function ChildCards({ cards }: { cards: ChildCard[] }) {
                   </>
                 )}
               </span>
-              {c.next && c.when && line(c.when === 'any time now' ? 'Starts' : 'From', c.when, `${c.color}40`)}
+              {c.next && (c.nextSpan || c.when) && line('Expected', c.nextSpan ?? c.when, `${c.color}40`)}
             </div>
           );
           const onKey = (e: KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); flip(c.id); } };
