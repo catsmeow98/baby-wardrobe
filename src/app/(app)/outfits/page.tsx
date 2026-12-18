@@ -203,7 +203,7 @@ export default async function OutfitsPage({ searchParams }: { searchParams: Prom
                         {size.kind !== 'none' && <span className={`rounded-full px-1.5 py-px font-bold ${size.kind === 'mixed' ? 'bg-warn-soft text-warn' : 'bg-bg text-ink'}`}>{outfitSizeText(size, sizeLabel)}</span>}
                         {fits.length > 0
                           ? <span className="inline-flex items-center gap-1 text-accent">● fits{many && <span className={initialsCls}>{fits.map((k) => { const c = kidOf(k.id)!; return <Initial key={k.id} letter={initialOf(c.name)} name={c.name} tone={ctx.toneOf.get(k.id)} />; })}</span>} now</span>
-                          : <b className="text-warn">● {misfit === 'outgrown' ? 'outgrown' : misfit === 'big' ? 'too big' : 'fits nobody now'}</b>}
+                          : misfit && <b className="text-warn">● {misfit === 'outgrown' ? 'outgrown' : 'too big'}</b>}
                       </span>
                     </Link>
                   </li>
