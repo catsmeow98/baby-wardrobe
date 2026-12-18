@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { gapFor } from '@/lib/goal-gap-data';
 import { GoalGapCard } from '@/components/goal-gap-card';
 import Link from 'next/link';
+import { EmptyState } from '@/components/empty-state';
 import { KeepChildForm } from '@/components/keep-child';
 import type { ReactNode } from 'react';
 import { getContext } from '@/lib/context';
@@ -252,10 +253,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
       })}
 
       {items.length === 0 && (
-        <div className="rounded-xl border border-dashed border-line p-6 text-center">
-          <p className="mb-3 text-muted">The closet is empty. Add what {ctx.everyone ? 'the children already have' : `${child.name} already has`}, then set goals.</p>
-          <Link className={btnGhostCls} href="/shopping?mode=goals">Set goals</Link>
-        </div>
+        <EmptyState icon="hanger" title="The closet is empty" note="Add what they already have, then set goals." href="/closet/bulk?back=%2Fdashboard" action="Add clothes" primary />
       )}
 
       {justReceived && <TripCard trip={justReceived} typeName={typeName} sizeName={sizeOf} back="/dashboard" prompt laterHref="/dashboard" />}
@@ -373,7 +371,9 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
           </nav>
         )}
         {topNeeds.length === 0 ? (
-          <p className="py-4 text-center text-sm text-muted">{!anyGoals ? 'No goals yet. Set some under Shopping → Goals, or take the goal survey there.' : `None needed. ${needsKid ? `${kidName(needsKid)}’s current size is covered.` : 'Everyone’s current sizes are covered.'}`}</p>
+          <div className="py-2">{!anyGoals
+            ? <EmptyState icon="target" title="No goals yet" href="/shopping?mode=goals" action="Set goals" />
+            : <EmptyState icon="check" title="None needed" note={needsKid ? `${kidName(needsKid)}’s current size is covered.` : 'Everyone’s current sizes are covered.'} />}</div>
         ) : (
           <ul className="mt-1">
             {topNeeds.map((x) => {

@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { EmptyState } from '@/components/empty-state';
 import { getContext } from '@/lib/context';
 import { nowSizeOf } from '@/lib/size-months';
 import { initialOf, loadHousehold } from '@/lib/household-data';
@@ -14,7 +15,7 @@ import { NavSelect } from '@/components/nav-select';
 import { Crown, PremiumLock, PremiumPreview } from '@/components/premium';
 import { TripCard } from '@/components/trip-card';
 import { ReceiveOrder } from '@/components/receive-order';
-import { LocalTime } from '@/components/local-time';
+import { LocalDay, LocalTime } from '@/components/local-time';
 import { closetRoom, loadOpenOrders, loadParked } from '@/lib/orders-data';
 import { ParkedList } from '@/components/parked-list';
 import { OrderTitle } from '@/components/order-title';
@@ -361,31 +362,37 @@ export default async function ShoppingPage({ searchParams }: { searchParams: Pro
         </PremiumPreview>
       )}
       {tab === 'orders' && (orders.length === 0 ? (parkedOnly.length > 0 ? null :
-        <p className="rounded-xl border border-dashed border-line p-6 text-center text-muted">Nothing on order. Put things in the cart on Need, then Check out and Mark ordered.</p>
+        <EmptyState icon="truck" title="Nothing on order" href="/shopping" action="Open the shopping list" />
       ) : orders.map((o) => {
         const total = o.lines.reduce((t, l) => t + l.ordered, 0);
         const got = o.lines.reduce((t, l) => t + Math.min(l.received, l.ordered), 0);
         return (
-          <section key={o.id} className="flex flex-col gap-2 rounded-xl border border-line bg-surface p-4">
-            <div className="flex items-start justify-between gap-2">
-              <span className="flex min-w-0 flex-col">
-                <b className="truncate">{o.name}</b>
-                <span className="text-xs text-muted">Ordered <LocalTime iso={o.orderedAt} /> · {got} of {total} arrived</span>
-              </span>
-              <OrderMenu orderId={o.id} name={o.name} back={here} types={types} sizes={allSizes}
-                lines={o.lines.map((l) => ({ item: l.item, categoryId: l.categoryId, typeName: typeName(l.categoryId), sizeLabel: sizeOf(l.sizeId), icon: iconForType(ctx.catById.get(l.categoryId)), ordered: l.ordered, received: l.received }))} />
-            </div>
-            <div className="h-1.5 rounded-full bg-line"><div className="h-1.5 rounded-full bg-accent" style={{ width: `${total ? Math.round((got / total) * 100) : 0}%` }} /></div>
-            <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm text-muted">
-              {o.lines.map((l, i) => {
-                return (
-                  <span key={l.item} className="inline-flex items-center gap-1">
-                    {i > 0 && <span aria-hidden="true">·</span>}
-                    {typeName(l.categoryId)} {sizeOf(l.sizeId)}{l.ordered > 1 ? ` ×${l.ordered}` : ''}
-                  </span>
-                );
-              })}
-            </p>
+          <section key={o.id} className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-4">
+            {/* Folded: name, date, how much has arrived and the one next step. The pieces, rename and delete open on tap. */}
+            <details className="group">
+              <summary className="flex cursor-pointer list-none flex-col gap-2 [&::-webkit-details-marker]:hidden">
+                <span className="flex items-baseline justify-between gap-2">
+                  <b className="truncate">{o.name}</b>
+                  <span className="flex shrink-0 items-center gap-1 text-xs text-muted">Ordered <LocalDay iso={o.orderedAt} /><span aria-hidden="true" className="text-xl font-light leading-none transition-transform group-open:rotate-90">›</span></span>
+                </span>
+                <span className="flex items-center gap-2">
+                  <span className="h-1.5 flex-1 rounded-full bg-line"><span className="block h-1.5 rounded-full bg-accent" style={{ width: `${total ? Math.round((got / total) * 100) : 0}%` }} /></span>
+                  <span className="shrink-0 text-xs tabular-nums text-muted">{got} of {total} arrived</span>
+                </span>
+              </summary>
+              <div className="mt-3 flex items-start justify-between gap-2 border-t border-line pt-3">
+                <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm text-muted">
+                  {o.lines.map((l, i) => (
+                    <span key={l.item} className="inline-flex items-center gap-1">
+                      {i > 0 && <span aria-hidden="true">·</span>}
+                      {typeName(l.categoryId)} {sizeOf(l.sizeId)}{l.ordered > 1 ? ` ×${l.ordered}` : ''}
+                    </span>
+                  ))}
+                </p>
+                <OrderMenu orderId={o.id} name={o.name} back={here} types={types} sizes={allSizes}
+                  lines={o.lines.map((l) => ({ item: l.item, categoryId: l.categoryId, typeName: typeName(l.categoryId), sizeLabel: sizeOf(l.sizeId), icon: iconForType(ctx.catById.get(l.categoryId)), ordered: l.ordered, received: l.received }))} />
+              </div>
+            </details>
             {parkedOf(o.id).length > 0 && <ParkedList inCard room={room} returnTo={here} rows={parkedOf(o.id).map(parkedRow)} />}
             <ReceiveOrder orderId={o.id} name={o.name} returnTo={here} wide room={room}
               lines={o.lines.filter((l) => l.ordered > l.received && ['ordered', 'partially_received'].includes(l.status)).map((l) => ({
@@ -400,7 +407,7 @@ export default async function ShoppingPage({ searchParams }: { searchParams: Pro
         <section key={g.key} id={g.key === firstParked ? 'parked' : undefined} className="flex flex-col gap-2 rounded-xl border border-line bg-surface p-4">
           <span className="flex min-w-0 flex-col">
             {g.key !== 'store' ? <OrderTitle orderId={g.key} name={g.name} back={here}><b className="[overflow-wrap:anywhere]">{g.name}</b></OrderTitle> : <b>{g.name}</b>}
-            <span className="text-xs text-muted">{g.at ? <>Ordered <LocalTime iso={g.at} /> · </> : ''}all arrived</span>
+            <span className="text-xs text-muted">{g.at ? <>Ordered <LocalDay iso={g.at} /> · </> : ''}all arrived</span>
           </span>
           <ParkedList inCard room={room} returnTo={here} rows={g.rows.map(parkedRow)} />
         </section>
@@ -409,7 +416,7 @@ export default async function ShoppingPage({ searchParams }: { searchParams: Pro
       {tab === 'history' && ctx.plan.premium && (
         <section className="rounded-xl border border-line bg-surface px-4 py-1">
           {history.length === 0 ? (
-            <p className="py-4 text-sm text-muted">Finished orders and store trips show here.</p>
+            <p className="py-4 text-center text-sm text-muted">No past orders yet.</p>
           ) : (
             <ShowMoreList
               className="flex flex-col"

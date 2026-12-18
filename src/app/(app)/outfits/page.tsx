@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { EmptyState } from '@/components/empty-state';
 import { getContext } from '@/lib/context';
 import { FormMessage } from '@/components/form-message';
 import { NoChild } from '@/components/no-child';
@@ -102,7 +103,7 @@ export default async function OutfitsPage({ searchParams }: { searchParams: Prom
             <span className="flex items-center gap-2">
               <PopupSheet label="Outfit occasions" button="Occasions" buttonClass={btnGhostCls} defaultOpen={sp.occasions === '1'}>
                 <h2 className="text-lg font-extrabold">Outfit occasions</h2>
-                <p className="text-sm text-muted">Yours to name. Outfits are grouped by these. Removing one keeps its outfits, untagged.</p>
+                <p className="text-sm text-muted">Outfits are grouped by these.</p>
                 <ul className="flex flex-col">
                   {occasions.map((oc, i) => (
                     <li key={oc.id} className="flex items-center gap-2 border-t border-line py-2 first:border-t-0">
@@ -139,7 +140,7 @@ export default async function OutfitsPage({ searchParams }: { searchParams: Prom
           )}
       </div>
       <FormMessage error={sp.error} message={sp.ok} />
-      {!ctx.plan.premium && outfits.length > 0 && <p className="text-sm text-muted">Your outfits stay here to look at. Making and editing outfits is part of Premium.</p>}
+      {!ctx.plan.premium && outfits.length > 0 && <p className="text-sm text-muted">Making and editing outfits is part of Premium.</p>}
       {!ctx.plan.premium && outfits.length === 0 && (
         <PremiumPreview title="Outfits" what="Mix and match closet pieces into outfits for daycare, outings and photos, and see which ones fit each child today." note="Sample outfits">
           <ul className="grid grid-cols-2 gap-2.5">
@@ -175,9 +176,9 @@ export default async function OutfitsPage({ searchParams }: { searchParams: Prom
         </nav>
       )}
       {outfits.length === 0 ? (!ctx.plan.premium ? null :
-        <div className="rounded-xl border border-dashed border-line p-8 text-center text-muted">No outfits yet. Mix and match closet items into your first one; outfits don&apos;t count toward goals.</div>
+        <EmptyState icon="outfit" title="No outfits yet" href="/outfits/new" action="Make an outfit" primary />
       ) : shown.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-line p-8 text-center text-muted">{whoKid ? `No outfit fits ${whoKid.name} right now.` : 'No outfit fits right now.'}</div>
+        <EmptyState icon="outfit" title={whoKid ? `No outfit fits ${whoKid.name} right now` : 'No outfit fits right now'} />
       ) : (
         sections.map((sec) => (
           <section key={sec.key || 'other'} className="flex flex-col gap-2">

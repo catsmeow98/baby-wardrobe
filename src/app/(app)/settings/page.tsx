@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { EmptyState } from '@/components/empty-state';
 import { z } from 'zod';
 import { getContext } from '@/lib/context';
 import { FormMessage } from '@/components/form-message';
@@ -292,7 +293,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
             })}
           </ul>
         ) : (
-          <p className="rounded-xl border border-dashed border-line p-6 text-center text-muted">No children yet. Add your first one.</p>
+          <EmptyState icon="child" title="No children yet" />
         )}
 
         {/* Adding a child opens over the page: the essentials first, the rest under More details. */}

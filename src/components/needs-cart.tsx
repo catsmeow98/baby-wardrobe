@@ -4,6 +4,7 @@ import { Fragment, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { ItemIcon } from '@/components/item-icon';
 import { Sheet } from '@/components/sheet';
+import { EmptyState } from '@/components/empty-state';
 import { GoalStepper } from '@/components/goal-stepper';
 import { Initial, initialsCls, toneHex } from '@/components/initial';
 import { NeedBar, NeedKey } from '@/components/need-row';
@@ -420,7 +421,9 @@ export function NeedsCart({ childId, legacyIds = [], list, types, sizeLabels, mo
         </div>
       )}
       {sections.length === 0 ? (
-        <p className="rounded-xl border border-dashed border-line p-6 text-center text-muted">{goals ? 'No goals here yet. Show all item types (in ⋯) to set some, or take the goal survey.' : list.length ? 'Nothing needed here.' : 'Nothing is needed right now. Set goals to see what to buy.'}</p>
+        (goals ? <EmptyState icon="target" title="No goals here yet" note="Show all item types (in ⋯) to set some." />
+          : list.length ? <EmptyState icon="check" title="None needed" note="Everything here is covered." />
+          : <EmptyState icon="target" title="Nothing to buy yet" href="/shopping?mode=goals" action="Set goals" />)
       ) : (
         <>
           {shopFirst.map(renderSection)}
