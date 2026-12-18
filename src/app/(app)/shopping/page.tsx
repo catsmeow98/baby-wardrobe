@@ -137,15 +137,16 @@ export default async function ShoppingPage({ searchParams }: { searchParams: Pro
     ...loose.map((s) => ({ n: s.quantity_needed, type: ctx.catById.get(s.category_id)?.name ?? 'Item', size: ctx.sizeById.get(s.size_id), who: '' })),
   ];
   const listText = wanted.map((w) => `${w.n}× ${w.type}, size ${w.size ? sizeName(w.size) : '?'}${w.who ? ` (${w.who})` : ''}`).join('\n');
-  const needCount = gaps.reduce((t, g) => t + g.remaining, 0);
 
   const typeName = (id: string) => ctx.catById.get(id)?.name ?? 'Item';
   const sizeOf = (id: string) => { const z = ctx.sizeById.get(id); return z ? sizeName(z) : ''; };
   // One row of tabs: Shop and Goals are the two views of what is needed, then Orders and History.
   const tabs: { key: string; label: React.ReactNode; href: string; on: boolean }[] = [
-    { key: 'shop', label: `Shop${needCount ? ` · ${needCount}` : ''}`, href: needHref({ mode: '', all: false }), on: tab === 'need' && mode === 'shop' },
+    { key: 'shop', label: 'Shop', href: needHref({ mode: '', all: false }), on: tab === 'need' && mode === 'shop' },
     { key: 'goals', label: 'Goals', href: needHref({ mode: 'goals' }), on: tab === 'need' && mode === 'goals' },
-    { key: 'orders', label: `Orders${orders.length + parkedOnly.length ? ` · ${orders.length + parkedOnly.length}` : ''}`, href: '/shopping?tab=orders', on: tab === 'orders' },
+    { key: 'orders', label: orders.length + parkedOnly.length
+      ? <span className="relative inline-flex items-center">Orders<span aria-hidden="true" className="absolute -right-2.5 -top-0.5 size-2 rounded-full bg-bad" /><span className="sr-only">, open orders</span></span>
+      : 'Orders', href: '/shopping?tab=orders', on: tab === 'orders' },
     { key: 'history', label: ctx.plan.premium ? 'History' : <span className="inline-flex items-center gap-1">History <Crown /></span>, href: '/shopping?tab=history', on: tab === 'history' },
   ];
   const allSizes = ctx.sizes.map((z) => ({ sizeId: z.id, label: sizeName(z) }));
