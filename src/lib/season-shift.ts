@@ -1,4 +1,4 @@
-import { monthClass, parseAnswers, displaySize, type MonthClass, type SizeSpan } from '@/lib/domain';
+import { monthClass, monthSpan, parseAnswers, displaySize, type MonthClass, type SizeSpan } from '@/lib/domain';
 
 /**
  * When a child's goals were saved, the months each size was expected to be worn are remembered with their survey answers
@@ -41,8 +41,7 @@ function weather(key: string, hot: boolean, cold: boolean, table: readonly Month
 
 const shortMonths = (key: string) => {
   const [a, b] = key.split('~');
-  const f = (x: string) => new Date(`${x}-15T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', timeZone: 'UTC' });
-  return a === b ? f(a) : `${f(a)}–${f(b)}`;
+  return monthSpan(`${a}-15`, `${b}-15`);
 };
 
 export interface SeasonShift { size: number; label: string; was: string; now: string }

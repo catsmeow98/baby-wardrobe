@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { TimelineSample } from '@/components/samples';
 import { btnCls, inputCls } from '@/components/ui';
 import { ForecastChart } from '@/components/forecast-chart';
-import { SURVEY_SIZES, displaySize, forecast, sizeSpans, transition, type Sex } from '@/lib/domain';
+import { SURVEY_SIZES, displaySize, forecast, monYY, sizeSpans, transition, type Sex } from '@/lib/domain';
 
 export const metadata: Metadata = {
   title: 'What size when? Baby clothes sizes by month',
@@ -26,7 +26,7 @@ const seasonsOf = (start: string, end: string) => {
 
 /** Size name, or nothing for a size past the chart (the growth chart can reach beyond 5T). */
 const sizeName = (order: number) => { try { return displaySize(order); } catch { return ''; } };
-const monthYear = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+const monthYear = (iso: string) => monYY(iso);
 
 /**
  * Public: from a birth or due date, the months each size is typically worn. With a recent length (and boy or girl, for the

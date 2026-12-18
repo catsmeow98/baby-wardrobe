@@ -1,23 +1,23 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { forecast } from './forecast';
-import { forecastWindows, sizeSpans, windowFromDates } from './windows';
+import { forecastWindows, sizeSpans, windowFromDates, monYY, monthSpan } from './windows';
 import { SURVEY_SIZES, sizeWindow } from './survey';
 
 test('windowFromDates: months run from the start month to the month before the next size starts', () => {
   const w = windowFromDates('2027-04-10', '2027-07-01');
-  assert.equal(w.short, 'Apr-Jun');
-  assert.equal(w.months, 'April to June');
+  assert.equal(w.short, 'Apr–Jun ’27');
+  assert.equal(w.months, 'April to June ’27');
   assert.equal(w.season, 'spring');
   assert.equal(w.source, 'forecast');
 });
 test('windowFromDates: a window that ends on the 1st excludes that month; one that ends later includes it', () => {
-  assert.equal(windowFromDates('2027-04-10', '2027-07-02').short, 'Apr-Jul');
-  assert.equal(windowFromDates('2027-04-10', '2027-05-01').short, 'Apr');
+  assert.equal(windowFromDates('2027-04-10', '2027-07-02').short, 'Apr–Jul ’27');
+  assert.equal(windowFromDates('2027-04-10', '2027-05-01').short, 'Apr ’27');
 });
 test('windowFromDates: a year or more is all year, and the year can wrap', () => {
   assert.equal(windowFromDates('2027-04-10', '2028-06-01').short, 'All year');
-  assert.equal(windowFromDates('2027-11-05', '2028-02-20').short, 'Nov-Feb');
+  assert.equal(windowFromDates('2027-11-05', '2028-02-20').short, 'Nov ’27 – Feb ’28');
 });
 test('windowFromDates: season follows the middle of the window', () => {
   assert.equal(windowFromDates('2027-11-05', '2028-02-20').season, 'winter');
@@ -53,4 +53,12 @@ test('sizeSpans with chain: a picked size runs from today and the next size foll
   assert.equal(plain[b].start, plain[a].end);
   assert.equal(plain[b].overdue, true);
   assert.ok(plain[c].start >= plain[b].end);
+});
+
+test('month labels carry a two-digit year', () => {
+  assert.equal(monYY('2027-05-14'), 'May ’27');
+  assert.equal(monthSpan('2028-01-01', '2028-05-31'), 'Jan–May ’28');
+  assert.equal(monthSpan('2027-05-01', '2028-01-31'), 'May ’27 – Jan ’28');
+  assert.equal(monthSpan('2027-05-01', '2027-05-20'), 'May ’27');
+  assert.equal(monthSpan('2027-05-01', '2028-01-31', true), 'May ’27 to January ’28');
 });

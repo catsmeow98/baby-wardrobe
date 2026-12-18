@@ -12,7 +12,7 @@ import { FormMessage } from '@/components/form-message';
 import { sizeName } from '@/lib/db';
 import { loadSizeMonths, nowSizeOf } from '@/lib/size-months';
 import { reminderFor, type ReminderRow } from '@/lib/goal-reminders';
-import { KEPT_STATUSES, SURVEY_SIZES, nextFrom, poolTotals, sizeProgress, transition, type GoalProgress } from '@/lib/domain';
+import { KEPT_STATUSES, SURVEY_SIZES, monYY, nextFrom, poolTotals, sizeProgress, transition, type GoalProgress } from '@/lib/domain';
 import { forecastFor, loadMeasurements } from '@/lib/forecast-data';
 import { TypeIcon } from '@/components/item-icon';
 import { TripCard } from '@/components/trip-card';
@@ -38,14 +38,9 @@ import { Initial, initialsCls, kidChipOn, toneHex } from '@/components/initial';
 
 export const metadata: Metadata = { title: 'Home' };
 
-/** "Feb" within the next 11 months, else "Feb ’28": short enough for a child card. */
-const shortMonth = (iso: string) => {
-  const d = new Date(`${iso}T00:00:00Z`);
-  const months = (d.getUTCFullYear() - new Date().getUTCFullYear()) * 12 + d.getUTCMonth() - new Date().getUTCMonth();
-  const m = d.toLocaleDateString('en-US', { month: 'short', timeZone: 'UTC' });
-  return months < 11 ? m : `${m} ’${String(d.getUTCFullYear()).slice(2)}`;
-};
-const monthOf = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', year: 'numeric', timeZone: 'UTC' });
+/** "May ’27". */
+const monthOf = (iso: string) => monYY(iso);
+const shortMonth = monthOf;
 const cardCls = 'rounded-xl border border-line bg-surface';
 const headCls = 'text-xs font-semibold uppercase tracking-wide text-muted';
 

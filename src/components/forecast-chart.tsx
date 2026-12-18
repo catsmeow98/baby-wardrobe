@@ -1,7 +1,7 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import { lengthAt, sizeFor, UPPER, type Forecast, type Sex } from '@/lib/domain';
+import { lengthAt, monYY, sizeFor, UPPER, type Forecast, type Sex } from '@/lib/domain';
 import { ageText } from '@/lib/age-text';
 
 const W = 640;
@@ -69,7 +69,7 @@ export function ForecastChart({ f, sex, offset, sizeNames, color = 'var(--color-
   const pickedPoint = pick?.kind === 'point' ? f.points[pick.i] : null;
   const markAge = picked?.age ?? pickedPoint?.age;
   const markLen = picked?.mid ?? pickedPoint?.lengthIn;
-  const monthName = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+  const monthName = (iso: string) => monYY(iso);
 
   return (
     <div className="flex flex-col gap-2">

@@ -6,7 +6,22 @@ const monthIndex = (iso: string) => Number(iso.slice(5, 7)) - 1;
 const yearOf = (iso: string) => Number(iso.slice(0, 4));
 const total = (iso: string) => yearOf(iso) * 12 + monthIndex(iso);
 const dayBefore = (iso: string) => new Date(Date.parse(`${iso}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
-const stamp = (iso: string, long: boolean) => `${(long ? MONTH_NAMES : SHORT)[monthIndex(iso)]} ${yearOf(iso)}`;
+const yy = (iso: string) => `’${String(yearOf(iso)).slice(2)}`;
+const stamp = (iso: string, long: boolean) => `${(long ? MONTH_NAMES : SHORT)[monthIndex(iso)]} ${yy(iso)}`;
+
+/** A month with a two-digit year: "May ’27". */
+export const monYY = (iso: string) => `${SHORT[monthIndex(iso)]} ${yy(iso)}`;
+
+/**
+ * Months from start to last (both dates in them), with two-digit years: "May ’27", "Jan–May ’28", "May ’27 – Jan ’28".
+ * long spells the months out and joins them with "to" for sentences: "January to May ’28".
+ */
+export function monthSpan(start: string, last: string, long = false): string {
+  const name = (iso: string) => (long ? MONTH_NAMES : SHORT)[monthIndex(iso)];
+  if (total(last) <= total(start)) return `${name(start)} ${yy(start)}`;
+  if (yearOf(start) === yearOf(last)) return long ? `${name(start)} to ${name(last)} ${yy(last)}` : `${name(start)}–${name(last)} ${yy(last)}`;
+  return long ? `${name(start)} ${yy(start)} to ${name(last)} ${yy(last)}` : `${name(start)} ${yy(start)} – ${name(last)} ${yy(last)}`;
+}
 
 /** One heading for a window: dated windows already name their months ("Now to April 2027"), age-based ones add them. */
 export const windowLabel = (w: SizeWindow) => (w.source === 'forecast' ? w.age : `${w.age} · ${w.months}`);
@@ -18,7 +33,6 @@ export const windowLabel = (w: SizeWindow) => (w.source === 'forecast' ? w.age :
 export function windowFromDates(startIso: string, endIso: string, isNow = false): SizeWindow & { season: Season } {
   const last = endIso > startIso ? dayBefore(endIso) : startIso;
   const first = monthIndex(startIso);
-  const lastM = monthIndex(last);
   const span = total(last) - total(startIso) + 1;
   const mid = (((Math.floor((total(startIso) + total(last)) / 2)) % 12) + 12) % 12;
   const from = isNow ? 'Now' : stamp(startIso, true);
@@ -26,8 +40,8 @@ export function windowFromDates(startIso: string, endIso: string, isNow = false)
   const monthIdx = Array.from({ length: Math.min(span, 12) }, (_, k) => (first + k) % 12);
   const base = { startAge: 0, endAge: 0, age, monthIdx, source: 'forecast' as const, season: seasonOfMonth(mid) };
   if (span >= 12) return { ...base, months: 'All year', short: 'All year' };
-  if (span <= 1) return { ...base, months: MONTH_NAMES[first], short: SHORT[first] };
-  return { ...base, months: `${MONTH_NAMES[first]} to ${MONTH_NAMES[lastM]}`, short: `${SHORT[first]}-${SHORT[lastM]}` };
+  // Dated windows carry two-digit years: "Jan–May ’28", "May ’27 – Jan ’28".
+  return { ...base, months: monthSpan(startIso, last, true), short: monthSpan(startIso, last) };
 }
 
 /**
@@ -67,7 +81,7 @@ export function forecastWindows(
 export interface SizeSpan {
   start: string;
   end: string;
-  /** "Now–Feb ’27", "Mar–Aug ’28", "Dec ’27–Jan ’28". */
+  /** "Now–Feb ’27", "Mar–Aug ’28", "Dec ’27 – Jan ’28". */
   label: string;
   /** The forecast put the start in the past (the child is behind the chart's pace): it starts any time now instead. */
   overdue?: boolean;
@@ -77,15 +91,13 @@ const addMonths = (iso: string, n: number) => {
   const d = new Date(Date.UTC(yearOf(iso), monthIndex(iso) + Math.round(n), Number(iso.slice(8, 10)) || 1));
   return d.toISOString().slice(0, 10);
 };
-const yy = (iso: string) => `’${String(yearOf(iso)).slice(2)}`;
-
 export function spanLabel(start: string, end: string, isNow: boolean): string {
   const last = end > start ? dayBefore(end) : start;
   const a = isNow ? 'Now' : SHORT[monthIndex(start)];
   const b = SHORT[monthIndex(last)];
   if (!isNow && total(last) === total(start)) return `${a} ${yy(start)}`;
   if (isNow || yearOf(start) === yearOf(last)) return `${a}–${b} ${yy(last)}`;
-  return `${a} ${yy(start)}–${b} ${yy(last)}`;
+  return `${a} ${yy(start)} – ${b} ${yy(last)}`;
 }
 
 /**

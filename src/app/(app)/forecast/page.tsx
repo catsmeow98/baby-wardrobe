@@ -9,7 +9,7 @@ import { FormMessage } from '@/components/form-message';
 import { NoChild } from '@/components/no-child';
 import { btnCls, btnGhostCls, inputCls, labelCls } from '@/components/ui';
 import { sizeName } from '@/lib/db';
-import { nextFrom, sizeFor, sizeWindow, transition, MAX_AGE_MONTHS } from '@/lib/domain';
+import { monYY, nextFrom, sizeFor, sizeWindow, transition, MAX_AGE_MONTHS } from '@/lib/domain';
 import { forecastFor, loadMeasurements, todayIso } from '@/lib/forecast-data';
 import { ForecastChart } from '@/components/forecast-chart';
 import { AllMeasurements } from '@/components/all-measurements';
@@ -22,7 +22,7 @@ import { ordinal } from '@/lib/ordinal';
 
 export const metadata: Metadata = { title: 'Forecast' };
 
-const month = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', year: 'numeric', timeZone: 'UTC' });
+const month = (iso: string) => monYY(iso);
 const day = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-US', { dateStyle: 'medium', timeZone: 'UTC' });
 const HORIZONS = [6, 12, 24];
 const cardCls = 'rounded-xl border border-line bg-surface';
@@ -215,12 +215,11 @@ export default async function ForecastPage({ searchParams }: { searchParams: Pro
               {f.rows.map((r, i) => {
                 const size = sizeFor(r.mid, offset);
                 const starts = i === 0 || size !== sizeFor(f.rows[i - 1].mid, offset);
-                const short = new Date(`${r.date}T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', timeZone: 'UTC' });
                 return (
                   <div key={r.month} className="flex flex-col gap-1">
                     {starts && <p className="mt-1 rounded-md bg-accent-soft px-2 py-0.5 text-xs font-extrabold text-accent">{nameOf(size)}</p>}
                     <div className="grid grid-cols-3 px-2 tabular-nums">
-                      <span>{short} ’{r.date.slice(2, 4)}</span>
+                      <span>{monYY(r.date)}</span>
                       <span className="text-center text-muted">{r.month === 0 ? 'now' : `${Math.round(r.age)} mo`}</span>
                       <span className="text-right">{r.low.toFixed(1)}–{r.high.toFixed(1)}″</span>
                     </div>

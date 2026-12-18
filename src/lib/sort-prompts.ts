@@ -1,6 +1,6 @@
 import type { Ctx } from '@/lib/context';
 import type { InventoryItem } from '@/lib/domain';
-import { canWear, whoCanWear, type Kid } from '@/lib/domain';
+import { canWear, monYY, whoCanWear, type Kid } from '@/lib/domain';
 import type { loadHousehold } from '@/lib/household-data';
 import { pickItems, type PickItem } from '@/lib/outfit-data';
 import { loadTags } from '@/lib/tags';
@@ -13,8 +13,9 @@ export const PACK_AFTER_DAYS = 60;
 /** Stored pieces come up for unpacking within a month of a child's next size (size dates come in whole months). */
 export const UNPACK_WITHIN_DAYS = 31;
 
-const short = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', timeZone: 'UTC' });
-const month = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-US', { month: 'long', timeZone: 'UTC' });
+/** "May ’27" (see monYY). */
+const short = (iso: string) => monYY(iso);
+const month = short;
 const and = (n: string[]) => (n.length <= 2 ? n.join(' and ') : `${n.slice(0, -1).join(', ')} and ${n[n.length - 1]}`);
 const pieces = (n: number, what = 'piece') => `${n} ${what}${n === 1 ? '' : 's'}`;
 

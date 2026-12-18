@@ -97,7 +97,7 @@ test('size spans: forecast-free from the birth date, current size starts now, la
   assert.equal(s[7].start, '2026-11-29');
   assert.equal(s[8].start, '2027-04-15');
   assert.equal(s[7].label, 'Now–Apr ’27');
-  assert.equal(spanLabel('2027-11-01', '2028-02-01', false), 'Nov ’27–Jan ’28');
+  assert.equal(spanLabel('2027-11-01', '2028-02-01', false), 'Nov ’27 – Jan ’28');
   assert.equal(spansOverlap(s[8], { start: '2027-08-01', end: '2027-09-01', label: '' }), true);
   assert.equal(spansOverlap(s[8], { start: '2029-08-01', end: '2029-09-01', label: '' }), false);
 });
