@@ -214,7 +214,7 @@ export default async function OutfitsPage({ searchParams }: { searchParams: Prom
                       <OutfitBoard pieces={placed.map((at) => ({ item: byId.get(at.id)!, at }))} />
                       <span className="flex items-start justify-between gap-1 font-bold leading-tight [overflow-wrap:anywhere]">{o.name}{wxIcon(o.weather) && <span aria-label={o.weather ?? ''}>{wxIcon(o.weather)}</span>}</span>
                       <span className="flex flex-wrap items-center gap-1 text-xs text-muted">
-                        {size.kind !== 'none' && <span className={`rounded-full px-1.5 py-px font-bold ${size.kind === 'mixed' ? 'bg-warn-soft text-warn' : 'bg-bg text-ink'}`}>{outfitSizeText(size, sizeLabel)}</span>}
+                        {size.kind !== 'none' && <span className="rounded-full bg-bg px-1.5 py-px font-bold text-ink">{outfitSizeText(size, sizeLabel)}</span>}
                         {fits.length > 0
                           ? <span className={`${tagCls} bg-good-soft text-good`}>Fits{many && <span className={initialsCls}>{fits.map((k) => { const c = kidOf(k.id)!; return <Initial key={k.id} letter={initialOf(c.name)} name={c.name} tone={ctx.toneOf.get(k.id)} />; })}</span>} now</span>
                           : <span className={`${tagCls} ${MISFIT[misfit].cls}`}>{MISFIT[misfit].text}</span>}
