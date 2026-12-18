@@ -21,12 +21,11 @@ import { ReceiveOrder } from '@/components/receive-order';
 import { LocalDay } from '@/components/local-time';
 import { closetRoom, loadOpenOrders, loadParked } from '@/lib/orders-data';
 import { iconForType } from '@/lib/item-icons';
-import { NeedBadge } from '@/components/needs-cart';
 import { Crown } from '@/components/premium';
-import { AddToCart } from '@/components/add-to-cart';
 import { CleanupOpener } from '@/components/closet-cleanup';
 import { TodoBody, TodoSheet, tapCls } from '@/components/todo';
 import { ChildCards } from '@/components/child-cards';
+import { NeedKey, NeedRow } from '@/components/need-row';
 import { DriftQuestion } from '@/components/drift-question';
 import { GoalQuick } from '@/components/goal-quick';
 import { driftOf } from '@/lib/chart-fit-data';
@@ -379,20 +378,15 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
           <ul className="mt-1">
             {topNeeds.map((x) => {
               const z = ctx.sizeByOrder.get(x.size);
+              if (!z) return null;
               return (
-                <li key={`${x.categoryId}-${x.size}`} className="flex min-h-14 items-center gap-3 border-t border-line py-2 first:border-t-0">
-                  <TypeIcon type={ctx.catById.get(x.categoryId)} size={24} className="shrink-0 text-accent" />
-                  <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                    <span className="truncate text-sm">{typeName(x.categoryId)} <span className="text-muted">{z ? sizeName(z) : ''}</span></span>
-                    <span className="flex flex-wrap items-center gap-1.5 text-xs text-muted">
-                      <NeedBadge need={x.remaining} shared={x.shared} hasGoal split={ctx.children.length > 1 ? x.split.map((k) => ({ initial: initialOf(kidName(k.id)), name: kidName(k.id), n: k.n, tone: ctx.toneOf.get(k.id) ?? 0 })) : undefined} />
-                      <span>Have {x.owned}{x.incoming ? ` · ${x.incoming} coming` : ''}</span>
-                    </span>
-                  </span>
-                  {z && <AddToCart childId={ctx.user.id} categoryId={x.categoryId} sizeId={z.id} qty={x.remaining} />}
-                </li>
+                <NeedRow key={`${x.categoryId}-${x.size}`} icon={<TypeIcon type={ctx.catById.get(x.categoryId)} size={22} />}
+                  name={typeName(x.categoryId)} size={sizeName(z)} have={x.owned + x.incoming} goal={x.target} need={x.remaining}
+                  dots={ctx.children.length > 1 ? x.split.map((k) => ({ color: toneHex(ctx.toneOf.get(k.id) ?? 0), name: kidName(k.id) })) : undefined}
+                  cartOwner={ctx.user.id} categoryId={x.categoryId} sizeId={z.id} />
               );
             })}
+            <li><NeedKey /></li>
             <li className="border-t border-line py-3 text-center"><Link className="text-sm text-accent underline" href="/shopping?when=now">See all in Shopping</Link></li>
           </ul>
         )}

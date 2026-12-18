@@ -36,8 +36,9 @@ export function AppHeader({ accountName, closetFull = false }: { accountName: st
         <Link href="/dashboard" className="font-display text-xl font-bold">One Size Ahead</Link>
         <span className="flex items-center gap-2">
           {home && (closetFull
-            ? <PremiumLock title="Add more items" what={`The free plan holds ${FREE_LIMITS.items} pieces. Premium has no limit, with room for packed-away bins and bags of hand-me-downs.`} className="flex h-10 items-center gap-1.5 rounded-full border border-line bg-surface px-4 text-sm font-bold">+ Add items <Crown /></PremiumLock>
-            : <Link href="/closet/bulk?back=%2Fdashboard" className="flex h-10 items-center rounded-full bg-accent px-4 text-sm font-bold text-accent-ink">+ Add items</Link>)}
+            // A round + beside the gear (the page's one filled button); full on Free: the crown and the upgrade sheet.
+            ? <PremiumLock title="Add more items" what={`The free plan holds ${FREE_LIMITS.items} pieces. Premium has no limit, with room for packed-away bins and bags of hand-me-downs.`} className="relative flex size-10 items-center justify-center rounded-full border border-line bg-surface text-xl leading-none"><span aria-hidden="true">+</span><span className="sr-only">Add items (Premium)</span><span className="absolute -right-1 -top-1"><Crown /></span></PremiumLock>
+            : <Link href="/closet/bulk?back=%2Fdashboard" aria-label="Add items" title="Add items" className="flex size-10 items-center justify-center rounded-full bg-accent text-2xl leading-none text-accent-ink">+</Link>)}
           <SettingsLink accountName={accountName} compact={home} />
         </span>
       </header>

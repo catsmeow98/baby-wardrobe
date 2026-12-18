@@ -5,7 +5,8 @@ import { useRouter } from 'next/navigation';
 import { ItemIcon } from '@/components/item-icon';
 import { Sheet } from '@/components/sheet';
 import { GoalStepper } from '@/components/goal-stepper';
-import { Initial, initialsCls } from '@/components/initial';
+import { Initial, initialsCls, toneHex } from '@/components/initial';
+import { NeedBar, NeedKey } from '@/components/need-row';
 import { FilterSelect } from '@/components/nav-select';
 import { defaultOrderName } from '@/components/order-select';
 import { btnCls, btnGhostCls, inputCls } from '@/components/ui';
@@ -348,37 +349,40 @@ export function NeedsCart({ childId, legacyIds = [], list, types, sizeLabels, mo
                 {g === firstFolded && (
                   <li className="border-t border-line pb-1 pt-3 text-xs font-semibold uppercase tracking-wide text-muted first:border-t-0">{goals ? 'No goal' : 'Covered'}</li>
                 )}
-                <li className="flex min-h-16 items-center gap-3 border-t border-line py-2 first:border-t-0">
-                  <button type="button" className="flex min-w-0 flex-1 items-center gap-3 text-left"
-                    onClick={() => setOpen({ categoryId: g.categoryId, sizeId: g.sizeId, need: g.need, info: { goal: g.goal, owned: g.owned, incoming: g.incoming }, goalRow: goals ? g : undefined, shopRow: goals ? undefined : g })}>
-                    {group === 'size' && <ItemIcon itemKey={icon(g.categoryId)} size={26} className="shrink-0 text-accent" />}
-                    {g.who && <Initial letter={g.who.initial} name={g.who.name} tone={g.who.tone} size="md" />}
-                    <span className="flex min-w-0 flex-col">
-                      <b className="truncate text-sm">{group === 'size' ? name(g.categoryId) : g.sizeLabel}{group === 'item' && g.months && <span className="font-normal text-muted"> · {g.months}</span>}</b>
-                      <span className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-muted">
-                        <NeedBadge need={goals ? g.need : rest} split={goals || rest === g.need ? g.split : undefined} shared={g.shared} hasGoal={g.tracked !== false && g.goal > 0} />
-                        <span>
-                          {/* Goals: "Have 2 of 4"; Shop: "Have 2". */}{goals && goalTotal(g) > 0 ? `Have ${Math.min(g.owned, goalTotal(g))} of ${goalTotal(g)}` : `Have ${goals ? g.owned : Math.min(g.owned, g.goal)}`}{g.incoming ? ` · ${g.incoming} coming` : ''}{parkedBy[`${g.categoryId}|${g.sizeId}`] ? ` · ${parkedBy[`${g.categoryId}|${g.sizeId}`]} received, not in closet` : ''}
-                          {!goals && got > 0 && rest < g.need ? ` · ${got} in cart` : ''}
+                {(() => {
+                  // One line each: icon, name, whose (color dots), have/goal (+ in cart), a two-shade bar. Tapping the row
+                  // opens its sheet (goal steppers on Goals, the cart count on Shop).
+                  const total = goals ? goalTotal(g) : g.goal;
+                  const have = goals ? Math.min(g.owned, total) : Math.max(0, g.goal - g.need);
+                  const noGoal = goals && (g.tracked === false || total === 0);
+                  const parked = parkedBy[`${g.categoryId}|${g.sizeId}`];
+                  const openRow = () => setOpen({ categoryId: g.categoryId, sizeId: g.sizeId, need: g.need, info: { goal: g.goal, owned: g.owned, incoming: g.incoming }, goalRow: goals ? g : undefined, shopRow: goals ? undefined : g });
+                  return (
+                    <li className="flex min-h-[3.25rem] items-center gap-3 border-t border-line py-1.5 first:border-t-0">
+                      <button type="button" className="flex min-w-0 flex-1 items-center gap-3 text-left" onClick={openRow}>
+                        {group === 'size' && <ItemIcon itemKey={icon(g.categoryId)} size={22} className="shrink-0 text-muted" />}
+                        {g.who && <Initial letter={g.who.initial} name={g.who.name} tone={g.who.tone} />}
+                        <span className="flex min-w-0 flex-1 flex-col gap-1.5">
+                          <span className="flex items-baseline justify-between gap-2">
+                            <b className="truncate text-sm">{group === 'size' ? name(g.categoryId) : g.sizeLabel}{group === 'item' && g.months && <span className="font-normal text-muted"> · {g.months}</span>}</b>
+                            <span className="flex shrink-0 items-center gap-1 text-xs">
+                              {g.split && g.split.length > 1 && g.split.map((k) => <span key={k.name} aria-label={k.name} className="size-2 rounded-full" style={{ background: toneHex(k.tone) }} />)}
+                              {noGoal ? <span className="text-muted">No goal</span> : <b className="ml-0.5 tabular-nums">{have}/{total}</b>}
+                              {!goals && got > 0 && <b className="tabular-nums text-accent">+{got}</b>}
+                            </span>
+                          </span>
+                          {!noGoal && <NeedBar have={have} cart={goals ? 0 : got} goal={total} />}
+                          {parked ? <span className="text-[11px] text-muted">{parked} received, not in closet</span> : null}
                         </span>
-                      </span>
-                    </span>
-                  </button>
-                  {goals && differs(g)
-                    ? (
-                      <button type="button" onClick={() => setOpen({ categoryId: g.categoryId, sizeId: g.sizeId, need: g.need, info: { goal: g.goal, owned: g.owned, incoming: g.incoming }, goalRow: g })}
-                        className="flex shrink-0 flex-col items-center" aria-label={`Goal for ${name(g.categoryId)} ${g.sizeLabel}: ${goalTotal(g)} (${g.members!.map((m) => `${m.who.name} ${m.tracked ? m.goal : 'none'}`).join(', ')}). Change`}>
-                        <span className="text-[11px] font-semibold uppercase tracking-wide text-muted" aria-hidden="true">Goal</span>
-                        <span className="flex items-center gap-1.5 rounded-full border border-line py-1 pl-3 pr-2 text-sm font-bold">
-                          <span className="tabular-nums">{goalTotal(g)}</span>
-                          <span className="text-accent" aria-hidden="true">›</span>
-                        </span>
+                        {goals && <span aria-hidden="true" className="shrink-0 text-2xl font-light leading-none text-muted">›</span>}
                       </button>
-                    )
-                    : goals
-                    ? <GoalStepper key={`${g.categoryId}:${g.sizeId}:${g.who?.id ?? ''}:${g.twins?.map((t) => t.id).join() ?? ''}`} childId={g.who?.id} childIds={g.twins?.map((t) => t.id)} categoryId={g.categoryId} sizeId={g.sizeId} target={g.tracked === false ? null : g.goal} label={`${g.who ? `${g.who.name}’s ` : ''}${name(g.categoryId)} ${g.sizeLabel}`} />
-                    : <CartStepper label={`${name(g.categoryId)} ${g.sizeLabel}`} n={got} onChange={(n) => set(g.categoryId, g.sizeId, n)} />}
-                </li>
+                      {!goals && (got === 0 && rest > 0
+                        ? <button type="button" onClick={() => set(g.categoryId, g.sizeId, g.need)} aria-label={`Add ${g.need} ${name(g.categoryId)} ${g.sizeLabel} to the cart`}
+                            className="flex size-10 shrink-0 items-center justify-center rounded-full border border-accent text-xl leading-none text-accent">+</button>
+                        : <CartStepper label={`${name(g.categoryId)} ${g.sizeLabel}`} n={got} onChange={(n) => set(g.categoryId, g.sizeId, n)} />)}
+                    </li>
+                  );
+                })()}
                 </Fragment>
               );
             })}
@@ -420,6 +424,7 @@ export function NeedsCart({ childId, legacyIds = [], list, types, sizeLabels, mo
       ) : (
         <>
           {shopFirst.map(renderSection)}
+          {!goals && shopFirst.length > 0 && <div className="-mt-2 px-1"><NeedKey /></div>}
           {coveredSecs.length > 0 && (
             <section className="rounded-xl border border-dashed border-line px-4 py-3">
               <button type="button" aria-expanded={showCovered} className="flex w-full items-center justify-between gap-2 text-left text-sm" onClick={() => setShowCovered((v) => !v)}>
