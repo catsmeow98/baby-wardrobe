@@ -59,11 +59,14 @@ export default async function OutfitsPage({ searchParams }: { searchParams: Prom
   });
   // When it fits no one, the first reason that holds, for the children it is for: a piece too small for all of them
   // (outgrown), one some child hasn't grown into (too big), a piece out of the closet, nobody's style, or no size to go by.
-  type Misfit = 'outgrown' | 'big' | 'stored' | 'daycare' | 'away' | 'style' | 'unknown';
+  type Misfit = 'outgrown' | 'next' | 'big' | 'stored' | 'daycare' | 'away' | 'style' | 'unknown';
   const misfit = (itemIds: string[], kids: typeof ctx.kids): Misfit => {
     const states = kids.map((k) => itemIds.map((id) => { const i = inv.get(id); return i ? fitStateFor(i, k.from, k.to) : 'unknown'; }));
     if (states.length && states.every((st) => st.includes('outgrown'))) return 'outgrown';
-    if (states.some((st) => !st.includes('outgrown') && st.includes('notyet'))) return 'big';
+    // Between kids: one child has outgrown it and another hasn't grown into it yet: kept for the younger one.
+    const growing = kids.filter((_, n) => !states[n].includes('outgrown') && states[n].includes('notyet'));
+    if (growing.length && states.some((st) => st.includes('outgrown'))) return 'next';
+    if (growing.length) return 'big';
     const away = itemIds.map((id) => inv.get(id)?.status).find((st) => st && st !== 'active');
     if (away) return away === 'stored' ? 'stored' : away === 'daycare' ? 'daycare' : 'away';
     if (kids.length && kids.every((k) => itemIds.some((id) => !canWear(k.wears, genderOf.get(id) ?? null)))) return 'style';
@@ -71,6 +74,7 @@ export default async function OutfitsPage({ searchParams }: { searchParams: Prom
   };
   const MISFIT: Record<Misfit, { text: string; cls: string }> = {
     outgrown: { text: 'Outgrown', cls: 'bg-bad-soft text-bad' },
+    next: { text: 'Next for', cls: 'bg-cold-soft text-cold' },
     big: { text: 'Too big', cls: 'bg-cold-soft text-cold' },
     stored: { text: 'In storage', cls: 'bg-line text-muted' },
     daycare: { text: 'At daycare', cls: 'bg-line text-muted' },
@@ -90,7 +94,13 @@ export default async function OutfitsPage({ searchParams }: { searchParams: Prom
     // Who it is for (none picked = anyone): fits is worked out for them.
     const forKids = (o.child_ids ?? []).length ? ctx.kids.filter((k) => o.child_ids!.includes(k.id)) : ctx.kids;
     const size = outfitSize(items.map((i) => i.sizeOrders ?? []));
-    return { o, items, placed, size, fits: forKids.filter((k) => fitsKid(itemIds, k)), misfit: misfit(itemIds, forKids) };
+    const why = misfit(itemIds, forKids);
+    // Who it waits for, when it is between kids: those it is too big for and not yet outgrown.
+    const nextFor = why === 'next' ? forKids.filter((k) => {
+      const st = itemIds.map((id) => { const i = inv.get(id); return i ? fitStateFor(i, k.from, k.to) : 'unknown'; });
+      return !st.includes('outgrown') && st.includes('notyet');
+    }) : [];
+    return { o, items, placed, size, fits: forKids.filter((k) => fitsKid(itemIds, k)), misfit: why, nextFor };
   });
   const wx = sp.wx === 'warm' || sp.wx === 'cold' ? sp.wx : '';
   const sizeF = sp.size && /^\d{1,2}$/.test(sp.size) ? ctx.sizeByOrder.get(Number(sp.size)) : undefined;
@@ -206,7 +216,7 @@ export default async function OutfitsPage({ searchParams }: { searchParams: Prom
           <section key={sec.key || 'other'} className="flex flex-col gap-2">
             <h2 className="text-xs font-extrabold uppercase tracking-wide text-muted">{sec.name} · {sec.list.length}</h2>
             <ul className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-3">
-              {sec.list.map(({ o, items, placed, fits, size, misfit }) => {
+              {sec.list.map(({ o, items, placed, fits, size, misfit, nextFor }) => {
                 const byId = new Map(items.map((i) => [i.id, i]));
                 return (
                   <li key={o.id} data-del-id={o.id}>
@@ -217,7 +227,9 @@ export default async function OutfitsPage({ searchParams }: { searchParams: Prom
                         {size.kind !== 'none' && <span className="rounded-full bg-bg px-1.5 py-px font-bold text-ink">{outfitSizeText(size, sizeLabel)}</span>}
                         {fits.length > 0
                           ? <span className={`${tagCls} bg-good-soft text-good`}>Fits{many && <span className={initialsCls}>{fits.map((k) => { const c = kidOf(k.id)!; return <Initial key={k.id} letter={initialOf(c.name)} name={c.name} tone={ctx.toneOf.get(k.id)} />; })}</span>} now</span>
-                          : <span className={`${tagCls} ${MISFIT[misfit].cls}`}>{MISFIT[misfit].text}</span>}
+                          : misfit === 'next'
+                            ? <span className={`${tagCls} ${MISFIT.next.cls}`}>Next for<span className={initialsCls}>{nextFor.map((k) => { const c = kidOf(k.id)!; return <Initial key={k.id} letter={initialOf(c.name)} name={c.name} tone={ctx.toneOf.get(k.id)} />; })}</span></span>
+                            : <span className={`${tagCls} ${MISFIT[misfit].cls}`}>{MISFIT[misfit].text}</span>}
                       </span>
                     </Link>
                   </li>
