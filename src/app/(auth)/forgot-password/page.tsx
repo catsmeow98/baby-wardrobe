@@ -19,7 +19,7 @@ export default async function ForgotPasswordPage({ searchParams }: { searchParam
         <input className={inputCls} type="email" name="email" autoComplete="email" required />
       </label>
       <button className={btnCls} type="submit">Send reset link</button>
-      <Link className="text-sm text-accent underline" href="/login">Back to sign in</Link>
+      <Link className="tap text-sm text-accent underline" href="/login">Back to sign in</Link>
     </form>
     </AuthCard>
   );

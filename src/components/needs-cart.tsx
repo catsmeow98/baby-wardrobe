@@ -5,8 +5,9 @@ import { useRouter } from 'next/navigation';
 import { ItemIcon } from '@/components/item-icon';
 import { Sheet } from '@/components/sheet';
 import { EmptyState } from '@/components/empty-state';
+import { showToast } from '@/lib/toast';
 import { GoalStepper } from '@/components/goal-stepper';
-import { Initial, initialsCls, toneHex } from '@/components/initial';
+import { Initial, initialsCls } from '@/components/initial';
 import { NeedBar, NeedKey } from '@/components/need-row';
 import { FilterSelect } from '@/components/nav-select';
 import { defaultOrderName } from '@/components/order-select';
@@ -229,9 +230,10 @@ export function NeedsCart({ childId, legacyIds = [], list, types, sizeLabels, mo
   }
 
   function clearCart() {
-    if (!window.confirm('Clear the cart? Nothing will be marked as bought.')) return;
+    const before = cart;
     setCart({});
     setShowCart(false);
+    showToast({ text: 'Cart cleared', undo: () => setCart(before) });
   }
 
   const name = (categoryId: string) => types[categoryId]?.name ?? 'Item';
@@ -367,18 +369,18 @@ export function NeedsCart({ childId, legacyIds = [], list, types, sizeLabels, mo
                           <span className="flex items-baseline justify-between gap-2">
                             <b className="truncate text-sm">{group === 'size' ? name(g.categoryId) : g.sizeLabel}{group === 'item' && g.months && <span className="font-normal text-muted"> · {g.months}</span>}</b>
                             <span className="flex shrink-0 items-center gap-1 text-xs">
-                              {g.split && g.split.length > 1 && g.split.map((k) => <span key={k.name} aria-label={k.name} className="size-2 rounded-full" style={{ background: toneHex(k.tone) }} />)}
+                              {g.split && g.split.length > 1 && <span className={initialsCls}>{g.split.map((k) => <Initial key={k.name} letter={k.initial} name={k.name} tone={k.tone} />)}</span>}
                               {noGoal ? <span className="text-muted">No goal</span> : <b className="ml-0.5 tabular-nums">{have}/{total}</b>}
                               {!goals && got > 0 && <b className="tabular-nums text-accent">+{got}</b>}
                             </span>
                           </span>
                           {!noGoal && <NeedBar have={have} cart={goals ? 0 : got} goal={total} />}
-                          {parked ? <span className="text-[11px] text-muted">{parked} received, not in closet</span> : null}
+                          {parked ? <span className="text-xs text-muted">{parked} received, not in closet</span> : null}
                         </span>
                         {goals && <span aria-hidden="true" className="shrink-0 text-2xl font-light leading-none text-muted">›</span>}
                       </button>
                       {!goals && (got === 0 && rest > 0
-                        ? <button type="button" onClick={() => set(g.categoryId, g.sizeId, 1)} aria-label={`Add 1 ${name(g.categoryId)} ${g.sizeLabel} to the cart`}
+                        ? <button type="button" onClick={() => { set(g.categoryId, g.sizeId, 1); showToast({ text: `Added ${name(g.categoryId)} ${g.sizeLabel} to the cart`, undo: () => set(g.categoryId, g.sizeId, 0) }); }} aria-label={`Add 1 ${name(g.categoryId)} ${g.sizeLabel} to the cart`}
                             className="flex size-10 shrink-0 items-center justify-center rounded-full border border-accent text-xl leading-none text-accent">+</button>
                         : <CartStepper label={`${name(g.categoryId)} ${g.sizeLabel}`} n={got} onChange={(n) => set(g.categoryId, g.sizeId, n)} />)}
                     </li>
@@ -439,7 +441,7 @@ export function NeedsCart({ childId, legacyIds = [], list, types, sizeLabels, mo
           {showCovered && coveredSecs.map(renderSection)}
         </>
       )}
-      {!goals && sections.length === 0 && <button type="button" className="self-center text-sm text-accent underline" onClick={() => setAdding({})}>+ Add something not on the list</button>}
+      {!goals && sections.length === 0 && <button type="button" className="tap self-center text-sm text-accent underline" onClick={() => setAdding({})}>+ Add something not on the list</button>}
       {adding && (
         <Sheet onClose={() => setAdding(null)} label="Add something not on the list">
           <h2 className="font-display text-lg font-bold">Add something not on the list</h2>
@@ -612,7 +614,7 @@ export function NeedsCart({ childId, legacyIds = [], list, types, sizeLabels, mo
             </p>
           )}
           {inCart(open.categoryId, open.sizeId) > 0 && (
-            <div><button type="button" className="text-sm text-bad underline" onClick={() => { set(open.categoryId, open.sizeId, 0); setOpen(null); }}>Remove from cart</button></div>
+            <div><button type="button" className="tap text-sm text-bad underline" onClick={() => { set(open.categoryId, open.sizeId, 0); setOpen(null); }}>Remove from cart</button></div>
           )}
           </>)}
         </Sheet>
@@ -669,7 +671,7 @@ export function NeedsCart({ childId, legacyIds = [], list, types, sizeLabels, mo
                   <button type="button" className="flex size-9 items-center justify-center rounded-full border border-line" aria-label="One fewer" onClick={() => set(l.categoryId, l.sizeId, l.qty - 1)}>−</button>
                   <b className="w-6 text-center tabular-nums">{l.qty}</b>
                   <button type="button" className="flex size-9 items-center justify-center rounded-full border border-line" aria-label="One more" disabled={l.qty >= MAX_IN_CART} onClick={() => set(l.categoryId, l.sizeId, l.qty + 1)}>+</button>
-                  <button type="button" className="ml-1 text-sm text-bad underline" onClick={() => set(l.categoryId, l.sizeId, 0)} aria-label={`Remove ${name(l.categoryId)} from cart`}>Remove</button>
+                  <button type="button" className="tap ml-1 text-sm text-bad underline" onClick={() => set(l.categoryId, l.sizeId, 0)} aria-label={`Remove ${name(l.categoryId)} from cart`}>Remove</button>
                 </li>
               );
             })}
@@ -697,7 +699,7 @@ export function NeedsCart({ childId, legacyIds = [], list, types, sizeLabels, mo
                 </>
               )}
               <div className="flex justify-between">
-                <button type="button" className="text-sm text-bad underline" onClick={clearCart}>Clear cart</button>
+                <button type="button" className="tap text-sm text-bad underline" onClick={clearCart}>Clear cart</button>
                 <button type="button" className={btnGhostCls} onClick={() => setShowCart(false)}>Close</button>
               </div>
             </div>
@@ -738,7 +740,7 @@ export function CartStepper({ label, n, onChange }: { label: string; n: number; 
   const b = 'flex size-9 items-center justify-center rounded-full border border-line bg-surface text-lg font-bold text-accent disabled:opacity-40';
   return (
     <span className="flex shrink-0 flex-col items-center">
-      <span className={`text-[11px] font-semibold uppercase tracking-wide ${n ? 'text-accent' : 'text-muted'}`} aria-hidden="true">🛒 In cart</span>
+      <span className={`text-xs font-semibold uppercase tracking-wide ${n ? 'text-accent' : 'text-muted'}`} aria-hidden="true">🛒 In cart</span>
       <span className="flex items-center gap-1.5" role="group" aria-label={`${label} in the cart`}>
         <button type="button" className={b} aria-label={`Take one ${label} out of the cart`} disabled={n === 0} onClick={() => onChange(n - 1)}>−</button>
         <output className="w-6 text-center font-bold tabular-nums" aria-live="polite">{n}</output>

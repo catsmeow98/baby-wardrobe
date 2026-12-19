@@ -16,7 +16,7 @@ import { forecastFor, loadMeasurements, todayIso } from '@/lib/forecast-data';
 import { ForecastChart } from '@/components/forecast-chart';
 import { AllMeasurements } from '@/components/all-measurements';
 import type { Sex } from '@/lib/domain';
-import { addMeasurement, deleteMeasurement } from './actions';
+import { addMeasurement } from './actions';
 import { Initial, kidChipOn, toneBg, toneHex } from '@/components/initial';
 import { initialOf } from '@/lib/household-data';
 import { ageText } from '@/lib/age-text';
@@ -26,7 +26,6 @@ export const metadata: Metadata = { title: 'Forecast' };
 
 const month = (iso: string) => monYY(iso);
 const day = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-US', { dateStyle: 'medium', timeZone: 'UTC' });
-const HORIZONS = [6, 12, 24];
 const cardCls = 'rounded-xl border border-line bg-surface';
 
 export default async function ForecastPage({ searchParams }: { searchParams: Promise<{ brand?: string; h?: string; error?: string; ok?: string; kid?: string }> }) {
@@ -38,7 +37,8 @@ export default async function ForecastPage({ searchParams }: { searchParams: Pro
   const curFrom = ctx.sizesOf.get(child.id)?.from ?? null;
   const curTo = ctx.sizesOf.get(child.id)?.to ?? null;
   const kidQ = ctx.children.length > 1 ? `kid=${child.id}&` : '';
-  const horizon = HORIZONS.includes(Number(sp.h)) ? Number(sp.h) : 12;
+  // Always two years ahead: enough to plan, with no choice to make.
+  const horizon = 24;
 
   const measurements = await loadMeasurements(ctx, child.id);
   // Brand charts (fit ratings) are hidden for now: always the standard chart.
@@ -54,10 +54,8 @@ export default async function ForecastPage({ searchParams }: { searchParams: Pro
     const s = ctx.sizeByOrder.get(order);
     return s ? sizeName(s) : '';
   };
-  const href = (h: number) => `/forecast?${kidQ}h=${h}`;
   const ready = Boolean(child.birth_date && child.growth_reference);
   const latest = measurements[measurements.length - 1];
-  const chip = (on: boolean) => `rounded-full border px-3 py-1.5 text-sm ${on ? 'border-accent bg-accent text-accent-ink' : 'border-line bg-surface'}`;
 
   return (
     <>
@@ -73,7 +71,7 @@ export default async function ForecastPage({ searchParams }: { searchParams: Pro
       <FormMessage error={sp.error} message={sp.ok} />
       {drift !== null && span && span.from !== null && (
         <section className="rounded-xl border border-hi bg-hi/25 px-4 py-2">
-          <DriftQuestion childId={child.id} name={child.name} measuresLike={nameOf(drift)} back={`/forecast?${kidQ}h=${horizon}`}
+          <DriftQuestion childId={child.id} name={child.name} measuresLike={nameOf(drift)} back={`/forecast?${kidQ}`.replace(/[?&]$/, "")}
             setTo={span.to !== null && span.to > span.from ? `${nameOf(span.from)} to ${nameOf(span.to)}` : nameOf(span.from)} />
         </section>
       )}
@@ -100,7 +98,7 @@ export default async function ForecastPage({ searchParams }: { searchParams: Pro
               return <li key={z.id} className="contents"><b>{sizeName(z)}</b><span className="text-muted">{w.months}</span></li>;
             })}
           </ul>
-          <Link className="text-sm text-accent underline" href="/settings?s=children">Add the birth date once {child.name} arrives</Link>
+          <Link className="tap text-sm text-accent underline" href="/settings?s=children">Add the birth date once {child.name} arrives</Link>
         </section>
       )}
 
@@ -117,12 +115,12 @@ export default async function ForecastPage({ searchParams }: { searchParams: Pro
           <span className="flex flex-col">
             <span className="text-xs uppercase tracking-wide opacity-80">Now</span>
             <b className="font-display text-3xl">{curFrom !== null ? (curTo !== null && curTo > curFrom ? `${nameOf(curFrom)}–${nameOf(curTo)}` : nameOf(curFrom)) : nameOf(t.now)}</b>
-            <PopupSheet label={`${child.name}’s current size`} button="Change size" buttonClass="mt-1 self-start text-xs font-semibold underline opacity-90">
+            <PopupSheet label={`${child.name}’s current size`} button="Change size" buttonClass="tap mt-1 self-start text-sm font-semibold underline opacity-90">
               <div className="flex flex-col gap-3 text-ink">
               <p className="-mt-2 text-sm text-muted">The size {child.name} wears now. The forecast and “next size” follow it, even if the chart says otherwise.</p>
               <form action={setChildSize} className="flex flex-col gap-3">
                 <input type="hidden" name="child" value={child.id} />
-                <input type="hidden" name="back" value={`/forecast?${kidQ}h=${horizon}`} />
+                <input type="hidden" name="back" value={`/forecast?${kidQ}`.replace(/[?&]$/, "")} />
                 <select name="size" className={inputCls} defaultValue={child.current_size_id ?? ''} aria-label="Current size">
                   {ctx.sizes.map((z) => <option key={z.id} value={z.id}>{sizeName(z)}</option>)}
                 </select>
@@ -155,11 +153,7 @@ export default async function ForecastPage({ searchParams }: { searchParams: Pro
           <section className={`${cardCls} flex flex-col gap-2 p-4`}>
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-xs font-semibold uppercase tracking-wide text-muted">Sizes ahead</h2>
-              <div className="flex gap-1.5" role="group" aria-label="Months ahead">
-                {HORIZONS.map((h) => (
-                  <Link key={h} href={href(h)} aria-current={h === horizon ? 'true' : undefined} className={chip(h === horizon)}>{h}m</Link>
-                ))}
-              </div>
+
             </div>
             <SizesAhead color={color} ticks={ticks.map((r, i) => (i === 0 ? 'Now' : monYY(r.date)))}
               runs={runs.map((r, i) => {
@@ -175,7 +169,7 @@ export default async function ForecastPage({ searchParams }: { searchParams: Pro
       <details className={`${cardCls} group px-4`}>
         <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 [&::-webkit-details-marker]:hidden">
           {latest
-            ? <span className="flex flex-col"><b className="text-sm tabular-nums">Last measured {latest.lengthIn} in</b><span className="text-xs text-muted">{day(latest.date)}</span></span>
+            ? <span data-del-id={latest.id} className="flex flex-col"><b className="text-sm tabular-nums">Last measured {latest.lengthIn} in</b><span className="text-xs text-muted">{day(latest.date)}</span></span>
             : <span className="text-sm text-muted">No measurements yet</span>}
           <span className="flex size-9 shrink-0 items-center justify-center rounded-full border border-accent text-xl leading-none text-accent transition-transform group-open:rotate-45" aria-label="Add a measurement">+</span>
         </summary>
@@ -187,7 +181,7 @@ export default async function ForecastPage({ searchParams }: { searchParams: Pro
         </form>
         {measurements.length > 0 && (
           <div className="border-t border-line py-2.5">
-            <AllMeasurements items={measurements.map((m) => ({ id: m.id, date: m.date, lengthIn: m.lengthIn }))} childId={child.id} onDelete={deleteMeasurement} />
+            <AllMeasurements items={measurements.map((m) => ({ id: m.id, date: m.date, lengthIn: m.lengthIn }))} />
           </div>
         )}
       </details>

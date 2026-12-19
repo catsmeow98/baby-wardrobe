@@ -13,7 +13,7 @@ const RECENT = '__recent';
 const tab = (on: boolean) =>
   `shrink-0 rounded-full border px-3 py-1.5 text-[13px] ${on ? 'border-ink bg-ink text-bg' : 'border-line bg-surface text-muted'}`;
 const tile = (on: boolean) =>
-  `flex h-16 flex-col items-center justify-center gap-1 rounded-xl border px-1 text-center text-[11px] leading-tight ${on ? 'border-accent bg-accent text-accent-ink' : 'border-line bg-surface text-ink'}`;
+  `flex h-16 flex-col items-center justify-center gap-1 rounded-xl border px-1 text-center text-xs leading-tight ${on ? 'border-accent bg-accent text-accent-ink' : 'border-line bg-surface text-ink'}`;
 
 /**
  * Pick the item type: a row of item categories to swipe through (Recent first, when there is one), then that category's
@@ -73,7 +73,7 @@ export function CategoryPicker({ categories, name, defaultId, className = labelC
           ))}
           {allowNew && (
             <button type="button" role="radio" aria-checked={creating} onClick={() => pick(NEW_TYPE)}
-              className={creating ? tile(true) : 'flex h-16 items-center justify-center rounded-xl border border-dashed border-line px-1 text-center text-[11px] text-accent'}>+ New type</button>
+              className={creating ? tile(true) : 'flex h-16 items-center justify-center rounded-xl border border-dashed border-line px-1 text-center text-xs text-accent'}>+ New type</button>
           )}
         </div>
       )}

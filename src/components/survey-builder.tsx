@@ -162,7 +162,7 @@ export function SurveyBuilder({ initial, initialSizes, birthMonth, currentSize, 
                             {FREQ_KEYS.map((f) => <option key={f} value={f}>{FREQ[f].label}</option>)}
                           </select>
                         </label>
-                        <button type="button" className="text-sm text-bad underline" onClick={() => change(size, occ, (list) => list.filter((_, j) => j !== i))}>Remove</button>
+                        <button type="button" className="tap text-sm text-bad underline" onClick={() => change(size, occ, (list) => list.filter((_, j) => j !== i))}>Remove</button>
                       </div>
                     </div>
                   ))}

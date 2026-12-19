@@ -67,7 +67,7 @@ export function MultiSelect({ label, name, options, defaultSelected = [], value,
           })}
         </div>
         <div className="flex justify-between border-t border-line pt-2">
-          <button type="button" className="text-sm text-accent underline disabled:opacity-40" disabled={sel.length === 0} onClick={() => set([])}>Clear</button>
+          <button type="button" className="tap text-sm text-accent underline disabled:opacity-40" disabled={sel.length === 0} onClick={() => set([])}>Clear</button>
           <button type="button" className="text-sm font-medium" onClick={() => setOpen(false)}>Done</button>
         </div>
       </div>

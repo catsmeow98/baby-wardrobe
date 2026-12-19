@@ -43,7 +43,7 @@ export function PremiumLock({ children, title, what, className = '' }: { childre
         <Sheet label={`${title}: Premium`} onClose={() => setOpen(false)}>
           <p className="flex items-center gap-2 font-display text-lg font-bold"><Crown className="size-5" />{title}</p>
           <UpgradeLine what={what} />
-          <div className="flex justify-end"><button type="button" className="text-sm text-muted underline" onClick={() => setOpen(false)}>Not now</button></div>
+          <div className="flex justify-end"><button type="button" className="tap text-sm text-muted underline" onClick={() => setOpen(false)}>Not now</button></div>
         </Sheet>
       )}
     </>

@@ -69,7 +69,7 @@ export function ReturnOrder({ orderId, items }: { orderId: string; items: Return
         <button type="submit" disabled={busy} className={mode === 'delete' ? 'rounded-lg bg-bad-soft px-4 py-2 font-bold text-bad' : 'rounded-lg bg-accent px-4 py-2 font-bold text-accent-ink'}>
           {busy ? 'Saving…' : mode === 'delete' ? `Delete order${ticked.size ? ` and ${ticked.size} item${ticked.size === 1 ? '' : 's'}` : ''}` : `Mark returned${ticked.size ? ` and remove ${ticked.size} item${ticked.size === 1 ? '' : 's'}` : ''}`}
         </button>
-        <button type="button" className="text-sm text-accent underline" onClick={() => setOpen(false)}>Cancel</button>
+        <button type="button" className="tap text-sm text-accent underline" onClick={() => setOpen(false)}>Cancel</button>
       </div>
     </form>
   );

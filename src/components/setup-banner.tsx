@@ -18,7 +18,7 @@ export async function SetupBanner({ ctx }: { ctx: Ctx }) {
       </div>
       <div className="flex items-center gap-3">
         <Link className={btnCls} href={stepPath(s.next ?? 'welcome')}>Continue</Link>
-        <form action={dismissSetup}><button type="submit" className="text-sm text-muted underline">Hide</button></form>
+        <form action={dismissSetup}><button type="submit" className="tap text-sm text-muted underline">Hide</button></form>
       </div>
     </section>
   );

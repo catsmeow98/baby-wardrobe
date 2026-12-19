@@ -39,7 +39,7 @@ export function GoalStepper({ categoryId, sizeId, target, label, childId, childI
   const btn = 'flex size-9 items-center justify-center rounded-full border border-line bg-surface text-lg font-bold text-accent disabled:opacity-40';
   return (
     <span className="flex shrink-0 flex-col items-center">
-      <span className="text-[11px] font-semibold uppercase tracking-wide text-muted" aria-hidden="true">{childIds && childIds.length > 1 ? 'Goal each' : 'Goal'}</span>
+      <span className="text-xs font-semibold uppercase tracking-wide text-muted" aria-hidden="true">{childIds && childIds.length > 1 ? 'Goal each' : 'Goal'}</span>
       <span className="flex items-center gap-1.5" role="group" aria-label={`Goal for ${label}`}>
         <button type="button" className={btn} aria-label={`Lower the ${label} goal`} disabled={value === null || value <= 0} onClick={() => change(Math.max(0, (value ?? 0) - 1))}>−</button>
         <output className="w-7 text-center text-base font-bold tabular-nums" aria-live="polite">{value ?? '–'}</output>

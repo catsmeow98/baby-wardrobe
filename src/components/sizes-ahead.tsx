@@ -19,7 +19,7 @@ export function SizesAhead({ runs, color, ticks }: {
         {runs.map((r, i) => (
           <li key={r.label}>
             <button type="button" onClick={() => setPick(i)} aria-pressed={i === pick} aria-label={`${r.label}: ${r.months}`}
-              className="grid w-full grid-cols-[4.75rem_minmax(0,1fr)] items-center gap-2 py-1 text-left">
+              className="grid min-h-11 w-full grid-cols-[4.75rem_minmax(0,1fr)] items-center gap-2 py-1 text-left">
               <b className="whitespace-nowrap text-sm" style={i === pick ? { color } : undefined}>{r.label}</b>
               <span className="relative h-6 rounded-md bg-line/60">
                 <span className="absolute inset-y-0 rounded-md" style={{
@@ -32,7 +32,7 @@ export function SizesAhead({ runs, color, ticks }: {
           </li>
         ))}
       </ul>
-      <div className="grid grid-cols-[4.75rem_minmax(0,1fr)] gap-2 text-[11px] text-muted">
+      <div className="grid grid-cols-[4.75rem_minmax(0,1fr)] gap-2 text-xs text-muted">
         <span />
         <span className="flex justify-between">{ticks.map((t, i) => <span key={i}>{t}</span>)}</span>
       </div>

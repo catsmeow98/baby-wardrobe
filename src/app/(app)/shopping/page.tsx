@@ -368,7 +368,7 @@ export default async function ShoppingPage({ searchParams }: { searchParams: Pro
         const total = o.lines.reduce((t, l) => t + l.ordered, 0);
         const got = o.lines.reduce((t, l) => t + Math.min(l.received, l.ordered), 0);
         return (
-          <section key={o.id} className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-4">
+          <section key={o.id} data-del-id={o.id} className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-4">
             {/* Folded: name, date, how much has arrived and the one next step. The pieces, rename and delete open on tap. */}
             <details className="group">
               <summary className="flex cursor-pointer list-none flex-col gap-2 [&::-webkit-details-marker]:hidden">

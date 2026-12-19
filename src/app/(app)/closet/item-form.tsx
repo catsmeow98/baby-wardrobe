@@ -91,7 +91,7 @@ export function ItemForm({ action, categories, sizes, labels, brands, defaults: 
       </MoreCard>
       <StickyActions className="-mx-4 px-4">
         <button className={btnCls} type="submit">{submitLabel}</button>
-        {back && <Link className="text-sm text-accent underline" href={back}>Cancel</Link>}
+        {back && <Link className="tap text-sm text-accent underline" href={back}>Cancel</Link>}
       </StickyActions>
     </form>
   );

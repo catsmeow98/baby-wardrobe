@@ -31,7 +31,7 @@ function Ring({ pct, fill, track, center, big = false }: { pct: number; fill: st
       style={{ background: `conic-gradient(${fill} 0 ${pct}%, ${track} ${pct}% 100%)` }}
       role="img" aria-label={`${pct}% of goal pieces`}>
       <span className="absolute inset-[5px] rounded-full" style={{ background: center }} />
-      <b className={`relative tabular-nums leading-none ${big ? 'text-sm' : 'text-[11px]'}`}>{pct}%</b>
+      <b className={`relative tabular-nums leading-none ${big ? 'text-sm' : 'text-xs'}`}>{pct}%</b>
     </span>
   );
 }
@@ -56,7 +56,7 @@ export function ChildCards({ cards }: { cards: ChildCard[] }) {
           const face = 'flex h-full flex-col rounded-2xl [backface-visibility:hidden]';
           const narrow = !one;
           const line = (label: string, body: ReactNode, rule: string) => narrow
-            ? <span className="mt-auto flex w-full flex-col border-t pt-1 text-[11px] leading-snug" style={{ borderColor: rule }}><span className="opacity-75">{label}</span><b className="[text-wrap:balance]">{body}</b></span>
+            ? <span className="mt-auto flex w-full flex-col border-t pt-1 text-xs leading-snug" style={{ borderColor: rule }}><span className="opacity-75">{label}</span><b className="[text-wrap:balance]">{body}</b></span>
             : <span className="text-xs">{label} <b>{body}</b></span>;
           const front = (
             <div className={`${face} ${narrow ? 'items-center gap-1 px-1.5 py-2.5 text-center' : 'flex-row items-center gap-4 p-4'} text-white`} style={{ background: c.color }}>
@@ -64,12 +64,12 @@ export function ChildCards({ cards }: { cards: ChildCard[] }) {
               {c.size && c.goal > 0 && <Ring pct={pctOf(c.have, c.goal)} fill="#fff" track="rgba(255,255,255,.25)" center={c.color} big={one} />}
               <span className={`flex min-w-0 flex-col ${narrow ? 'items-center gap-1' : 'flex-1 gap-1'}`}>
                 {!narrow && <b className="text-sm">{c.name}</b>}
-                {!c.size ? <Link href="/settings?s=children" onClick={stop} className="text-xs underline">Set {c.name}’s size</Link> : (
+                {!c.size ? <Link href="/settings?s=children" onClick={stop} className="tap text-xs underline">Set {c.name}’s size</Link> : (
                   <>
                     <b className={`font-display leading-none ${one ? 'text-3xl' : 'text-base'}`}>{c.size}</b>
-                    {c.due && <span className="text-[11px] opacity-90">Due {c.due}</span>}
-                    {c.goal > 0 ? <span className="text-[11px] leading-tight opacity-85">{c.have}/{c.goal} pieces</span>
-                      : <Link href={`/shopping?mode=goals&kid=${c.id}`} onClick={stop} className="text-[11px] underline">Set goals</Link>}
+                    {c.due && <span className="text-xs opacity-90">Due {c.due}</span>}
+                    {c.goal > 0 ? <span className="text-xs leading-tight opacity-85">{c.have}/{c.goal} pieces</span>
+                      : <Link href={`/shopping?mode=goals&kid=${c.id}`} onClick={stop} className="tap text-xs underline">Set goals</Link>}
                   </>
                 )}
               </span>
@@ -83,11 +83,11 @@ export function ChildCards({ cards }: { cards: ChildCard[] }) {
               {c.next && c.nextGoal > 0 && <Ring pct={pctOf(c.nextHave, c.nextGoal)} fill={c.color} track={`${c.color}40`} center={`linear-gradient(${tint}, ${tint}), var(--color-bg)`} big={one} />}
               <span className={`flex min-w-0 flex-col ${narrow ? 'items-center gap-1' : 'flex-1 gap-1'}`}>
                 {!narrow && <b className="text-sm">{c.name} · next</b>}
-                {!c.next ? <span className="text-[11px] text-ink">No next size yet</span> : (
+                {!c.next ? <span className="text-xs text-ink">No next size yet</span> : (
                   <>
                     <b className={`font-display leading-none ${one ? 'text-3xl' : 'text-base'}`}>{c.next}</b>
-                    {c.nextGoal > 0 ? <span className="text-[11px] leading-tight text-ink/75">{c.nextHave}/{c.nextGoal} pieces</span>
-                      : <Link href={`/shopping?mode=goals&kid=${c.id}`} onClick={stop} className="text-[11px] text-ink underline">No goals yet · Set goals</Link>}
+                    {c.nextGoal > 0 ? <span className="text-xs leading-tight text-ink/75">{c.nextHave}/{c.nextGoal} pieces</span>
+                      : <Link href={`/shopping?mode=goals&kid=${c.id}`} onClick={stop} className="tap text-xs text-ink underline">No goals yet · Set goals</Link>}
                   </>
                 )}
               </span>
@@ -107,7 +107,7 @@ export function ChildCards({ cards }: { cards: ChildCard[] }) {
           );
         })}
       </div>
-      {cards.some((c) => c.next) && <p className="text-center text-[11px] text-muted">Tap a card to flip between now and next</p>}
+      {cards.some((c) => c.next) && <p className="text-center text-xs text-muted">Tap a card to flip between now and next</p>}
     </section>
   );
 }

@@ -50,7 +50,7 @@ export default async function CategoriesPage({ searchParams }: { searchParams: P
   const dots = 'flex size-9 cursor-pointer list-none items-center justify-center rounded-full text-lg text-muted hover:bg-line/60 [&::-webkit-details-marker]:hidden';
   return (
     <>
-      <Link href="/settings" className="text-sm text-accent underline">← Settings</Link>
+      <Link href="/settings" className="tap text-sm text-accent underline">← Settings</Link>
       <div>
         <h1 className="font-display text-2xl font-bold">Item types</h1>
         <p className="text-sm text-muted">Grouped by item category. Built-ins (<Star />) can be renamed, moved or deleted; changes are yours alone.</p>

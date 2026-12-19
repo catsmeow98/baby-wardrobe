@@ -245,7 +245,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
               <form action={dismissSeasonShift}>
                 <input type="hidden" name="child" value={kid.id} />
                 <input type="hidden" name="sig" value={shiftSignature(shifts, spans)} />
-                <button type="submit" className="text-sm text-muted underline">Not now</button>
+                <button type="submit" className="tap text-sm text-muted underline">Not now</button>
               </form>
             </div>
           </section>
@@ -382,12 +382,12 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
               return (
                 <NeedRow key={`${x.categoryId}-${x.size}`} icon={<TypeIcon type={ctx.catById.get(x.categoryId)} size={22} />}
                   name={typeName(x.categoryId)} size={sizeName(z)} have={x.owned + x.incoming} goal={x.target} need={x.remaining}
-                  dots={ctx.children.length > 1 ? x.split.map((k) => ({ color: toneHex(ctx.toneOf.get(k.id) ?? 0), name: kidName(k.id) })) : undefined}
+                  dots={ctx.children.length > 1 ? x.split.map((k) => ({ letter: initialOf(kidName(k.id)), tone: ctx.toneOf.get(k.id) ?? 0, name: kidName(k.id) })) : undefined}
                   cartOwner={ctx.user.id} categoryId={x.categoryId} sizeId={z.id} />
               );
             })}
             <li><NeedKey /></li>
-            <li className="border-t border-line py-3 text-center"><Link className="text-sm text-accent underline" href="/shopping?when=now">See all in Shopping</Link></li>
+            <li className="border-t border-line py-3 text-center"><Link className="tap text-sm text-accent underline" href="/shopping?when=now">See all in Shopping</Link></li>
           </ul>
         )}
       </section>

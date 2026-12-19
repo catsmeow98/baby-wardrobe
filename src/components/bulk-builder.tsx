@@ -505,7 +505,7 @@ export function BulkBuilder({ userId, childId, categories, labels, sizes, brands
               {busy ?? (rows.length ? 'Choose more photos' : 'Choose photos')}
             </button>
             <button type="button" className={btnGhostCls} disabled={rows.length >= MAX_ROWS} onClick={() => { setDone(null); setCamAlready(rows.filter((r) => r.photo).length); setCamera(true); }}>Take photos</button>
-            {busy === null && rows.length < MAX_ROWS && <button type="button" className="text-sm text-accent underline" onClick={addBlank}>Add an item without a photo</button>}
+            {busy === null && rows.length < MAX_ROWS && <button type="button" className="tap text-sm text-accent underline" onClick={addBlank}>Add an item without a photo</button>}
           </div>
           {busy !== null && rows.length > 0 && <p className="text-sm text-muted">You can tap Next and start filling in the items that are ready while the rest process.</p>}
           {error && <p role="alert" className="text-sm text-bad">{error}</p>}
@@ -626,7 +626,7 @@ export function BulkBuilder({ userId, childId, categories, labels, sizes, brands
                           {r.photo ? <img src={r.photo.preview} alt="" className="size-full object-contain" /> : `#${pos + 1}`}
                         </span>
                         <span className="flex-1"><b>{rowTypes[r.id] ?? 'Item'}</b>{(meta[r.id]?.qty ?? 1) > 1 ? ` ×${meta[r.id]!.qty}` : ''} <span className="text-sm text-muted">· item {pos + 1}</span></span>
-                        <span className="text-sm text-accent underline">Change</span>
+                        <span className="tap text-sm text-accent underline">Change</span>
                       </button>
                     </li>
                   )))}
@@ -806,10 +806,10 @@ function BulkRow({ row, pos, hidden, onRemove, onSavePhoto, onReplace, onRemoveP
             </div>
           </div>
           <div className="flex flex-wrap justify-center gap-x-4 gap-y-1">
-            <button type="button" className="text-sm text-accent underline" disabled={opening || turning} onClick={openEditor}>{opening ? 'Opening…' : 'Edit photo'}</button>
-            <button type="button" className="text-sm text-accent underline" disabled={photoBusy !== null || turning} onClick={() => setSnapping(true)}>Retake</button>
-            <button type="button" className="text-sm text-accent underline" disabled={photoBusy !== null || turning} onClick={() => chooser.current?.click()}>Choose another</button>
-            <button type="button" className="text-sm text-bad underline" disabled={photoBusy !== null || turning} onClick={onRemovePhoto}>Remove</button>
+            <button type="button" className="tap text-sm text-accent underline" disabled={opening || turning} onClick={openEditor}>{opening ? 'Opening…' : 'Edit photo'}</button>
+            <button type="button" className="tap text-sm text-accent underline" disabled={photoBusy !== null || turning} onClick={() => setSnapping(true)}>Retake</button>
+            <button type="button" className="tap text-sm text-accent underline" disabled={photoBusy !== null || turning} onClick={() => chooser.current?.click()}>Choose another</button>
+            <button type="button" className="tap text-sm text-bad underline" disabled={photoBusy !== null || turning} onClick={onRemovePhoto}>Remove</button>
           </div>
           {photoBusy && <p role="status" className="text-xs text-muted">{photoBusy}</p>}
           {photoError && <p role="alert" className="text-sm text-bad">{photoError}</p>}
@@ -908,7 +908,7 @@ function BulkRow({ row, pos, hidden, onRemove, onSavePhoto, onReplace, onRemoveP
         <ChoicePills name={`status_${pos}`} label="Status" options={[['', 'Same as every item'], ...STATUSES]} />
       </MoreCard>
       <div>
-        <button type="button" className="text-sm text-bad underline" onClick={onRemove}>Remove this item</button>
+        <button type="button" className="tap text-sm text-bad underline" onClick={onRemove}>Remove this item</button>
       </div>
     </fieldset>
   );

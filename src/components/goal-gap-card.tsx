@@ -54,7 +54,7 @@ export function GoalGapCard({ kids, gap, smallest, back, trigger = 'notice', chi
             <form action={dismissGap} className="flex justify-center">
               {hidden}
               <input type="hidden" name="sig" value={gapSignature(gap)} />
-              <button className="p-1 text-sm text-accent underline" type="submit">Leave empty</button>
+              <button className="tap p-1 text-sm text-accent underline" type="submit">Leave empty</button>
             </form>
           </div>
         </Sheet>

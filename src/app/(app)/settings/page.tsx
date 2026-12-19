@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { UndoDelete } from '@/components/undo-delete';
 import { EmptyState } from '@/components/empty-state';
 import { z } from 'zod';
 import { getContext } from '@/lib/context';
@@ -18,7 +19,7 @@ import { copySiblingGoals, createChild, deleteChild, updateChild } from '../chil
 import { searchPlaces, type Place } from '@/lib/weather';
 import { signOut } from '../../(auth)/actions';
 import { CHILD_COLORS, Initial } from '@/components/initial';
-import { clearLocation, cleanupPhotos, deleteAccount, deleteTag, renameTag, saveLocation, savePhotoSettings } from './actions';
+import { clearLocation, cleanupPhotos, deleteAccount, renameTag, saveLocation, savePhotoSettings } from './actions';
 import { loadTags } from '@/lib/tags';
 import { ChildFields } from '@/components/child-fields';
 import { gapFor } from '@/lib/goal-gap-data';
@@ -85,7 +86,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
 
   return (
     <>
-      {section && <Link href="/settings" className="text-sm text-accent underline">← Settings</Link>}
+      {section && <Link href="/settings" className="tap text-sm text-accent underline">← Settings</Link>}
       <div>
         <h1 className="font-display text-2xl font-bold">{section ? TITLES[section] : 'Settings'}</h1>
       </div>
@@ -142,7 +143,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
               </section>
             ))}
             <form action={signOut} className="flex flex-col items-center gap-0.5 py-2">
-              <button className="min-h-11 text-sm font-bold text-muted underline" type="submit">Sign out</button>
+              <button className="tap min-h-11 text-sm font-bold text-muted underline" type="submit">Sign out</button>
               <span className="text-xs text-muted">{ctx.user.email}</span>
             </form>
           </>
@@ -171,7 +172,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
                   <button className={btnGhostCls} type="submit">Copy {c.name}&apos;s goals</button>
                 </form>
               ))}
-              <Link className="flex items-center px-2 text-sm text-accent underline" href="/settings?s=children">Later</Link>
+              <Link className="tap flex items-center px-2 text-sm text-accent underline" href="/settings?s=children">Later</Link>
             </div>
           </section>
         );
@@ -398,21 +399,15 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
             {tagInfo.tags.map((t) => {
               const n = tagCount.get(t.id) ?? 0;
               return (
-                <li key={t.id} className="flex items-center gap-2 border-t border-line py-2 first:border-t-0">
+                <li key={t.id} data-del-id={t.id} className="flex items-center gap-2 border-t border-line py-2 first:border-t-0">
                   <form action={renameTag} className="flex min-w-0 flex-1 items-center gap-2">
                     <input type="hidden" name="id" value={t.id} />
                     <input className={`${inputCls} h-9 min-w-0 flex-1 py-1`} name="name" defaultValue={t.name} maxLength={30} required aria-label={`Rename ${t.name}`} />
                     <span className="shrink-0 text-xs tabular-nums text-muted">{n} item{n === 1 ? '' : 's'}</span>
                     <button className="flex size-9 shrink-0 items-center justify-center rounded-full border border-line text-accent" type="submit" aria-label={`Save ${t.name}`} title="Save name">✓</button>
                   </form>
-                  <details className="relative shrink-0">
-                    <summary className="flex size-9 cursor-pointer list-none items-center justify-center rounded-full border border-line text-bad [&::-webkit-details-marker]:hidden" aria-label={`Delete ${t.name}`} title="Delete">×</summary>
-                    <form action={deleteTag} className="absolute right-0 z-10 mt-1 flex w-56 flex-col gap-2 rounded-xl border border-line bg-surface p-3 text-sm shadow-lg">
-                      <input type="hidden" name="id" value={t.id} />
-                      <span className="text-muted">Take it off {n} item{n === 1 ? '' : 's'}? The items stay.</span>
-                      <button className="rounded-lg bg-bad-soft px-3 py-1.5 font-bold text-bad" type="submit">Delete tag</button>
-                    </form>
-                  </details>
+                  <UndoDelete kind="tag" id={t.id} text={`Tag ${t.name} deleted`}
+                    className="tap flex size-9 shrink-0 items-center justify-center rounded-full border border-line text-bad"><span aria-hidden="true">×</span><span className="sr-only">Delete {t.name}</span></UndoDelete>
                 </li>
               );
             })}

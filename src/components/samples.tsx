@@ -76,7 +76,7 @@ export function TimelineSample({ full = false }: { full?: boolean }) {
           <li key={r.size} className="relative flex min-w-0 flex-1 flex-col items-center gap-1 text-center">
             <b className={`text-xs ${i === now ? 'text-accent' : ''}`}>{r.size}</b>
             <span className={`z-10 rounded-full border-2 border-surface ${i === now ? 'size-4 bg-accent ring-4 ring-accent/20' : i < now ? 'size-3 bg-accent/40' : 'size-3 bg-accent'}`} />
-            <span className="truncate text-[11px] text-muted">{i === now ? 'Now' : r.months}</span>
+            <span className="truncate text-xs text-muted">{i === now ? 'Now' : r.months}</span>
           </li>
         ))}
       </ol>

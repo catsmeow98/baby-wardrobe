@@ -133,7 +133,7 @@ export default async function OutfitsPage({ searchParams }: { searchParams: Prom
                         <input type="hidden" name="op" value="rename" />
                         <input type="hidden" name="id" value={oc.id} />
                         <input className={`${inputCls} h-10 min-w-0 flex-1`} name="name" defaultValue={oc.name} maxLength={40} aria-label={`Rename ${oc.name}`} />
-                        <button className="text-sm text-accent underline" type="submit">Save</button>
+                        <button className="tap text-sm text-accent underline" type="submit">Save</button>
                       </form>
                       <span className="text-xs text-muted">{outfits.filter((o) => o.occasion_id === oc.id).length}</span>
                       {(['up', 'down'] as const).map((d) => (
@@ -209,7 +209,7 @@ export default async function OutfitsPage({ searchParams }: { searchParams: Prom
               {sec.list.map(({ o, items, placed, fits, size, misfit }) => {
                 const byId = new Map(items.map((i) => [i.id, i]));
                 return (
-                  <li key={o.id}>
+                  <li key={o.id} data-del-id={o.id}>
                     <Link href={`/outfits/${o.id}`} className="flex h-full flex-col gap-1.5 rounded-xl border border-line bg-surface p-2 hover:border-accent">
                       <OutfitBoard pieces={placed.map((at) => ({ item: byId.get(at.id)!, at }))} />
                       <span className="flex items-start justify-between gap-1 font-bold leading-tight [overflow-wrap:anywhere]">{o.name}{wxIcon(o.weather) && <span aria-label={o.weather ?? ''}>{wxIcon(o.weather)}</span>}</span>

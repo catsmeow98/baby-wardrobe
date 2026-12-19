@@ -163,11 +163,11 @@ function Thumb({ p, onTurn, onEdit, onRemove, onError, onBusy }: {
         <img src={p.preview} alt="" style={turns.style} className="size-full object-contain" />
       </div>
       <span className="flex gap-2">
-        <button type="button" className="text-xs text-accent underline" onClick={() => turns.turn(-1)} aria-label="Turn left">↺</button>
-        <button type="button" className="text-xs text-accent underline" onClick={() => turns.turn(1)} aria-label="Turn right">↻</button>
-        <button type="button" className="text-xs text-accent underline" disabled={still} onClick={onEdit}>Edit</button>
+        <button type="button" className="tap text-xs text-accent underline" onClick={() => turns.turn(-1)} aria-label="Turn left">↺</button>
+        <button type="button" className="tap text-xs text-accent underline" onClick={() => turns.turn(1)} aria-label="Turn right">↻</button>
+        <button type="button" className="tap text-xs text-accent underline" disabled={still} onClick={onEdit}>Edit</button>
       </span>
-      {turns.saving && <span className="text-[11px] text-muted" role="status">Saving…</span>}
+      {turns.saving && <span className="text-xs text-muted" role="status">Saving…</span>}
       <button type="button" onClick={onRemove} aria-label="Remove photo" disabled={still}
         className="absolute -right-1.5 -top-1.5 flex size-5 items-center justify-center rounded-full bg-ink text-xs text-surface">×</button>
     </li>

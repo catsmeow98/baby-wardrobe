@@ -267,7 +267,7 @@ export default async function ClosetPage({ searchParams }: { searchParams: Promi
                 {k === 'cat' && <TypeIcon type={ctx.catById.get(x)} size={16} className="text-accent" />}{label(k, x)} <b aria-hidden="true">×</b>
               </Link>
             ))}
-            {(onChips.length > 0 || sp.q) && <Link className="flex h-8 items-center px-1 text-sm text-accent underline" href="/closet">Clear</Link>}
+            {(onChips.length > 0 || sp.q) && <Link className="tap flex h-8 items-center px-1 text-sm text-accent underline" href="/closet">Clear</Link>}
           </div>
           <SortSelect value={sort} options={[['new', 'Newest first'], ['name', 'Name'], ['type', 'Item type'], ['size', 'Size']]} />
         </div>
@@ -310,7 +310,7 @@ export default async function ClosetPage({ searchParams }: { searchParams: Promi
                       </span>
                     )}
                     {i.quantity > 1 && <span className="absolute right-1.5 top-1.5 rounded-full bg-surface px-2 py-0.5 text-xs font-extrabold">×{i.quantity}</span>}
-                    {!coverPath.has(i.id) && <span className="absolute bottom-1.5 left-1.5 rounded-full bg-surface px-2 py-0.5 text-[11px] font-bold text-warn">{raw.needs_details ? 'Needs photos' : 'No photo'}</span>}
+                    {!coverPath.has(i.id) && <span className="absolute bottom-1.5 left-1.5 rounded-full bg-surface px-2 py-0.5 text-xs font-bold text-warn">{raw.needs_details ? 'Needs photos' : 'No photo'}</span>}
                   </span>
                   <span className="flex items-start justify-between gap-1.5">
                     <span className="font-bold leading-tight [overflow-wrap:anywhere]">{cardTitle(i.name, i.brand, ctx.catById.get(i.categoryId)?.name ?? 'Item')}</span>

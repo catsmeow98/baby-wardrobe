@@ -2,7 +2,8 @@ import { FormMessage } from '@/components/form-message';
 import { btnCls, btnGhostCls, inputCls } from '@/components/ui';
 import type { Ctx } from '@/lib/context';
 import { loadBrands } from '@/lib/forecast-data';
-import { addBrand, deleteBrand, mergeBrand, updateBrand } from '@/app/(app)/brands/actions';
+import { addBrand, mergeBrand, updateBrand } from '@/app/(app)/brands/actions';
+import { UndoDelete } from '@/components/undo-delete';
 
 /**
  * Brands under Settings: how many items each has, with rename, merge and delete. Most-used first; brands with no items are
@@ -30,7 +31,7 @@ export async function BrandsSection({ ctx, error, ok }: { ctx: Ctx; error?: stri
         {inUse.map((b) => {
           const n = count(b.id);
           return (
-            <li key={b.id} className="flex flex-col gap-1.5 border-t border-line py-3 first:border-t-0">
+            <li key={b.id} data-del-id={b.id} className="flex flex-col gap-1.5 border-t border-line py-3 first:border-t-0">
               <div className="flex items-center justify-between gap-2">
                 <b className="truncate">{b.name}</b>
               </div>
@@ -57,7 +58,7 @@ export async function BrandsSection({ ctx, error, ok }: { ctx: Ctx; error?: stri
                       </form>
                     )}
                     <div className="flex flex-wrap gap-4">
-                      <form action={deleteBrand}><input type="hidden" name="id" value={b.id} /><button className="text-bad underline" type="submit">Delete{n > 0 ? ` (${n} item${n === 1 ? '' : 's'} lose the brand)` : ''}</button></form>
+                      <UndoDelete kind="brand" id={b.id} text={n > 0 ? `${b.name} deleted. ${n} item${n === 1 ? '' : 's'} now have no brand.` : `${b.name} deleted`} className="tap text-bad underline">Delete{n > 0 ? ` (${n} item${n === 1 ? '' : 's'} lose the brand)` : ''}</UndoDelete>
                     </div>
                   </div>
                 </details>

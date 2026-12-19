@@ -42,8 +42,8 @@ export function PieceRow({ p, on, onToggle }: { p: SortPiece; on?: boolean; onTo
         <b className="truncate text-sm">{p.item.name}</b>
         <span className="flex flex-wrap items-center gap-1 text-xs text-muted">
           {[p.item.typeName, p.item.sizeText].filter(Boolean).join(' · ')}
-          {p.note && <span className="rounded-full bg-accent-soft px-2 py-px text-[11px] text-accent">{p.note}</span>}
-          {p.tags.map((t) => <span key={t} className="rounded-full bg-line px-2 py-px text-[11px] text-ink">{t}</span>)}
+          {p.note && <span className="rounded-full bg-accent-soft px-2 py-px text-xs text-accent">{p.note}</span>}
+          {p.tags.map((t) => <span key={t} className="rounded-full bg-line px-2 py-px text-xs text-ink">{t}</span>)}
         </span>
       </span>
     </>
@@ -255,7 +255,7 @@ export function SortFlow({ prompt, tags, onExit, onDone }: { prompt: SortPrompt;
                       <span className="absolute right-1 top-1 rounded-md bg-surface"><Tick on={sel} /></span>
                     </span>
                     <span className="line-clamp-2 min-h-[2lh] font-bold leading-tight [overflow-wrap:anywhere]">{p.item.name}</span>
-                    <span className="mt-auto flex flex-wrap gap-1 text-[10px] text-muted">
+                    <span className="mt-auto flex flex-wrap gap-1 text-xs text-muted">
                       {p.item.sizeText && <span>{p.item.sizeText}</span>}
                       {p.note && <span className="rounded-full bg-bg px-1.5 text-accent">{p.note}</span>}
                       {p.tags.slice(0, 2).map((t) => <span key={t} className="rounded-full bg-bg px-1.5">{t}</span>)}

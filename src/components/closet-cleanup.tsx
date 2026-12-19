@@ -74,7 +74,7 @@ export function SortTodo({ prompt, icon }: { prompt: SortPrompt; icon: ReactNode
       </span>
       <span className="flex shrink-0 flex-col items-end gap-1">
         <button type="button" className="text-sm font-semibold text-accent" onClick={() => setOpen(true)}>{prompt.kind === 'unpack' ? 'Take out' : 'Sort'}</button>
-        <button type="button" className="text-xs text-muted underline" disabled={r.busy} onClick={r.remind}>{r.busy ? 'Saving…' : 'Remind me later'}</button>
+        <button type="button" className="tap text-xs text-muted underline" disabled={r.busy} onClick={r.remind}>{r.busy ? 'Saving…' : 'Remind me later'}</button>
       </span>
       {open && <CleanupSheet onClose={() => setOpen(false)} />}
     </li>
@@ -107,7 +107,7 @@ export function SortCard({ prompt }: { prompt: SortPrompt }) {
       </span>
       <span className="flex shrink-0 flex-col items-end gap-1">
         <button type="button" className="rounded-lg bg-accent px-3 py-1.5 text-sm font-bold text-accent-ink" onClick={() => setOpen(true)}>Sort them</button>
-        <button type="button" className="text-xs text-muted underline" disabled={r.busy} onClick={r.remind}>{r.busy ? 'Saving…' : 'Remind me later'}</button>
+        <button type="button" className="tap text-xs text-muted underline" disabled={r.busy} onClick={r.remind}>{r.busy ? 'Saving…' : 'Remind me later'}</button>
       </span>
       {open && <CleanupSheet onClose={() => setOpen(false)} />}
     </section>
@@ -354,7 +354,7 @@ function AnythingElse({ data, onCancel, onNext }: { data: CleanupData; onCancel:
                       <span className="absolute right-1 top-1 rounded-md bg-surface"><Tick on={on} /></span>
                     </span>
                     <span className="line-clamp-2 min-h-[2lh] font-bold leading-tight [overflow-wrap:anywhere]">{i.name}</span>
-                    <span className="mt-auto flex flex-wrap gap-1 text-[10px] text-muted">
+                    <span className="mt-auto flex flex-wrap gap-1 text-xs text-muted">
                       {i.sizeText && <span>{i.sizeText}</span>}
                       {i.hf && <span className="rounded-full bg-bg px-1.5">{fitText(i.hf)}</span>}
                       {i.status && i.status !== 'active' && <span className="rounded-full bg-bg px-1.5">{STATUSES.find(([v]) => v === i.status)?.[1]}</span>}
@@ -372,7 +372,7 @@ function AnythingElse({ data, onCancel, onNext }: { data: CleanupData; onCancel:
         <Sheet label="Filters" layer="z-[70]" onClose={() => setFiltering(false)} portal bare panelCls="h-[75dvh] max-h-none">
           <div className="flex shrink-0 items-baseline justify-between px-4 pb-2">
             <h2 className="text-lg font-extrabold">Filters</h2>
-            <button type="button" className="text-sm text-accent underline" onClick={() => setF(NONE)}>Clear all</button>
+            <button type="button" className="tap text-sm text-accent underline" onClick={() => setF(NONE)}>Clear all</button>
           </div>
           <div className="grid min-h-0 flex-1 grid-cols-[7rem_1fr] border-t border-line">
             <nav aria-label="Filter by" data-sheet-scroll className="overflow-y-auto bg-bg">

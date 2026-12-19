@@ -85,7 +85,7 @@ export function ComboEditor({ cats, options, onChange, max, label, startAdding =
         <div className="flex flex-col gap-2 border-t border-line pt-3">
           <div className="flex items-center justify-between gap-2">
             <p className="text-sm">{sel === 'add' ? 'Add a piece' : `Swap ${nameOf(cats[sel]).toLowerCase()} for`}</p>
-            <button type="button" className="text-sm text-muted underline" onClick={() => setSel(null)}>Done</button>
+            <button type="button" className="tap text-sm text-muted underline" onClick={() => setSel(null)}>Done</button>
           </div>
           <div className="flex gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none]" role="tablist" aria-label="Item categories">
             {groups.map(([g]) => (

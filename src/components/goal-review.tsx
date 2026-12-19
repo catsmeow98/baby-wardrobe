@@ -25,7 +25,7 @@ export function GoalReview({ results, names, groups = {}, current = {}, newSizes
           <section key={r.size} className="rounded-xl border border-line bg-surface px-4 pb-1 pt-3">
             <h2 className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-semibold uppercase tracking-wide text-muted">
               {displaySize(r.size)} <span className="font-normal normal-case tracking-normal">{windowLabel(r.window)}</span>
-              {newSizes.includes(r.size) && <span className="rounded-full bg-hi/40 px-2 py-0.5 text-[10px] text-ink">New · typical answers</span>}
+              {newSizes.includes(r.size) && <span className="rounded-full bg-hi/40 px-2 py-0.5 text-xs text-ink">New · typical answers</span>}
             </h2>
             {r.notes.map((n) => <p key={n} className="mt-1.5 text-sm text-warn">{n}</p>)}
             <ul className="mt-1">
@@ -40,7 +40,7 @@ export function GoalReview({ results, names, groups = {}, current = {}, newSizes
                       return was !== undefined && was !== x.qty ? <span className="shrink-0 text-xs text-muted">was {was}</span> : null;
                     })()}
                     <span className="flex shrink-0 flex-col items-center">
-                      <span className="text-[11px] font-semibold uppercase tracking-wide text-muted">Goal</span>
+                      <span className="text-xs font-semibold uppercase tracking-wide text-muted">Goal</span>
                       <span className="rounded-full border border-line px-3 py-0.5 text-sm font-bold tabular-nums">{x.qty}</span>
                     </span>
                   </button>

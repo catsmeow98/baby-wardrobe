@@ -30,7 +30,7 @@ function Bar({ back, skip, next }: { back: StepId | null; skip?: StepId | null; 
       <div className="mx-auto flex max-w-xl items-center gap-3">
         {back ? <Link href={stepPath(back)} className={btnGhostCls}>Back</Link> : <span />}
         <span className="flex-1" />
-        {skip && <Link href={stepPath(skip)} className="text-sm text-muted underline">Skip this step</Link>}
+        {skip && <Link href={stepPath(skip)} className="tap text-sm text-muted underline">Skip this step</Link>}
         {'href' in next ? (
           <Link href={next.href} className={btnCls}>{next.label}</Link>
         ) : (

@@ -11,7 +11,7 @@ export default async function BrandsPage({ searchParams }: { searchParams: Promi
   const ctx = await getContext();
   return (
     <>
-      <Link href="/settings" className="text-sm text-accent underline">← Settings</Link>
+      <Link href="/settings" className="tap text-sm text-accent underline">← Settings</Link>
       <BrandsSection ctx={ctx} error={sp.brandError} ok={sp.brandOk} />
     </>
   );

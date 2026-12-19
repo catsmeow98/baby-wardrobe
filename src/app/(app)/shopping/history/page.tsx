@@ -71,7 +71,7 @@ export default async function HistoryEntryPage({ searchParams }: { searchParams:
 
   return (
     <>
-      <Link href="/shopping" className="text-sm text-accent underline">← Shopping</Link>
+      <Link href="/shopping" className="tap text-sm text-accent underline">← Shopping</Link>
       <div>
         {orderId && entry.kind === 'order'
           ? <OrderTitle orderId={orderId} name={entry.name ?? 'Order'} back={here}><h1 className="font-display text-2xl font-bold [overflow-wrap:anywhere]">{entry.name ?? 'Order'}</h1></OrderTitle>
@@ -153,7 +153,7 @@ export default async function HistoryEntryPage({ searchParams }: { searchParams:
 function Missing() {
   return (
     <>
-      <Link href="/shopping" className="text-sm text-accent underline">← Shopping</Link>
+      <Link href="/shopping" className="tap text-sm text-accent underline">← Shopping</Link>
       <p className="text-muted">That shopping entry could not be found.</p>
     </>
   );

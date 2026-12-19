@@ -650,7 +650,7 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
                 <div className="flex items-baseline justify-between gap-2">
                   <span className="text-xs font-bold uppercase tracking-wide text-cold">❄ Cold weather</span>
                   {editCold && hasWarm && !samePieces(cold, open.cats) && (
-                    <button type="button" className="text-sm text-accent underline" onClick={() => editOutfit(i, { cold: [...open.cats] })}>Same as warm</button>
+                    <button type="button" className="tap text-sm text-accent underline" onClick={() => editOutfit(i, { cold: [...open.cats] })}>Same as warm</button>
                   )}
                 </div>
                 {editCold || !hasWarm ? (
@@ -662,7 +662,7 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
                 {hasWarm && !open.cold && editCold && <span className="text-xs text-muted">Filled in from the usual swaps. Tap a piece to change it.</span>}
                 {hasWarm && !editCold && !fixedSizes && (
                   <PremiumLock title="Change the cold-weather version" what="Say what each outfit becomes in colder months, and the counts follow the months each size is worn."
-                    className="flex w-fit items-center gap-1.5 text-sm text-accent underline">Change <Crown /></PremiumLock>
+                    className="tap flex w-fit items-center gap-1.5 text-sm text-accent underline">Change <Crown /></PremiumLock>
                 )}
               </div>
             );
@@ -696,7 +696,7 @@ export function SurveyWizard({ initial, startStep, options, gearOptions, windows
                     {!hasWarm && unused('warm')}
                   </>
                 )}
-                <div><button type="button" className="text-sm text-bad underline" onClick={() => { setCombos(size, occ, (l) => l.filter((_, j) => j !== i)); setPanel(null); }}>Remove outfit</button></div>
+                <div><button type="button" className="tap text-sm text-bad underline" onClick={() => { setCombos(size, occ, (l) => l.filter((_, j) => j !== i)); setPanel(null); }}>Remove outfit</button></div>
               </Sheet>
             );
           })()}

@@ -53,7 +53,7 @@ export function FilterSheet({ count, clearHref, facets, defaultFit, panes }: { c
         <div className="flex min-h-0 flex-1 flex-col" onChange={recount}>
           <div className="flex shrink-0 items-baseline justify-between px-4 pb-2">
             <h2 className="font-display text-xl font-bold">Filters</h2>
-            <a className="text-sm text-accent underline" href={clearHref}>Clear all</a>
+            <a className="tap text-sm text-accent underline" href={clearHref}>Clear all</a>
           </div>
           <div className="grid min-h-0 flex-1 grid-cols-[7.5rem_1fr] border-t border-line">
             <nav aria-label="Filter by" data-sheet-scroll className="overflow-y-auto bg-bg">

@@ -315,17 +315,17 @@ export function OutfitBuilder({ action, items, groups, occasions, kids, sizes = 
                         {who.length === 0 && i.hf ? (
                           // No one picked: the closet's own pill ("Fits", "Next for", "Outgrown by all"…).
                           <Pill tone={i.hf.kind === 'fits' ? 'fits' : i.hf.kind === 'between' || i.hf.kind === 'ahead' ? 'notyet' : i.hf.kind === 'outgrown' ? 'outgrown' : 'unknown'}>
-                            <span className="inline-flex items-center gap-1 text-[10px]">
+                            <span className="inline-flex items-center gap-1 text-xs">
                               {HF_LABEL[i.hf.kind] ?? 'Size unknown'}
                               {kids.length > 1 && i.hf.kids.slice(0, 4).map((id) => { const k = kids.find((x) => x.id === id); return k ? <Initial key={id} letter={k.initial} name={k.name} tone={k.tone} /> : null; })}
                             </span>
                           </Pill>
                         ) : (
-                          <span className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-1.5 py-px text-[10px] ${b.ok ? 'bg-accent-soft text-accent' : 'bg-warn-soft text-warn'}`}>
+                          <span className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-1.5 py-px text-xs ${b.ok ? 'bg-accent-soft text-accent' : 'bg-warn-soft text-warn'}`}>
                             {b.text}{b.kids?.map((k) => <Initial key={k.id} letter={k.initial} name={k.name} tone={k.tone} />)}
                           </span>
                         )}
-                        {i.status && i.status !== 'active' && <Pill><span className="text-[10px]">{STATUSES.find(([v]) => v === i.status)?.[1]}</span></Pill>}
+                        {i.status && i.status !== 'active' && <Pill><span className="text-xs">{STATUSES.find(([v]) => v === i.status)?.[1]}</span></Pill>}
                       </span>
                     </button>
                   </li>
@@ -350,7 +350,7 @@ export function OutfitBuilder({ action, items, groups, occasions, kids, sizes = 
           <Sheet label="Filters" layer="z-[70]" onClose={() => setFiltering(false)} bare panelCls="h-[75dvh] max-h-none">
             <div className="flex shrink-0 items-baseline justify-between px-4 pb-2">
               <h2 className="text-lg font-extrabold">Filters</h2>
-              <button type="button" className="text-sm text-accent underline" onClick={() => setF(NONE)}>Clear all</button>
+              <button type="button" className="tap text-sm text-accent underline" onClick={() => setF(NONE)}>Clear all</button>
             </div>
             <div className="grid min-h-0 flex-1 grid-cols-[7rem_1fr] border-t border-line">
               <nav aria-label="Filter by" data-sheet-scroll className="overflow-y-auto bg-bg">

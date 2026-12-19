@@ -101,7 +101,7 @@ export function HandDownRows({ groups, icon }: { groups: HandDownGroup[]; icon: 
           <span className="flex min-w-0 flex-1 flex-col"><b className="text-sm">{g.title}</b><span className="text-xs text-muted">{g.note}</span></span>
           <span className="flex shrink-0 flex-col items-end gap-1">
             <button type="button" className="text-sm font-semibold text-accent" disabled={busy === g.key} onClick={() => go(g)}>{busy === g.key ? 'Saving…' : g.mode === 'store' ? 'Pack away' : 'Take out'}</button>
-            <button type="button" className="text-xs text-muted underline" onClick={() => notNow(g)}>Not now</button>
+            <button type="button" className="tap text-xs text-muted underline" onClick={() => notNow(g)}>Not now</button>
           </span>
         </li>
       ))}

@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { z } from 'zod';
 import Link from 'next/link';
+import { UndoDelete } from '@/components/undo-delete';
 import { getContext, toInventory } from '@/lib/context';
 import { withCurrent } from '@/lib/categories';
 import { FormMessage } from '@/components/form-message';
@@ -15,7 +16,6 @@ import { HandDownButton } from '@/components/hand-down';
 import { Initial, initialsCls } from '@/components/initial';
 import { initialOf } from '@/lib/household-data';
 import { deletePhoto } from '../photo-actions';
-import { deleteItem } from '../actions';
 import { EditField, PhotoPanel, PhotoStrip } from '@/components/item-edit';
 import { ColorDot } from '@/components/color-dot';
 import { BrandInput, ChoicePills, ColorField } from '@/components/pickers';
@@ -111,15 +111,9 @@ export default async function EditItemPage({
               <HandDownButton itemId={item.id} childId={w.now.map((k) => k.id)} mode="unpack" label={`Take out for ${kidLabel(w.now)}`} />
             )}
             <Link className={menuItem} href={`/closet/bulk?from=${item.id}&back=${bk}`}>Add another like this</Link>
-            <details className="border-t border-line pt-1">
-              <summary className={`${menuItem} cursor-pointer list-none text-bad [&::-webkit-details-marker]:hidden`}>Delete item</summary>
-              <form action={deleteItem} className="flex flex-col gap-2 px-3 pb-2">
-                <input type="hidden" name="id" value={item.id} />
-                <input type="hidden" name="back" value={back} />
-                <p className="text-xs text-muted">This cannot be undone. To keep a record, set the status to Donated or Sold instead.</p>
-                <button className="rounded-lg bg-bad-soft px-3 py-1.5 text-sm font-bold text-bad" type="submit">Delete for good</button>
-              </form>
-            </details>
+            <div className="border-t border-line pt-1">
+              <UndoDelete kind="item" id={item.id} goTo={back} text="Item deleted" className={`${menuItem} w-full text-left text-bad`}>Delete item</UndoDelete>
+            </div>
           </div>
         </details>
       </div>
@@ -142,7 +136,7 @@ export default async function EditItemPage({
                       <ItemPhoto photoId={p.id} url={urls.get(p.storage_path)!} path={p.storage_path} originalPath={p.original_path ?? undefined} alt={item.name} userId={ctx.user.id} childId={item.child_id ?? 'shared'}>
                         <form action={deletePhoto}>
                           <input type="hidden" name="photoId" value={p.id} />
-                          <button type="submit" className="text-sm text-bad underline">Delete photo</button>
+                          <button type="submit" className="tap text-sm text-bad underline">Delete photo</button>
                         </form>
                       </ItemPhoto>
                     ) : (
@@ -150,7 +144,7 @@ export default async function EditItemPage({
                         <div className="flex aspect-square items-center justify-center rounded-lg bg-line text-sm text-muted">Unavailable</div>
                         <form action={deletePhoto}>
                           <input type="hidden" name="photoId" value={p.id} />
-                          <button type="submit" className="text-sm text-bad underline">Delete photo</button>
+                          <button type="submit" className="tap text-sm text-bad underline">Delete photo</button>
                         </form>
                       </>
                     )}

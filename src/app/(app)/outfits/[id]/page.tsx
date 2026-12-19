@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { UndoDelete } from '@/components/undo-delete';
 import { notFound } from 'next/navigation';
 import { z } from 'zod';
 import { getContext } from '@/lib/context';
@@ -14,7 +15,7 @@ import { inputCls, labelCls } from '@/components/ui';
 import { sizeName } from '@/lib/db';
 import { loadOutfit } from '@/lib/outfit-data';
 import { initialOf } from '@/lib/household-data';
-import { deleteOutfit, duplicateOutfit, editOutfitField } from '../actions';
+import { duplicateOutfit, editOutfitField } from '../actions';
 
 export const metadata: Metadata = { title: 'Outfit' };
 
@@ -63,14 +64,9 @@ export default async function OutfitPage({ params, searchParams }: { params: Pro
                 <button className={menuItem} type="submit">Duplicate</button>
               </form>
             )}
-            <details className={premium ? 'border-t border-line pt-1' : ''}>
-              <summary className={`${menuItem} cursor-pointer list-none text-bad [&::-webkit-details-marker]:hidden`}>Delete outfit</summary>
-              <form action={deleteOutfit} className="flex flex-col gap-2 px-3 pb-2">
-                <input type="hidden" name="id" value={id} />
-                <p className="text-xs text-muted">This deletes the outfit only. The pieces stay in the closet.</p>
-                <button className="rounded-lg bg-bad-soft px-3 py-1.5 text-sm font-bold text-bad" type="submit">Delete for good</button>
-              </form>
-            </details>
+            <div className={premium ? 'border-t border-line pt-1' : ''}>
+              <UndoDelete kind="outfit" id={id} goTo="/outfits" text="Outfit deleted. Its pieces stay in the closet." className={`${menuItem} w-full text-left text-bad`}>Delete outfit</UndoDelete>
+            </div>
           </div>
         </details>
       </div>
@@ -146,7 +142,7 @@ export default async function OutfitPage({ params, searchParams }: { params: Pro
                     <b className="truncate">{p.name}</b>
                     <span className="text-xs text-muted">{[p.typeName, p.sizeText].filter(Boolean).join(' · ')}</span>
                   </span>
-                  <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] ${good ? 'bg-accent-soft text-accent' : 'bg-warn-soft text-warn'}`}>{fitText}</span>
+                  <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs ${good ? 'bg-accent-soft text-accent' : 'bg-warn-soft text-warn'}`}>{fitText}</span>
                 </Link>
               </li>
             );

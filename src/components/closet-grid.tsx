@@ -64,7 +64,7 @@ export function ClosetGrid({ cards, tagNames, tagsByItem, back }: {
           const on = picked.has(c.id);
           const cls = `relative flex h-full w-full flex-col gap-1.5 rounded-xl border bg-surface p-2.5 text-left sm:p-3 ${on ? 'border-accent ring-2 ring-accent' : 'border-line hover:border-accent'}`;
           return (
-            <li key={c.id}>
+            <li key={c.id} data-del-id={c.id}>
               {selecting ? (
                 <button type="button" className={cls} aria-pressed={on} onClick={() => toggle(c.id)}>
                   <span aria-hidden="true" className={`absolute left-2 top-2 z-10 flex size-6 items-center justify-center rounded-full border-2 text-xs font-bold ${on ? 'border-accent bg-accent text-accent-ink' : 'border-line bg-bg/90'}`}>{on ? '✓' : ''}</span>
@@ -81,7 +81,7 @@ export function ClosetGrid({ cards, tagNames, tagsByItem, back }: {
       {selecting && (
         <StickyActions className="-mx-4 px-4">
           <span className="text-sm font-medium">{n} selected</span>
-          <button type="button" className="text-sm text-accent underline" onClick={() => setPicked(n === cards.length ? new Set() : new Set(cards.map((c) => c.id)))}>
+          <button type="button" className="tap text-sm text-accent underline" onClick={() => setPicked(n === cards.length ? new Set() : new Set(cards.map((c) => c.id)))}>
             {n === cards.length ? 'Select none' : `Select all ${cards.length}`}
           </button>
           <span className="flex-1" />

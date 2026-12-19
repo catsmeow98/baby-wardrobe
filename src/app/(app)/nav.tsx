@@ -51,7 +51,7 @@ export function Nav() {
     };
   }, []);
 
-  const tab = 'flex flex-1 flex-col items-center justify-center gap-0.5 py-2 text-[11px]';
+  const tab = 'flex flex-1 flex-col items-center justify-center gap-0.5 py-2 text-xs';
   return (
     <>
       <nav aria-label="Main" className="mt-3 hidden gap-1 overflow-x-auto border-b border-line md:flex">

@@ -24,7 +24,7 @@ export function SectionProgress({ current, fraction = 1 }: { current: SectionKey
           <span className="block h-1.5 overflow-hidden rounded-full bg-line">
             <span className="block h-full rounded-full bg-accent transition-all" style={{ width: `${i < at ? 100 : i === at ? Math.max(8, fraction * 100) : 0}%` }} />
           </span>
-          <span className={`truncate text-center text-[10px] leading-tight sm:text-xs ${i === at ? 'font-bold text-ink' : 'text-muted'}`}>{x.label}</span>
+          <span className={`truncate text-center text-xs leading-tight ${i === at ? 'font-bold text-ink' : 'text-muted'}`}>{x.label}</span>
         </div>
       ))}
     </div>

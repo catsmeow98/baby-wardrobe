@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { Nav } from './nav';
+import { Toaster } from '@/components/toaster';
 import { AppHeader } from '@/components/settings-link';
 import { FREE_LIMITS, countedPieces } from '@/lib/plan';
 
@@ -26,6 +27,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     <div className="relative mx-auto max-w-4xl px-4 pb-[calc(7rem+var(--safe-bottom))] md:pb-16">
       <AppHeader accountName={accountName} closetFull={closetFull} />
       <Nav />
+      <Toaster />
       {/* On a phone the first row of each page leaves room for the gear in its corner (see AppHeader). */}
       <main className="flex flex-col gap-6 pt-4 max-md:[&>*:first-child]:pr-12 md:pt-6">{children}</main>
     </div>

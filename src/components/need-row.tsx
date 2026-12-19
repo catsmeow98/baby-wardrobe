@@ -4,6 +4,8 @@ import Link from 'next/link';
 import { useEffect, useState, type ReactNode } from 'react';
 import { cartKey, cartStorageKey, parseCart, setInCart } from '@/lib/cart';
 import { barParts } from '@/lib/need-bar';
+import { showToast } from '@/lib/toast';
+import { Initial, initialsCls } from '@/components/initial';
 
 /** The bar itself: dark green for what you have, pale green for what's in the cart. */
 export function NeedBar({ have, cart, goal }: { have: number; cart: number; goal: number }) {
@@ -19,7 +21,7 @@ export function NeedBar({ have, cart, goal }: { have: number; cart: number; goal
 /** The key under a list of need rows. */
 export function NeedKey() {
   return (
-    <p className="flex gap-4 py-2 text-[11px] text-muted">
+    <p className="flex gap-4 py-2 text-xs text-muted">
       <span className="flex items-center gap-1.5"><span className="h-1.5 w-3 rounded-full bg-accent" />Have</span>
       <span className="flex items-center gap-1.5"><span className="h-1.5 w-3 rounded-full bg-accent/40" />In cart</span>
     </p>
@@ -27,25 +29,31 @@ export function NeedKey() {
 }
 
 /**
- * One line of what's still needed: icon, name and size, whose (color dots), "have/goal +in cart", a two-shade bar, and a
+ * One line of what's still needed: icon, name and size, whose (initials in each child's color), "have/goal +in cart", a two-shade bar, and a
  * round + that puts the rest in the cart (the same cart as Shopping, kept on this device). Once all of it is in the cart
  * the + becomes a check that opens the cart.
  */
 export function NeedRow({ icon, name, size, dots, have, goal, cartOwner, categoryId, sizeId, need }: {
-  icon: ReactNode; name: string; size?: string; dots?: { color: string; name: string }[];
+  icon: ReactNode; name: string; size?: string; dots?: { name: string; letter: string; tone: number | string }[];
   have: number; goal: number; cartOwner: string; categoryId: string; sizeId: string; need: number;
 }) {
   const [cart, setCart] = useState(0);
   useEffect(() => {
     try { setCart(parseCart(window.localStorage.getItem(cartStorageKey(cartOwner)))[cartKey(categoryId, sizeId)] ?? 0); } catch { /* no storage */ }
   }, [cartOwner, categoryId, sizeId]);
-  const add = () => {
+  // Adds (or with -1 takes back) one to the cart kept on this device.
+  const bump = (by: number) => {
     try {
       const key = cartStorageKey(cartOwner);
-      const next = setInCart(parseCart(window.localStorage.getItem(key)), cartKey(categoryId, sizeId), (parseCart(window.localStorage.getItem(key))[cartKey(categoryId, sizeId)] ?? 0) + 1);
+      const cur = parseCart(window.localStorage.getItem(key));
+      const next = setInCart(cur, cartKey(categoryId, sizeId), Math.max(0, (cur[cartKey(categoryId, sizeId)] ?? 0) + by));
       window.localStorage.setItem(key, JSON.stringify(next));
       setCart(next[cartKey(categoryId, sizeId)] ?? 0);
     } catch { /* no storage */ }
+  };
+  const add = () => {
+    bump(1);
+    showToast({ text: `Added ${name}${size ? ` ${size}` : ''} to the cart`, undo: () => bump(-1) });
   };
   const full = cart >= need;
   return (
@@ -55,7 +63,7 @@ export function NeedRow({ icon, name, size, dots, have, goal, cartOwner, categor
         <span className="flex items-baseline justify-between gap-2">
           <span className="truncate text-sm font-bold">{name}{size && <span className="font-semibold text-muted"> {size}</span>}</span>
           <span className="flex shrink-0 items-center gap-1 text-xs">
-            {dots?.map((d) => <span key={d.name} title={d.name} aria-label={d.name} className="size-2 rounded-full" style={{ background: d.color }} />)}
+            {dots && <span className={initialsCls}>{dots.map((d) => <Initial key={d.name} letter={d.letter} name={d.name} tone={d.tone} />)}</span>}
             <b className="ml-0.5 tabular-nums">{have}/{goal}</b>
             {cart > 0 && <b className="tabular-nums text-accent">+{cart}</b>}
           </span>

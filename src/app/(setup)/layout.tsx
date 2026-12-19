@@ -8,7 +8,7 @@ export default function SetupLayout({ children }: { children: React.ReactNode })
       <header className="flex items-center justify-between gap-3">
         <Link href="/dashboard" className="font-display text-xl font-bold">One Size Ahead</Link>
         <form action={dismissSetup}>
-          <button type="submit" className="text-sm text-muted underline">Skip setup</button>
+          <button type="submit" className="tap text-sm text-muted underline">Skip setup</button>
         </form>
       </header>
       <main className="flex flex-1 flex-col gap-5 pt-4">{children}</main>

@@ -38,7 +38,7 @@
   --hi-ink: #7a3f1d;
   --bad: #a8432f;
   --bad-soft: #f6e0d8;
-  --good: #3d7a4a;
+  --good: #356b41;
   --good-soft: #e0eedc;
   --warn: #8f5a1c;
   --warn-soft: #f8e6d3;
@@ -116,4 +116,18 @@ body {
   body:has(#print-sheet) #print-sheet, body:has(#print-sheet) #print-sheet * { visibility: visible; }
   body:has(#print-sheet) #print-sheet { position: absolute; inset: 0 auto auto 0; width: 100%; }
   @page { margin: 0.5in; }
+}
+
+/* A tap area of at least 44×44 around small links and buttons, without changing how they look. */
+@utility tap {
+  position: relative;
+  &::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: max(100%, 44px);
+    height: max(100%, 44px);
+    transform: translate(-50%, -50%);
+  }
 }

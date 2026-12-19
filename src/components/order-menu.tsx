@@ -1,5 +1,6 @@
 'use client';
 
+import { release, showToast } from '@/lib/toast';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { ItemIcon } from '@/components/item-icon';
@@ -84,7 +85,16 @@ export function OrderMenu({ orderId, name, lines, types, sizes, back }: {
             )}
             {nothingArrived && (
               <button type="button" className={`${item} text-bad`} disabled={saving}
-                onClick={() => { if (window.confirm(`Delete the order "${name}"? Nothing of it has arrived.`)) save('delete'); }}>Delete the order…</button>
+                onClick={() => {
+                  setMenu(false);
+                  // Hidden at once with Undo; deleted when the message goes.
+                  showToast({ text: `Order ${name} deleted`, hide: [orderId], undo: () => {}, done: async () => {
+                    let error: string | undefined;
+                    try { error = (await editOrder(orderId, name, lines.map((l) => ({ item: l.item, qty: 0 })))).error; } catch { error = 'Could not reach the server, so the order was not deleted.'; }
+                    if (error) { release(orderId); showToast({ text: error }); }
+                    router.refresh();
+                  } });
+                }}>Delete the order</button>
             )}
             {error && !editing && <p role="alert" className="px-3 py-1 text-xs text-bad">{error}</p>}
           </div>

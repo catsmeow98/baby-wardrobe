@@ -29,7 +29,7 @@ export function PlanTable({ prices = true, cta = false, compact = false, classNa
             <span className="hidden text-xs font-normal text-muted sm:block">{PLAN_TAGLINE.free}</span>
           </th>
           <th className="w-24 rounded-t-xl bg-accent-soft px-2 pb-3 pt-2 text-center sm:w-36">
-            {!compact && <span className="mb-1 inline-block rounded-full bg-accent px-2 py-0.5 text-[11px] font-bold text-accent-ink">Best for siblings</span>}
+            {!compact && <span className="mb-1 inline-block rounded-full bg-accent px-2 py-0.5 text-xs font-bold text-accent-ink">Best for siblings</span>}
             <b className="flex items-center justify-center gap-1 font-display text-lg">Premium <Crown /></b>
             {prices && <span className="block text-xs font-bold text-accent">${PRICE.month}/mo or ${PRICE.year}/yr</span>}
             <span className="hidden text-xs font-normal text-muted sm:block">{PLAN_TAGLINE.premium}</span>
