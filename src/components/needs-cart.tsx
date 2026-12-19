@@ -71,6 +71,17 @@ export function GroupPick() {
  * how many are in the cart. A bar at the bottom shows the cart; Check out opens it, where everything can be marked bought
  * and received, or ordered. The cart is kept on this device only, one per child.
  */
+/** Tells the message bar how tall the cart bar is, so a message sits above it rather than on top. */
+function keepBarHeight(el: HTMLDivElement | null) {
+  if (!el) return;
+  const root = document.documentElement;
+  const set = () => root.style.setProperty('--bar-h', `${el.offsetHeight + 8}px`);
+  set();
+  const ro = new ResizeObserver(set);
+  ro.observe(el);
+  return () => { ro.disconnect(); root.style.removeProperty('--bar-h'); };
+}
+
 export function NeedsCart({ childId, legacyIds = [], list, types, sizeLabels, monthsBy = {}, nowBy, filters, allSizes, currentSize, mode = 'shop', initialChip = '', onlyChild, room = null, parkedBy = {} }: {
   /** Free plan: pieces of room left in the closet (null = no limit). */
   room?: number | null;
@@ -455,7 +466,7 @@ export function NeedsCart({ childId, legacyIds = [], list, types, sizeLabels, mo
       {/* The cart bar, above the phone's bottom navigation. */}
       {pieces > 0 && !goals && !open && !showCart && (
         // The cart bar, with + Add to cart as a round button to its left.
-        <div className="fixed inset-x-3 bottom-[calc(var(--nav-h,0px)+0.75rem)] z-30 mx-auto flex max-w-md items-stretch gap-2 md:bottom-6">
+        <div ref={keepBarHeight} className="fixed inset-x-3 bottom-[calc(var(--nav-h,0px)+0.75rem)] z-30 mx-auto flex max-w-md items-stretch gap-2 md:bottom-6">
         {!adding && (
           <button type="button" onClick={startAdding} aria-label="Add something to the cart"
             className="flex w-14 shrink-0 items-center justify-center rounded-2xl bg-accent text-2xl font-bold text-accent-ink shadow-lg">+</button>

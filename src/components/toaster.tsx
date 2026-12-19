@@ -22,7 +22,7 @@ export function Toaster() {
   return (
     <>
       {hide && <style>{hide}</style>}
-      <div aria-live="polite" className="pointer-events-none fixed inset-x-3 bottom-[calc(var(--nav-h,0px)+4.5rem)] z-[70] mx-auto flex max-w-md justify-center md:bottom-8">
+      <div aria-live="polite" className="pointer-events-none fixed inset-x-3 bottom-[calc(var(--nav-h,0px)+var(--bar-h,0px)+0.75rem)] z-[70] mx-auto flex max-w-md justify-center md:bottom-[calc(var(--bar-h,0px)+1.5rem)]">
         {t && (
           <div role="status" className="pointer-events-auto flex min-h-12 w-full items-center justify-between gap-3 rounded-xl bg-ink py-1.5 pl-4 pr-1.5 text-sm text-bg shadow-lg">
             <span className="min-w-0">{t.text}</span>
