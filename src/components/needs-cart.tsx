@@ -374,7 +374,7 @@ export function NeedsCart({ childId, legacyIds = [], list, types, sizeLabels, mo
                   return (
                     <li className="flex min-h-[3.25rem] items-center gap-3 border-t border-line py-1.5 first:border-t-0">
                       <button type="button" className="flex min-w-0 flex-1 items-center gap-3 text-left" onClick={openRow}>
-                        {group === 'size' && <ItemIcon itemKey={icon(g.categoryId)} size={22} className="shrink-0 text-muted" />}
+                        {group === 'size' && <ItemIcon itemKey={icon(g.categoryId)} size={26} className="shrink-0 text-muted" />}
                         {g.who && <Initial letter={g.who.initial} name={g.who.name} tone={g.who.tone} />}
                         <span className="flex min-w-0 flex-1 flex-col gap-1.5">
                           <span className="flex items-baseline justify-between gap-2">

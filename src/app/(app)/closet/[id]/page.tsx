@@ -159,7 +159,7 @@ export default async function EditItemPage({
       <EditField itemId={item.id} as="title" title="Name, type and brand" fields="name,categoryId,brand"
         value={<>
           <h1 className="font-display text-2xl font-bold [overflow-wrap:anywhere]">{item.name}</h1>
-          <p className="flex items-center gap-1.5 text-sm text-muted"><TypeIcon type={type} size={18} className="text-accent" />{[type?.name, brandName].filter(Boolean).join(' · ')}</p>
+          <p className="flex items-center gap-1.5 text-sm text-muted"><TypeIcon type={type} size={20} className="text-accent" />{[type?.name, brandName].filter(Boolean).join(' · ')}</p>
         </>}>
         <label className={labelCls}>Name
           <input className={inputCls} name="name" maxLength={160} defaultValue={item.name} placeholder="Optional: made from brand and item type" />

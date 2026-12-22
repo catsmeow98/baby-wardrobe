@@ -67,7 +67,7 @@ export function CategoryPicker({ categories, name, defaultId, className = labelC
         <div className="mt-2 grid grid-cols-4 gap-1.5" role="radiogroup" aria-label="Item type">
           {showing.map((c) => (
             <button key={c.id} type="button" role="radio" aria-checked={itemId === c.id} onClick={() => pick(c.id)} className={tile(itemId === c.id)}>
-              <TypeIcon type={c} size={22} />
+              <TypeIcon type={c} size={26} />
               <span className="line-clamp-2">{c.name}</span>
             </button>
           ))}

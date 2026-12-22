@@ -380,7 +380,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
               const z = ctx.sizeByOrder.get(x.size);
               if (!z) return null;
               return (
-                <NeedRow key={`${x.categoryId}-${x.size}`} icon={<TypeIcon type={ctx.catById.get(x.categoryId)} size={22} />}
+                <NeedRow key={`${x.categoryId}-${x.size}`} icon={<TypeIcon type={ctx.catById.get(x.categoryId)} size={26} />}
                   name={typeName(x.categoryId)} size={sizeName(z)} have={x.owned + x.incoming} goal={x.target} need={x.remaining}
                   dots={ctx.children.length > 1 ? x.split.map((k) => ({ letter: initialOf(kidName(k.id)), tone: ctx.toneOf.get(k.id) ?? 0, name: kidName(k.id) })) : undefined}
                   cartOwner={ctx.user.id} categoryId={x.categoryId} sizeId={z.id} />
