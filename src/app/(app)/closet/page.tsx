@@ -306,7 +306,7 @@ export default async function ClosetPage({ searchParams }: { searchParams: Promi
                       <img src={coverUrls.get(coverPath.get(i.id)!)} alt="" loading="lazy" className={`aspect-[4/3] w-full rounded-lg ${coverPath.get(i.id)!.endsWith('.png') ? 'bg-line object-contain' : 'object-cover'}`} />
                     ) : (
                       <span className="flex aspect-[4/3] w-full items-center justify-center rounded-lg bg-line/60 text-muted">
-                        <TypeIcon type={ctx.catById.get(i.categoryId)} size={56} />
+                        <TypeIcon type={ctx.catById.get(i.categoryId)} size={88} />
                       </span>
                     )}
                     {i.quantity > 1 && <span className="absolute right-1.5 top-1.5 rounded-full bg-surface px-2 py-0.5 text-xs font-extrabold">×{i.quantity}</span>}

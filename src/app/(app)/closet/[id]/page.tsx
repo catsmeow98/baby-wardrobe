@@ -126,6 +126,7 @@ export default async function EditItemPage({
       )}
 
       <PhotoStrip photos={photos.flatMap((p) => { const u = urls.get(p.storage_path); return u ? [u] : []; })} alt={item.name}
+        placeholder={<TypeIcon type={type} size={150} />}
         action={
           <PhotoPanel count={photos.length}>
             {photos.length > 0 && (

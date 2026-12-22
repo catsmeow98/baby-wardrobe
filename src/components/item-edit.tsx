@@ -89,8 +89,8 @@ export function DetailRow({ label, value, onOpen }: { label: string; value: Reac
   );
 }
 
-/** The item's photos, one at a time, swiped sideways. */
-export function PhotoStrip({ photos, alt, action }: { photos: string[]; alt: string; action: ReactNode }) {
+/** The item's photos, one at a time, swiped sideways. With none, the placeholder (the item type's icon) fills the space. */
+export function PhotoStrip({ photos, alt, action, placeholder }: { photos: string[]; alt: string; action: ReactNode; placeholder?: ReactNode }) {
   const [at, setAt] = useState(0);
   return (
     <div className="relative overflow-hidden rounded-2xl bg-line/60">
@@ -100,7 +100,7 @@ export function PhotoStrip({ photos, alt, action }: { photos: string[]; alt: str
           {/* eslint-disable-next-line @next/next/no-img-element */}
           {photos.map((u, i) => <img key={i} src={u} alt={`${alt}, photo ${i + 1}`} className="h-full w-full shrink-0 snap-center object-contain" />)}
         </div>
-      ) : <div className="aspect-[4/3]" />}
+      ) : <div className="flex aspect-[4/3] items-center justify-center text-muted">{placeholder}</div>}
       {photos.length > 1 && (
         <span className="absolute inset-x-0 bottom-3 flex justify-center gap-1.5" aria-hidden="true">
           {photos.map((_, i) => <i key={i} className={`size-1.5 rounded-full ${i === at ? 'bg-ink' : 'bg-muted/50'}`} />)}
