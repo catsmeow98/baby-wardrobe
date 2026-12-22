@@ -170,7 +170,7 @@ def main(which, path):
         if not below: continue
         k, v = min(below, key=lambda kv: (kv[1]['pos'][1]-cy) + 2*abs(kv[1]['pos'][0]-cx))
         v['shapes'].append((segs, dot))
-    F = lambda v: ('%.2f' % v).rstrip('0').rstrip('.').replace('-0', '0') if abs(v) >= 0.005 else '0'
+    F = lambda v: ('%.2f' % v).rstrip('0').rstrip('.') if abs(v) >= 0.005 else '0'
     result = {}
     for k, v in found.items():
         if not v['shapes']: print(f'  ! {k}: label found but nothing drawn above it'); continue
