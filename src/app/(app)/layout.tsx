@@ -1,5 +1,5 @@
 import { redirect } from 'next/navigation';
-import { createClient } from '@/lib/supabase/server';
+import { createClient, currentUser } from '@/lib/supabase/server';
 import { Nav } from './nav';
 import { Toaster } from '@/components/toaster';
 import { AppHeader } from '@/components/settings-link';
@@ -7,11 +7,9 @@ import { FREE_LIMITS, countedPieces } from '@/lib/plan';
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   // The middleware already redirects signed-out visitors. This is the second check, close to the data.
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await currentUser();
   if (!user) redirect('/login');
+  const supabase = await createClient();
   // The account's name: the one given at sign-up, else the start of the email address.
   const meta = (user.user_metadata ?? {}) as { full_name?: string; name?: string };
   const accountName = meta.full_name || meta.name || (user.email ?? '').split('@')[0] || 'Account';

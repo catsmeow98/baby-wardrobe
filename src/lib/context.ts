@@ -1,7 +1,7 @@
 import { keptChildOf, planFrom, type PlanRow } from '@/lib/plan';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
-import { createClient } from '@/lib/supabase/server';
+import { createClient, currentUser } from '@/lib/supabase/server';
 import type { CategoryRow, ChildRow, GroupRow, ItemRow, ShoppingRow, SizeRow, GoalRow } from '@/lib/db';
 import type { ClosetItem, Goal, InventoryItem, MonthClass, ShoppingItem } from '@/lib/domain';
 
@@ -9,11 +9,9 @@ export const CHILD_COOKIE = 'bw_child';
 
 /** Loads who is signed in, their children, the active child, and the shared size and category lists. */
 export async function getContext() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await currentUser();
   if (!user) redirect('/login');
+  const supabase = await createClient();
 
   const [{ data: childRows }, { data: sizeData }, { data: catData }, { data: groupData }, { data: catPrefData }, { data: groupPrefData }, { data: settingsRow }, { data: planRow }] = await Promise.all([
     supabase.from('children').select('*').order('created_at'),
